@@ -1,0 +1,43 @@
+F77    := gfortran
+F90    := gfortran
+LIBAUT := auto
+LIBDIR := lib
+MKADIR := mkdir -p
+MODULS := auto_constants mpi mesh support interfaces compat io ae\
+	      toolboxae equilibrium solvebv bvp toolboxbv floquet periodic
+MODOBJ := $(patsubst %, src/%.o, $(MODULS))
+MODDIR := src
+LIBSRC := $(wildcard src/*.f90)
+AUTOBJ := $(filter-out $(MODOBJ),$(patsubst %.f90,%.o, $(LIBSRC)))
+DEPDIR := depends
+DEPSRC := $(wildcard $(DEPDIR)/*.f)
+DEPOBJ := $(patsubst %.f,%.o, $(DEPSRC))
+
+.SUFFIXES: .o .f90
+.PHONY: $(LIBDIR)
+
+all: shared
+
+.f90.o: 
+	$(F90) -c -I include/ -fPIC -J $(MODDIR) -o $@ $<
+
+depends/%.f.o:
+	$(F77) -c -o $@ $<
+
+static: $(MODOBJ) $(AUTOBJ) $(DEPOBJ) $(LIBDIR) 
+	ar cr $(LIBDIR)/lib$(LIBAUT).a $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
+
+shared: $(MODOBJ) $(AUTOBJ) $(DEPOBJ) $(LIBDIR)
+	$(F90) -shared -o $(LIBDIR)/lib$(LIBAUT).so $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
+
+
+$(LIBDIR):
+	$(MKADIR) $(LIBDIR)
+
+clean:
+	$(RM) $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
+
+distclean: clean
+	$(RM) $(MODDIR)/*.mod
+	$(RM) -r $(LIBDIR) 
+
