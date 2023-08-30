@@ -5,7 +5,8 @@ LIBDIR := lib
 MKADIR := mkdir -p
 MODULS := auto_constants nompi f2003 mesh support io ae interfaces \
           toolboxae equilibrium solvebv bvp toolboxbv homcont maps \
-          floquet periodic optimization parabolic timeint user_c
+          floquet periodic optimization parabolic timeint user_c \
+          utility
 MODOBJ := $(patsubst %, src/%.o, $(MODULS))
 MODDIR := src
 LIBSRC := $(wildcard src/*.f90)
