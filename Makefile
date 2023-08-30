@@ -14,6 +14,10 @@ AUTOBJ := $(filter-out $(MODOBJ),$(patsubst %.f90,%.o, $(LIBSRC)))
 DEPDIR := depends
 DEPSRC := $(wildcard $(DEPDIR)/*.f)
 DEPOBJ := $(patsubst %.f,%.o, $(DEPSRC))
+INCDIR := include
+BINDIR := bin
+BINSRC := $(wildcard $(BINDIR)/*.f90)
+BINEXE := $(patsubst %.f90,%, $(BINSRC))
 
 .SUFFIXES: .o .f90
 .PHONY: $(LIBDIR)
@@ -21,7 +25,13 @@ DEPOBJ := $(patsubst %.f,%.o, $(DEPSRC))
 all: shared
 
 .f90.o: 
-	$(F90) -c -I include/ -fPIC -J $(MODDIR) -o $@ $<
+	$(F90) -c -I $(INCDIR) -fPIC -J $(MODDIR) -o $@ $<
+
+%:%.f90
+	$(F90) -o $@ $< -I $(INCDIR) -L $(LIBDIR) -l $(LIBAUT) -J $(MODDIR)
+
+%:%.f
+	$(F77) -o $@ $< -I $(INCDIR) -L $(LIBDIR) -l $(LIBAUT) -J $(MODDIR)
 
 depends/%.f.o:
 	$(F77) -c -o $@ $<
@@ -42,4 +52,4 @@ clean:
 distclean: clean
 	$(RM) $(MODDIR)/*.mod
 	$(RM) -r $(LIBDIR) 
-
+	$(RM) $(BINEXE) bin/fcon
