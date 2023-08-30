@@ -5,7 +5,8 @@
 #     git clone https://github.com/auto-07p/auto-07p
 # The execute this script in this directory as follows
 #     . update
-cp ../auto-07p/src/main.f90 bin/main.f90
+cp ../auto-07p/src/main.f90 bin/auto.f90
+cp ../auto-07p/src/fcon.f bin/fcon.f
 cp ../auto-07p/src/blas.f depends/blas.f
 cp ../auto-07p/src/lapack.f depends/lapack.f
 cp ../auto-07p/src/ae.f90 src/ae.f90
@@ -33,3 +34,17 @@ cp ../auto-07p/include/auto.h include/auto.h
 cp ../auto-07p/include/auto_f2c.h include/auto_f2c.h
 cp ../auto-07p/include/fcon.h include/fcon.h
 cp ../auto-07p/src/interfaces.h include/interfaces.h
+cp ../auto-07p/util/autlab.f90 bin/autlab.f90
+cp ../auto-07p/util/deletelp.f90 bin/deletelp.f90
+cp ../auto-07p/util/double.f90 bin/double.f90
+cp ../auto-07p/util/keepbp.f90 bin/keepbp.f90
+cp ../auto-07p/util/keeplp.f90 bin/keeplp.f90
+cp ../auto-07p/util/keepsp.f90 bin/keepsp.f90
+cp ../auto-07p/util/keepuz.f90 bin/keepuz.f90
+cp ../auto-07p/util/listlabels.f90 bin/listlabels.f90
+cp ../auto-07p/util/reduce.f90 bin/reduce.f90
+cp ../auto-07p/util/relabel.f90 bin/relabel.f90
+cp ../auto-07p/util/triple.f90 bin/triple.f90
+cp ../auto-07p/util/utility.f90 src/utility.f90
+cp ../auto-07p/util/zero.f90 bin/zero.f90
+chmod ugo-x bin/*.*
