@@ -11,15 +11,15 @@ cp ../auto-07p/src/lapack.f depends/lapack.f
 cp ../auto-07p/src/ae.f90 src/ae.f90
 cp ../auto-07p/src/auto_constants.f90 src/auto_constants.f90
 cp ../auto-07p/src/bvp.f90 src/bvp.f90
-cp ../auto-07p/src/compat.f90 src/compat.f90
 cp ../auto-07p/src/equilibrium.f90 src/equilibrium.f90
+cp ../auto-07p/src/f2003.f90 src/f2003.f90
 cp ../auto-07p/src/floquet.f90 src/floquet.f90
 cp ../auto-07p/src/homcont.f90 src/homcont.f90
 cp ../auto-07p/src/interfaces.f90 src/interfaces.f90
 cp ../auto-07p/src/io.f90 src/io.f90
 cp ../auto-07p/src/maps.f90 src/maps.f90
 cp ../auto-07p/src/mesh.f90 src/mesh.f90
-cp ../auto-07p/src/mpi.f90 src/mpi.f90
+cp ../auto-07p/src/nompi.f90 src/nompi.f90
 cp ../auto-07p/src/optimization.f90 src/optimization.f90
 cp ../auto-07p/src/parabolic.f90 src/parabolic.f90
 cp ../auto-07p/src/periodic.f90 src/periodic.f90
@@ -28,5 +28,8 @@ cp ../auto-07p/src/support.f90 src/support.f90
 cp ../auto-07p/src/timeint.f90 src/timeint.f90
 cp ../auto-07p/src/toolboxae.f90 src/toolboxae.f90
 cp ../auto-07p/src/toolboxbv.f90 src/toolboxbv.f90
+cp ../auto-07p/src/user_c.f90 src/user_c.f90
 cp ../auto-07p/include/auto.h include/auto.h
+cp ../auto-07p/include/auto_f2c.h include/auto_f2c.h
+cp ../auto-07p/include/fcon.h include/fcon.h
 cp ../auto-07p/src/interfaces.h include/interfaces.h
