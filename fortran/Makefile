@@ -9,7 +9,11 @@ MODULS := auto_constants nompi f2003 mesh support io ae interfaces \
           utility
 MODOBJ := $(patsubst %, src/%.o, $(MODULS))
 MODDIR := src
-LIBSRC := $(wildcard src/*.f90)
+# capi/*.f90 (bifpy's own code, not part of MODULS) ends up in AUTOBJ
+# below, which the shared/static targets build after MODOBJ - so by
+# the time it's compiled, the vendored modules it USEs already have
+# their .mod interface files available.
+LIBSRC := $(wildcard src/*.f90) $(wildcard capi/*.f90)
 AUTOBJ := $(filter-out $(MODOBJ),$(patsubst %.f90,%.o, $(LIBSRC)))
 DEPDIR := depends
 DEPSRC := $(wildcard $(DEPDIR)/*.f)

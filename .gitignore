@@ -5,6 +5,7 @@ docs/TODO.md
 fortran/src/*.o
 fortran/src/*.mod
 fortran/depends/*.o
+fortran/capi/*.o
 fortran/lib/
 
 # fortran/update's cache of the upstream auto-07p repository
