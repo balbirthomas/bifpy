@@ -917,7 +917,13 @@ CONTAINS
   SUBROUTINE AUTOSTOP()
     USE AUTOMPI, ONLY: MPIEND
     CALL MPIEND()
-    STOP
+    ! bifpy local change: a bare STOP exits with status 0 on gfortran,
+    ! indistinguishable from a successful run. bifpy always runs this
+    ! library in a dedicated subprocess and relies on a non-zero exit
+    ! status to detect that AUTOSTOP (an unrecoverable Auto-07p error)
+    ! was reached, so it can be reported to the caller as an error
+    ! instead of misread as success. See fortran/patches/support.f90.patch.
+    STOP 1
   END SUBROUTINE AUTOSTOP
 
 END MODULE SUPPORT
