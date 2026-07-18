@@ -83,6 +83,19 @@ def test_periodic_orbit_continuation_follows_exact_circle():
         assert math.isclose(point.state[1], 1.0, abs_tol=1e-6)
         assert omega > 0
 
+        # The period is being continued too (icu's second entry), so
+        # it must be readable from every point via parameters, not
+        # just from labeled points' full orbit data below - this is
+        # the second, trailing continuation parameter, printed by
+        # Auto-07p at the end of the fort.7 line rather than
+        # alongside the first one, which a previous version of
+        # bifpy._parsing silently dropped entirely for exactly this
+        # reason (fixed after Balbir noticed all-"nan" periods in
+        # examples/02_periodic_orbit_continuation.py's output).
+        assert len(point.parameters) == len(icu)
+        period_from_parameters = point.parameters[1]
+        assert math.isclose(period_from_parameters, 2 * math.pi / omega, rel_tol=1e-6)
+
     labeled_points = branch.labeled_points
     assert len(labeled_points) >= 2
     for point in labeled_points:

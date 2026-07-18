@@ -110,11 +110,14 @@ def main():
     print(f"{'omega':>10}  {'period (bifpy)':>15}  {'2*pi/omega (exact)':>19}  {'labeled?':<9}")
     for point in points:
         omega = point.parameters[0]
+        # The period is being continued alongside omega (icu includes
+        # bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED), so it is one of
+        # this point's tracked parameters, available for every point,
+        # not just labeled ones - unlike the orbit's full shape (see
+        # below), which is only ever available where
+        # point.periodic_orbit is not None.
+        period = point.parameters[1]
         exact_period = 2 * math.pi / omega
-        if point.periodic_orbit is not None:
-            period = point.periodic_orbit.period
-        else:
-            period = float("nan")
         print(f"{omega:10.6f}  {period:15.6f}  {exact_period:19.6f}  {str(point.is_labeled):<9}")
 
     print()

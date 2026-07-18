@@ -120,48 +120,60 @@ def _point_type_for_code(type_code: int) -> results.PointType:
 
 def _find_header_line(lines: list[str]) -> str:
     """Returns the one line of fort.7 that names its columns (the
-    line containing "PAR(1)"), out of the full list of lines in a
-    fort.7 file.
+    line containing "PT", "TY" and "LAB"), out of the full list of
+    lines in a fort.7 file.
 
     Raises ValueError if no such line is found, which would mean the
     file is not a fort.7 file bifpy recognises.
     """
     for line in lines:
-        if "PAR(1)" in line:
+        if "PT" in line and "TY" in line and "LAB" in line:
             return line
     raise ValueError(
         "Could not find fort.7's column header line (expected a line "
-        "containing 'PAR(1)'); this does not look like an Auto-07p "
-        "fort.7 file."
+        "containing 'PT', 'TY' and 'LAB'); this does not look like an "
+        "Auto-07p fort.7 file."
     )
 
 
-def _count_columns(header_line: str, column_name_prefix: str) -> int:
-    """Returns how many columns named column_name_prefix followed by
-    a number in parentheses (for example "PAR(1)", "PAR(2)", ...)
-    appear in header_line, fort.7's column header line.
+def _count_state_columns(header_line: str) -> int:
+    """Returns how many state-variable columns (for example "U(1)",
+    or "MAX U(1)" - Auto-07p prefixes these with MAX or MIN depending
+    on settings bifpy does not yet expose, see IPLT in Auto-07p's
+    manual) appear in header_line, fort.7's column header line.
 
-    This is how the parser learns how many parameters or how many
-    state variables a given run used, directly from the file itself,
-    rather than needing to already know NDIM or the number of
-    continuation parameters in advance.
+    This only works because bifpy always leaves Auto-07p's IPLT
+    constant at its default of 0 (see fortran/capi/bifpy_capi.f90) -
+    under any other IPLT value, the summary column found by
+    _parse_point_line below (currently always assumed to be "L2-NORM")
+    could itself be named "MAX U(n)" or similar, indistinguishable
+    from a genuine state column by name alone, and this function's
+    count would be wrong. Revisit this the day IPLT becomes a real
+    bifpy setting.
     """
-    matches = re.findall(rf"{re.escape(column_name_prefix)}\((\d+)\)", header_line)
-    return len(matches)
+    return len(re.findall(r"U\(\d+\)", header_line))
 
 
-def _parse_point_line(line: str, parameter_count: int, state_count: int) -> results.SolutionPoint:
+def _parse_point_line(line: str, state_count: int) -> results.SolutionPoint:
     """Parses one data line of fort.7 (one computed point) into a
     SolutionPoint.
 
-    line is the raw text of the line. parameter_count and state_count
-    are how many parameter and state columns the line holds, as
-    determined by _count_columns from fort.7's header line.
+    line is the raw text of the line. state_count is how many state
+    columns the line holds, as determined by _count_state_columns from
+    fort.7's header line.
 
     A data line's whitespace-separated fields are, in order: the
     branch number, the point number, the raw point type code, the
-    label, one value per parameter column, the solution measure, and
-    one value per state column.
+    label, the value of the first continuation parameter, the solution
+    measure, one value per state column, and then the values of any
+    remaining continuation parameters (there is more than one
+    whenever icu, the argument to bifpy._process.run_continuation,
+    has more than one entry - for example, continuing a periodic
+    orbit's period alongside a model parameter). Auto-07p only ever
+    prints the *first* continuation parameter's value right after the
+    label - every other one is printed at the end of the line, after
+    the state columns, which is why this function does not simply
+    read a single contiguous block of parameter values.
     """
     fields = line.split()
 
@@ -171,12 +183,16 @@ def _parse_point_line(line: str, parameter_count: int, state_count: int) -> resu
     label = int(fields[3])
 
     first_parameter_field = 4
-    first_solution_measure_field = first_parameter_field + parameter_count
-    first_state_field = first_solution_measure_field + 1
+    solution_measure_field = 5
+    first_state_field = 6
+    first_remaining_parameter_field = first_state_field + state_count
 
-    parameter_values = fields[first_parameter_field:first_solution_measure_field]
-    solution_measure = fields[first_solution_measure_field]
-    state_values = fields[first_state_field:first_state_field + state_count]
+    first_parameter_value = fields[first_parameter_field]
+    solution_measure = fields[solution_measure_field]
+    state_values = fields[first_state_field:first_remaining_parameter_field]
+    remaining_parameter_values = fields[first_remaining_parameter_field:]
+
+    parameter_values = [first_parameter_value, *remaining_parameter_values]
 
     return results.SolutionPoint(
         branch_number=branch_number,
@@ -212,14 +228,13 @@ def parse_fort7(path) -> results.ContinuationResult:
         lines = fort7_file.readlines()
 
     header_line = _find_header_line(lines)
-    parameter_count = _count_columns(header_line, "PAR")
-    state_count = _count_columns(header_line, "U")
+    state_count = _count_state_columns(header_line)
 
     points = []
     for line in lines:
         if line.startswith(_METADATA_LINE_PREFIX) or not line.strip():
             continue
-        points.append(_parse_point_line(line, parameter_count, state_count))
+        points.append(_parse_point_line(line, state_count))
 
     branch_number = points[0].branch_number if points else 0
     branch = results.SolutionBranch(branch_number=branch_number, points=tuple(points))
