@@ -14,28 +14,43 @@
 !
 ! bifpy_settings mirrors a subset of Auto-07p's own "AUTO constants"
 ! (see the Auto-07p manual, chapter "Description of AUTO-Constants")
-! - only the ones relevant to continuation of algebraic systems
-! (Auto-07p's IPS=0) are exposed for now; everything else uses the
-! same defaults Auto-07p's own front end uses for a fresh (non
-! restart) run. This will grow as bifpy adds support for more of
-! Auto-07p's problem types.
+! - only the ones relevant to the problem types bifpy currently
+! supports (Auto-07p's IPS=0, algebraic systems, and IPS=2, periodic
+! orbits of ODEs) are exposed; everything else uses the same defaults
+! Auto-07p's own front end uses for a fresh (non restart) run. This
+! will grow as bifpy adds support for more of Auto-07p's problem
+! types.
 module bifpy_capi
 
   use, intrinsic :: iso_c_binding
   use auto_constants, only: autoparameters, ac_icu => icu, &
        ivuzr, ivuzstop, ivthu, ivthl, parnames, unames, sp, stops, &
-       uvals, parvals, ty, efile, sfile, svfile, datfile
+       uvals, parvals, ty, efile, sfile, svfile, datfile, &
+       ndim, ips, irs, ilp, ntst, ncol, iad, isp, isw, iplt, nbc, nint, &
+       nmx, rl0, rl1, a0, a1, npr, mxbf, iis, iid, itmx, itnw, nwtn, jac, &
+       epsl, epsu, epss, ds, dsmin, dsmax, iads, npar, ibr, lab
   use toolboxae, only: autoaep
+  use periodic, only: autops
 
   implicit none
   private
   public :: bifpy_settings, bifpy_run
 
+  ! Auto-07p's own numeric code for each problem type bifpy supports
+  ! (its AUTOPARAMETERS%IPS field) - see the Auto-07p manual, chapter
+  ! "Description of AUTO-Constants", section "IPS".
+  integer, parameter :: IPS_ALGEBRAIC_SYSTEM = 0
+  integer, parameter :: IPS_PERIODIC_ORBIT = 2
+
   type, bind(c) :: bifpy_settings
-     integer(c_int) :: ndim      ! dimension of the algebraic system
+     integer(c_int) :: ips       ! which kind of problem this is - one of the IPS_* parameters above
+     integer(c_int) :: ndim      ! number of state variables
      integer(c_int) :: nicu      ! number of entries in icu (below)
      integer(c_int) :: npar      ! number of problem parameters
      integer(c_int) :: nmx       ! max number of continuation steps
+     integer(c_int) :: ntst      ! number of mesh intervals (periodic orbits only)
+     integer(c_int) :: ncol      ! collocation points per mesh interval, 2-7 (periodic orbits only)
+     integer(c_int) :: iad       ! mesh adaption frequency, 0: fixed mesh (periodic orbits only)
      integer(c_int) :: ilp       ! detect folds (limit points)? 1/0
      integer(c_int) :: isp       ! detect special points (branch points...)? 0,1,2
      integer(c_int) :: iads      ! step size adaption frequency (0: fixed step)
@@ -57,15 +72,31 @@ module bifpy_capi
 
 contains
 
-  ! Runs a continuation of an algebraic system f(u, p) = 0 (Auto-07p's
-  ! IPS=0) using the model callbacks already registered in user_c's
-  ! `user` struct (see fortran/src/user_c.f90), and writes its results
-  ! using Auto-07p's normal output files (fort.7, fort.8, fort.9) in
-  ! the current working directory.
+  ! Runs a continuation of the problem type named by settings%ips
+  ! (one of the IPS_* parameters above) using the model callbacks
+  ! already registered in user_c's `user` struct (see
+  ! fortran/src/user_c.f90), and writes its results using Auto-07p's
+  ! normal output files (fort.7, fort.8, fort.9) in the current
+  ! working directory.
   !
   ! icu is the array of 1-based parameter indices to continue in, the
   ! first being the primary (active) continuation parameter; its
-  ! length must match settings%nicu.
+  ! length must match settings%nicu. For a periodic orbit
+  ! (IPS_PERIODIC_ORBIT), icu must include 11, Auto-07p's reserved
+  ! parameter index for the orbit's period, if the period is to vary
+  ! (as it does in almost every periodic-orbit continuation).
+  !
+  ! Every run this subroutine performs is what Auto-07p calls a "cold
+  ! start": settings%ips, together with the model callbacks, is all
+  ! that is needed - there is no dependency on a previous run, and no
+  ! restart file is read. In particular, for periodic orbits, this
+  ! means the model's stpnt callback must supply an approximate guess
+  ! for the whole shape of the orbit itself (see fortran/src/user_c.f90
+  ! and bifpy._worker for how stpnt's "t" argument sweeps across one
+  ! period for this problem type) - bifpy does not yet support
+  ! Auto-07p's other way of starting a periodic orbit continuation,
+  ! automatically switching onto one from a previously-computed Hopf
+  ! bifurcation point.
   !
   ! This subroutine returns normally (status = 0) if and only if the
   ! run completed without Auto-07p reaching an unrecoverable error. On
@@ -101,12 +132,12 @@ contains
     end do
 
     ap%ndim = settings%ndim
-    ap%ips = 0
+    ap%ips = settings%ips
     ap%irs = 0
     ap%ilp = settings%ilp
-    ap%ntst = 20
-    ap%ncol = 4
-    ap%iad = 3
+    ap%ntst = settings%ntst
+    ap%ncol = settings%ncol
+    ap%iad = settings%iad
     ap%iads = settings%iads
     ap%isp = settings%isp
     ap%isw = 1
@@ -157,6 +188,7 @@ contains
     ap%spbf = 0.d0
 
     call init1(ap)
+    call sync_constants_scalars(ap)
 
     nnicp = max(5*(ap%nbc + ap%nint - ap%ndim + 1) + ap%ndim + ap%nint + 3, &
                 5*settings%nicu + ap%ndim + 3)
@@ -164,7 +196,22 @@ contains
     icp(:settings%nicu) = icu(:)
     icp(settings%nicu+1:) = 0
 
-    call autoaep(ap, icp, icu)
+    ! This mirrors the relevant part of the SELECT CASE in AUTOI
+    ! (bin/auto.f90) - only the two cases bifpy currently implements
+    ! are here. bifpy._process validates settings["ips"] itself before
+    ! ever starting this subprocess, so CASE DEFAULT below should be
+    ! unreachable in practice; it is a defensive fallback, not the
+    ! primary way an unsupported problem type is reported to a caller.
+    select case (settings%ips)
+    case (IPS_ALGEBRAIC_SYSTEM)
+       call autoaep(ap, icp, icu)
+    case (IPS_PERIODIC_ORBIT)
+       call autops(ap, icp, icu)
+    case default
+       status = 1
+       deallocate(icp)
+       return
+    end select
 
     deallocate(icp)
     status = 0
@@ -197,6 +244,62 @@ contains
     svfile = ''
     datfile = ''
   end subroutine init_constants_module
+
+  ! Some of Auto-07p's own routines read settings directly from
+  ! AUTO_CONSTANTS's plain module-level scalars (e.g. NDIM, IPS)
+  ! rather than from the AUTOPARAMETERS value being passed around
+  ! (AP%NDIM, AP%IPS, ...) - both exist because Auto-07p's own front
+  ! end (PROGRAM AUTO) always sets the module-level scalars first,
+  ! while reading a constants file, and only copies them into an
+  ! AUTOPARAMETERS value afterwards, so both are normally always in
+  ! sync. bifpy instead builds an AUTOPARAMETERS value directly and
+  ! never touches the module-level scalars at all - discovered by
+  ! finding a real, if mostly cosmetic, bug: fort.8's header line
+  ! (written by WRTBV8 in fortran/src/bvp.f90) reads NDIM and IPS from
+  ! these module-level scalars, which were silently left at their
+  ! default of 0 rather than the actual problem being run. This
+  ! subroutine keeps them in sync with ap, to avoid this whole class
+  ! of bug for every field STHD (fortran/src/io.f90) and WRTBV8 read
+  ! this way, not just the one that happened to be noticed first.
+  subroutine sync_constants_scalars(ap)
+    type(autoparameters), intent(in) :: ap
+
+    ndim = ap%ndim
+    ips = ap%ips
+    irs = ap%irs
+    ilp = ap%ilp
+    ntst = ap%ntst
+    ncol = ap%ncol
+    iad = ap%iad
+    isp = ap%isp
+    isw = ap%isw
+    iplt = ap%iplt
+    nbc = ap%nbc
+    nint = ap%nint
+    nmx = ap%nmx
+    rl0 = ap%rl0
+    rl1 = ap%rl1
+    a0 = ap%a0
+    a1 = ap%a1
+    npr = ap%npr
+    mxbf = ap%mxbf
+    iis = ap%iis
+    iid = ap%iid
+    itmx = ap%itmx
+    itnw = ap%itnw
+    nwtn = ap%nwtn
+    jac = ap%jac
+    epsl = ap%epsl
+    epsu = ap%epsu
+    epss = ap%epss
+    ds = ap%ds
+    dsmin = ap%dsmin
+    dsmax = ap%dsmax
+    iads = ap%iads
+    npar = ap%npar
+    ibr = ap%ibr
+    lab = ap%lab
+  end subroutine sync_constants_scalars
 
   ! Mirrors Auto-07p's own front end's internal INIT1 subroutine
   ! (redefinition of constants after reading them, before dispatching
