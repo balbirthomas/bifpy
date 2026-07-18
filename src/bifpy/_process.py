@@ -1,0 +1,80 @@
+"""Runs an Auto-07p continuation in a dedicated subprocess.
+
+Auto-07p can terminate its host process outright on certain
+unrecoverable errors (see fortran/patches/support.f90.patch), which
+would be unacceptable if libbifpy.so were loaded directly into a
+user's own Python session: one mistake in a model definition could
+silently end their interactive session, with no Python exception to
+catch. Every continuation bifpy runs therefore happens in a
+short-lived child process instead - if Auto-07p aborts, only that
+child dies, and the caller gets an ordinary, catchable AutoError.
+
+This relies on Python's "fork" multiprocessing start method, which
+gives the child a copy-on-write copy of the parent's entire memory
+(including any Python model functions) without pickling anything.
+"fork" is only available on Unix-like systems, which matches this
+project's target platform (Debian).
+"""
+
+import multiprocessing
+import os
+import pathlib
+import sys
+import tempfile
+
+from bifpy import _worker
+
+
+class AutoError(Exception):
+    """Raised when an Auto-07p continuation run does not complete
+    successfully. str(error) includes whatever Auto-07p printed
+    before it stopped.
+    """
+
+
+def run_continuation(func, stpnt, settings, icu, pvls=None):
+    """Runs one Auto-07p continuation of an algebraic system in a
+    dedicated subprocess and returns the path to a fresh directory
+    holding Auto-07p's raw output files (fort.7, fort.8, fort.9).
+
+    func, stpnt and pvls are plain Python functions following the
+    conventions documented in bifpy._worker. settings is a dict with
+    exactly the fields of bifpy._capi.BifpySettings. icu is the list
+    of 1-based parameter indices to continue in.
+
+    Raises AutoError if the run does not complete successfully.
+    """
+    output_dir = tempfile.mkdtemp(prefix="bifpy-")
+    stdout_path = pathlib.Path(output_dir) / "stdout.txt"
+
+    ctx = multiprocessing.get_context("fork")
+    process = ctx.Process(
+        target=_run_in_subprocess,
+        args=(func, stpnt, settings, icu, pvls, output_dir, str(stdout_path)),
+    )
+    process.start()
+    process.join()
+
+    if process.exitcode != 0:
+        message = stdout_path.read_text() if stdout_path.exists() else ""
+        raise AutoError(
+            f"Auto-07p exited with status {process.exitcode}.\n{message}"
+        )
+
+    return output_dir
+
+
+def _run_in_subprocess(func, stpnt, settings, icu, pvls, output_dir, stdout_path):
+    # Runs inside the child process only. Auto-07p writes its
+    # diagnostic and progress text directly to Fortran unit 6 (the
+    # process's real standard output, file descriptor 1) - not
+    # through anything the parent could intercept as ordinary Python
+    # output - so redirect file descriptors 1 and 2 to a file before
+    # doing anything else.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    with open(stdout_path, "w") as captured:
+        os.dup2(captured.fileno(), 1)
+        os.dup2(captured.fileno(), 2)
+        os.chdir(output_dir)
+        _worker.run(func, stpnt, settings, icu, pvls=pvls)

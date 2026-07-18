@@ -1,0 +1,168 @@
+"""Low-level ctypes bindings between bifpy and the compiled Auto-07p
+engine (libbifpy.so).
+
+This module is deliberately a close mirror of the C/Fortran boundary:
+its structures and callback signatures match fortran/capi/bifpy_capi.f90
+and fortran/src/user_c.f90 field for field, and are not meant to be
+used directly by end users of bifpy - see bifpy.problem (once it
+exists) for the Pythonic API built on top of this.
+
+Because Auto-07p can terminate its whole process on certain
+unrecoverable errors (see fortran/patches/support.f90.patch), nothing
+in this module should ever be used in the process bifpy's caller is
+running in - only inside the dedicated subprocess started by
+bifpy._process.run_continuation.
+"""
+
+import ctypes
+import pathlib
+
+# Matches PARAMETER (NPARX=36) in fortran/include/auto.h: the number
+# of parameter slots Auto-07p always allocates, regardless of how many
+# a given model actually uses.
+NPARX = 36
+
+
+def _library_path():
+    """Returns the path to the compiled libbifpy.so bundled with this
+    package.
+    """
+    return pathlib.Path(__file__).parent / "_lib" / "libbifpy.so"
+
+
+def load_library():
+    """Loads and returns libbifpy.so as a fresh ctypes.CDLL.
+
+    Every call to this function loads a new, independent copy of the
+    library. bifpy relies on this for correctness: each continuation
+    run happens in its own subprocess, which must be the first and
+    only thing in that process to load libbifpy.so, so that
+    Auto-07p's module-level Fortran state (open file units,
+    allocatable arrays, ...) never carries over from a previous run.
+    """
+    return ctypes.CDLL(str(_library_path()))
+
+
+class BifpySettings(ctypes.Structure):
+    """Mirrors the bind(c) derived type `bifpy_settings` in
+    fortran/capi/bifpy_capi.f90. Field names, order and types must
+    match that definition exactly - see it for what each field means.
+    """
+
+    _fields_ = [
+        ("ndim", ctypes.c_int),
+        ("nicu", ctypes.c_int),
+        ("npar", ctypes.c_int),
+        ("nmx", ctypes.c_int),
+        ("ilp", ctypes.c_int),
+        ("isp", ctypes.c_int),
+        ("iads", ctypes.c_int),
+        ("itmx", ctypes.c_int),
+        ("itnw", ctypes.c_int),
+        ("nwtn", ctypes.c_int),
+        ("jac", ctypes.c_int),
+        ("ds", ctypes.c_double),
+        ("dsmin", ctypes.c_double),
+        ("dsmax", ctypes.c_double),
+        ("rl0", ctypes.c_double),
+        ("rl1", ctypes.c_double),
+        ("a0", ctypes.c_double),
+        ("a1", ctypes.c_double),
+        ("epsl", ctypes.c_double),
+        ("epsu", ctypes.c_double),
+        ("epss", ctypes.c_double),
+    ]
+
+
+class UserFunctionList(ctypes.Structure):
+    """Mirrors the bind(c) derived type `user_function_list` in
+    fortran/src/user_c.f90: the struct Auto-07p reads its model
+    callbacks from. bifpy points its fields at the trampoline
+    functions built by bifpy._worker for the current run.
+    """
+
+    _fields_ = [
+        ("func", ctypes.c_void_p),
+        ("stpnt", ctypes.c_void_p),
+        ("bcnd", ctypes.c_void_p),
+        ("icnd", ctypes.c_void_p),
+        ("fopt", ctypes.c_void_p),
+        ("pvls", ctypes.c_void_p),
+        ("uses_fortran", ctypes.c_int),
+    ]
+
+
+# Callback signatures, matching the abstract interfaces in
+# fortran/src/user_c.f90 argument for argument. The first argument to
+# CFUNCTYPE is the return type; None means "returns nothing", matching
+# a Fortran SUBROUTINE. Scalar arguments declared with the Fortran
+# VALUE attribute upstream (ndim, ijac, t, nbc, nint) are passed by
+# value here too, which is ctypes' default for plain (non-POINTER)
+# argtypes.
+
+FUNC_C = ctypes.CFUNCTYPE(
+    None,
+    ctypes.c_int,  # ndim
+    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
+    ctypes.POINTER(ctypes.c_int),  # icp(*), in
+    ctypes.POINTER(ctypes.c_double),  # par(*), in
+    ctypes.c_int,  # ijac
+    ctypes.POINTER(ctypes.c_double),  # f(ndim), out
+    ctypes.POINTER(ctypes.c_double),  # dfdu(ndim,ndim), inout
+    ctypes.POINTER(ctypes.c_double),  # dfdp(ndim,*), inout
+)
+
+STPNT_C = ctypes.CFUNCTYPE(
+    None,
+    ctypes.c_int,  # ndim
+    ctypes.c_double,  # t
+    ctypes.POINTER(ctypes.c_double),  # u(ndim), inout
+    ctypes.POINTER(ctypes.c_double),  # par(*), inout
+)
+
+PVLS_C = ctypes.CFUNCTYPE(
+    None,
+    ctypes.c_int,  # ndim
+    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
+    ctypes.POINTER(ctypes.c_double),  # par(*), inout
+)
+
+BCND_C = ctypes.CFUNCTYPE(
+    None,
+    ctypes.c_int,  # ndim
+    ctypes.POINTER(ctypes.c_double),  # par(*), in
+    ctypes.POINTER(ctypes.c_int),  # icp(*), in
+    ctypes.c_int,  # nbc
+    ctypes.POINTER(ctypes.c_double),  # u0(ndim), in
+    ctypes.POINTER(ctypes.c_double),  # u1(ndim), in
+    ctypes.c_int,  # ijac
+    ctypes.POINTER(ctypes.c_double),  # fb(nbc), out
+    ctypes.POINTER(ctypes.c_double),  # dbc(nbc,*), inout
+)
+
+ICND_C = ctypes.CFUNCTYPE(
+    None,
+    ctypes.c_int,  # ndim
+    ctypes.POINTER(ctypes.c_double),  # par(*), in
+    ctypes.POINTER(ctypes.c_int),  # icp(*), in
+    ctypes.c_int,  # nint
+    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
+    ctypes.POINTER(ctypes.c_double),  # uold(ndim), in
+    ctypes.POINTER(ctypes.c_double),  # udot(ndim), in
+    ctypes.POINTER(ctypes.c_double),  # upold(ndim), in
+    ctypes.c_int,  # ijac
+    ctypes.POINTER(ctypes.c_double),  # fi(nint), out
+    ctypes.POINTER(ctypes.c_double),  # dint(nint,*), inout
+)
+
+FOPT_C = ctypes.CFUNCTYPE(
+    None,
+    ctypes.c_int,  # ndim
+    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
+    ctypes.POINTER(ctypes.c_int),  # icp(*), in
+    ctypes.POINTER(ctypes.c_double),  # par(*), in
+    ctypes.c_int,  # ijac
+    ctypes.POINTER(ctypes.c_double),  # fs, out
+    ctypes.POINTER(ctypes.c_double),  # dfdu(ndim), inout
+    ctypes.POINTER(ctypes.c_double),  # dfdp(*), inout
+)
