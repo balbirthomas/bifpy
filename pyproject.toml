@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bifpy"
+version = "0.1.0.dev0"
+description = "A Python interface to the Auto-07p continuation and bifurcation analysis software"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    { name = "Balbir Thomas", email = "balbirthomas@hotmail.com" },
+]
+dependencies = [
+    "numpy",
+    "scipy",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bifpy = ["_lib/*.so"]
