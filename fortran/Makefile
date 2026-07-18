@@ -1,6 +1,6 @@
 F77    := gfortran
 F90    := gfortran
-LIBAUT := auto
+LIBAUT := bifpy
 LIBDIR := lib
 MKADIR := mkdir -p
 MODULS := auto_constants nompi f2003 mesh support io ae interfaces \
