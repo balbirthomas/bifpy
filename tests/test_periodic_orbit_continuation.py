@@ -1,0 +1,115 @@
+"""End-to-end test of the periodic orbit continuation path: cold
+starting a periodic orbit from a user-supplied guess (rather than
+Auto-07p's other way of starting one, automatically switching onto it
+from a previously-computed Hopf bifurcation point, which bifpy does
+not support yet - see fortran/capi/bifpy_capi.f90), the mesh-based
+"normalized_time" convention in the model's stpnt callback, and the
+bifpy._parsing.parse_fort8/attach_periodic_orbits path that recovers a
+labeled point's full orbit shape.
+
+The model is a standard textbook example of a stable limit cycle,
+written in a rotating frame:
+
+    x' = x - omega*y - x*(x^2 + y^2)
+    y' = omega*x + y - y*(x^2 + y^2)
+
+Regardless of the parameter omega (the angular frequency), this has an
+exactly circular periodic orbit x^2 + y^2 = 1, with period 2*pi/omega
+- both known in closed form, which is what makes this a good check of
+bifpy's numerics rather than just a check that nothing crashes.
+"""
+
+import math
+
+import pytest
+
+from bifpy import _capi, _process
+
+_STARTING_ANGULAR_FREQUENCY = 1.0
+
+
+def _func(state, parameters):
+    x, y = state[0], state[1]
+    omega = parameters[0]
+    return [
+        x - omega * y - x * (x**2 + y**2),
+        omega * x + y - y * (x**2 + y**2),
+    ]
+
+
+def _stpnt(state, parameters, normalized_time):
+    # A circle of radius 1, traversed once as normalized_time sweeps
+    # from 0 to 1 - the exact shape of this system's periodic orbit,
+    # regardless of omega, used here as bifpy's starting guess.
+    parameters[0] = _STARTING_ANGULAR_FREQUENCY
+    parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1] = (
+        2 * math.pi / _STARTING_ANGULAR_FREQUENCY
+    )
+    state[0] = math.cos(2 * math.pi * normalized_time)
+    state[1] = math.sin(2 * math.pi * normalized_time)
+
+
+def _default_settings():
+    """A reasonable set of Auto-07p settings for this test, following
+    Auto-07p's own front end's defaults wherever this test does not
+    need to override one - see fortran/capi/bifpy_capi.f90 for what
+    each field means.
+    """
+    return dict(
+        ips=_capi.IPS_PERIODIC_ORBIT,
+        ndim=2, nicu=2, npar=1, nmx=30,
+        ntst=20, ncol=4, iad=3,
+        ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
+        ds=0.1, dsmin=0.001, dsmax=0.5,
+        rl0=0.1, rl1=5.0, a0=-1e300, a1=1e300,
+        epsl=1e-7, epsu=1e-7, epss=1e-5,
+    )
+
+
+def test_periodic_orbit_continuation_follows_exact_circle():
+    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+    result = _process.run_continuation(_func, _stpnt, _default_settings(), icu=icu)
+
+    assert len(result.branches) == 1
+    branch = result.branches[0]
+    assert len(branch.points) > 2
+
+    for point in branch.points:
+        omega = point.parameters[0]
+        # state holds each state variable's maximum around the cycle
+        # (see bifpy.results.SolutionPoint.state) - both should be 1,
+        # the exact radius of the circular orbit, for every omega.
+        assert math.isclose(point.state[0], 1.0, abs_tol=1e-6)
+        assert math.isclose(point.state[1], 1.0, abs_tol=1e-6)
+        assert omega > 0
+
+    labeled_points = branch.labeled_points
+    assert len(labeled_points) >= 2
+    for point in labeled_points:
+        assert point.is_labeled
+        assert point.periodic_orbit is not None
+
+        omega = point.parameters[0]
+        orbit = point.periodic_orbit
+        assert math.isclose(orbit.period, 2 * math.pi / omega, rel_tol=1e-6)
+        assert len(orbit.normalized_time) == len(orbit.state)
+        assert len(orbit.normalized_time) > 10
+
+        for state in orbit.state:
+            x, y = state[0], state[1]
+            assert math.isclose(x**2 + y**2, 1.0, abs_tol=1e-6)
+
+    unlabeled_points = [p for p in branch.points if not p.is_labeled]
+    for point in unlabeled_points:
+        assert point.periodic_orbit is None
+
+
+def test_invalid_ips_is_rejected_before_starting_a_subprocess():
+    settings = _default_settings()
+    settings["ips"] = 999
+
+    with pytest.raises(ValueError, match="999"):
+        _process.run_continuation(
+            _func, _stpnt, settings,
+            icu=[1, _capi.PERIOD_PARAMETER_INDEX_1_BASED],
+        )
