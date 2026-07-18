@@ -1,54 +1,119 @@
-# Use this script to updated auto-07p source code in
-# this repository. To do so first clone the auto-07p
-# git repositor in the parent directory of the repository
-# root (i.e. a sibling of the repository root directory,
-# two levels up from this fortran/ directory), as follows
-#     git clone https://github.com/auto-07p/auto-07p
-# Then execute this script from within this fortran/
-# directory as follows
-#     . update
-# NOTE: the bin/*.f90 destinations below are stale - they
-# predate the fortran/ restructuring and bin/ living at the
-# repository root. They are pending removal/reorganization.
-cp ../../auto-07p/src/main.f90 bin/auto.f90
-cp ../../auto-07p/src/fcon.f bin/fcon.f
-cp ../../auto-07p/src/blas.f depends/blas.f
-cp ../../auto-07p/src/lapack.f depends/lapack.f
-cp ../../auto-07p/src/ae.f90 src/ae.f90
-cp ../../auto-07p/src/auto_constants.f90 src/auto_constants.f90
-cp ../../auto-07p/src/bvp.f90 src/bvp.f90
-cp ../../auto-07p/src/equilibrium.f90 src/equilibrium.f90
-cp ../../auto-07p/src/f2003.f90 src/f2003.f90
-cp ../../auto-07p/src/floquet.f90 src/floquet.f90
-cp ../../auto-07p/src/homcont.f90 src/homcont.f90
-cp ../../auto-07p/src/interfaces.f90 src/interfaces.f90
-cp ../../auto-07p/src/io.f90 src/io.f90
-cp ../../auto-07p/src/maps.f90 src/maps.f90
-cp ../../auto-07p/src/mesh.f90 src/mesh.f90
-cp ../../auto-07p/src/nompi.f90 src/nompi.f90
-cp ../../auto-07p/src/optimization.f90 src/optimization.f90
-cp ../../auto-07p/src/parabolic.f90 src/parabolic.f90
-cp ../../auto-07p/src/periodic.f90 src/periodic.f90
-cp ../../auto-07p/src/solvebv.f90 src/solvebv.f90
-cp ../../auto-07p/src/support.f90 src/support.f90
-cp ../../auto-07p/src/timeint.f90 src/timeint.f90
-cp ../../auto-07p/src/toolboxae.f90 src/toolboxae.f90
-cp ../../auto-07p/src/toolboxbv.f90 src/toolboxbv.f90
-cp ../../auto-07p/src/user_c.f90 src/user_c.f90
-cp ../../auto-07p/include/auto.h include/auto.h
-cp ../../auto-07p/include/fcon.h include/fcon.h
-cp ../../auto-07p/src/interfaces.h include/interfaces.h
-cp ../../auto-07p/util/autlab.f90 bin/autlab.f90
-cp ../../auto-07p/util/deletelp.f90 bin/deletelp.f90
-cp ../../auto-07p/util/double.f90 bin/double.f90
-cp ../../auto-07p/util/keepbp.f90 bin/keepbp.f90
-cp ../../auto-07p/util/keeplp.f90 bin/keeplp.f90
-cp ../../auto-07p/util/keepsp.f90 bin/keepsp.f90
-cp ../../auto-07p/util/keepuz.f90 bin/keepuz.f90
-cp ../../auto-07p/util/listlabels.f90 bin/listlabels.f90
-cp ../../auto-07p/util/reduce.f90 bin/reduce.f90
-cp ../../auto-07p/util/relabel.f90 bin/relabel.f90
-cp ../../auto-07p/util/triple.f90 bin/triple.f90
-cp ../../auto-07p/util/utility.f90 src/utility.f90
-cp ../../auto-07p/util/zero.f90 bin/zero.f90
-chmod ugo-x bin/*.*
+#!/usr/bin/env bash
+#
+# Refresh the vendored Auto-07p Fortran code in fortran/src, fortran/
+# include, fortran/depends and bin/ from the upstream auto-07p
+# repository (https://github.com/auto-07p/auto-07p).
+#
+# For a full walkthrough of how this works and how to use it, see
+# fortran/README.md. Short version:
+#
+#   ./update
+#
+# copies every file listed in fortran/vendor-manifest.txt from the
+# commit recorded in fortran/UPSTREAM_COMMIT, then reapplies every
+# patch in fortran/patches/. Run it from anywhere; it finds its own
+# location and works out the rest.
+#
+# To update from a local clone of auto-07p instead of fetching from
+# GitHub (useful when offline, or to test against an unreleased
+# branch), set AUTO07P_SOURCE to the path of that clone:
+#
+#   AUTO07P_SOURCE=/path/to/auto-07p ./update
+#
+# This script only ever *reads* from AUTO07P_SOURCE (via `git show`,
+# which reads a file's content at a specific commit without touching
+# that repository's working tree or HEAD) - it is never fetched from,
+# checked out, or otherwise modified. This is deliberate: it makes it
+# safe to point AUTO07P_SOURCE at a clone you use for other purposes
+# and don't want this script to change in any way.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+FORTRAN_DIR="$SCRIPT_DIR"
+
+UPSTREAM_URL="https://github.com/auto-07p/auto-07p.git"
+PINNED_COMMIT="$(tr -d '[:space:]' < "$FORTRAN_DIR/UPSTREAM_COMMIT")"
+MANIFEST="$FORTRAN_DIR/vendor-manifest.txt"
+CACHE_DIR="$FORTRAN_DIR/.upstream-cache"
+PATCH_DIR="$FORTRAN_DIR/patches"
+
+log() { printf '%s\n' "$1"; }
+die() { printf 'update: error: %s\n' "$1" >&2; exit 1; }
+
+# ---------------------------------------------------------------------------
+# Step 1: locate a local git object database that contains PINNED_COMMIT.
+# ---------------------------------------------------------------------------
+
+if [ -n "${AUTO07P_SOURCE:-}" ]; then
+    SOURCE_REPO="$AUTO07P_SOURCE"
+    log "Using local auto-07p clone at $SOURCE_REPO (AUTO07P_SOURCE is set)."
+    git -C "$SOURCE_REPO" rev-parse --git-dir >/dev/null 2>&1 \
+        || die "AUTO07P_SOURCE ($SOURCE_REPO) is not a git repository."
+else
+    SOURCE_REPO="$CACHE_DIR"
+    if [ ! -d "$SOURCE_REPO" ]; then
+        log "No cached clone found; cloning $UPSTREAM_URL into $SOURCE_REPO ..."
+        # --bare: we only ever read file contents at a specific commit
+        # (via `git show`), never check anything out, so a bare
+        # (working-tree-less) clone is both sufficient and a clear
+        # signal that this directory is a cache, not something to edit.
+        git clone --bare --quiet "$UPSTREAM_URL" "$SOURCE_REPO"
+    else
+        log "Updating cached clone at $SOURCE_REPO ..."
+        git -C "$SOURCE_REPO" fetch --quiet origin
+    fi
+fi
+
+git -C "$SOURCE_REPO" cat-file -e "$PINNED_COMMIT" 2>/dev/null || die "commit $PINNED_COMMIT (from UPSTREAM_COMMIT) was not found in $SOURCE_REPO.
+If you are using AUTO07P_SOURCE, fetch the latest history into that clone yourself (bifpy's update script never fetches into a clone you supply) and try again."
+
+log "Vendoring from commit $PINNED_COMMIT."
+
+# ---------------------------------------------------------------------------
+# Step 2: copy every file listed in the manifest.
+# ---------------------------------------------------------------------------
+
+file_count=0
+while IFS= read -r raw_line; do
+    line="${raw_line%%#*}"                  # strip comments
+    line="$(echo "$line" | xargs)"          # trim whitespace; "" if blank
+    [ -z "$line" ] && continue
+
+    read -r upstream_path local_path <<< "$line"
+
+    dest="$REPO_ROOT/$local_path"
+    mkdir -p "$(dirname "$dest")"
+    git -C "$SOURCE_REPO" show "$PINNED_COMMIT:$upstream_path" > "$dest" \
+        || die "could not read $upstream_path from $SOURCE_REPO at $PINNED_COMMIT."
+    file_count=$((file_count + 1))
+done < "$MANIFEST"
+
+if [ -d "$REPO_ROOT/bin" ]; then
+    chmod ugo-x "$REPO_ROOT"/bin/*.* 2>/dev/null || true
+fi
+
+log "Copied $file_count files from the manifest."
+
+# ---------------------------------------------------------------------------
+# Step 3: reapply bifpy's own local patches on top of the fresh vendor copy.
+# ---------------------------------------------------------------------------
+
+shopt -s nullglob
+patches=("$PATCH_DIR"/*.patch)
+shopt -u nullglob
+
+cd "$REPO_ROOT"
+for patch in "${patches[@]}"; do
+    log "Applying $(basename "$patch") ..."
+    if ! git apply --check "$patch" 2>/dev/null; then
+        die "$(basename "$patch") no longer applies cleanly - upstream likely changed the code it patches.
+Regenerate it: revert the file(s) it touches, make the same edit again by hand against the new upstream code, then run:
+  git diff -- <file> > $patch
+See fortran/README.md for the full procedure."
+    fi
+    git apply "$patch"
+done
+
+log "Done. Run 'git status' / 'git diff' to review changes, then rebuild ('make -C fortran shared') and run the test suite."

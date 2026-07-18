@@ -7,6 +7,9 @@ fortran/src/*.mod
 fortran/depends/*.o
 fortran/lib/
 
+# fortran/update's cache of the upstream auto-07p repository
+fortran/.upstream-cache/
+
 # Python build/packaging artifacts
 __pycache__/
 *.pyc

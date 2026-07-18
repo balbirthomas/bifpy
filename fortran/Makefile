@@ -20,7 +20,7 @@ BINSRC := $(wildcard $(BINDIR)/*.f90)
 BINEXE := $(patsubst %.f90,%, $(BINSRC))
 
 .SUFFIXES: .o .f90
-.PHONY: $(LIBDIR)
+.PHONY: $(LIBDIR) update
 
 all: shared
 
@@ -51,5 +51,8 @@ clean:
 
 distclean: clean
 	$(RM) $(MODDIR)/*.mod
-	$(RM) -r $(LIBDIR) 
+	$(RM) -r $(LIBDIR)
 	$(RM) $(BINEXE) bin/fcon
+
+update:
+	./update
