@@ -1,2 +1,16 @@
 # Working notes for Claude/Balbir collaboration - never committed.
 docs/TODO.md
+
+# Fortran build artifacts
+fortran/src/*.o
+fortran/src/*.mod
+fortran/depends/*.o
+fortran/lib/
+
+# Python build/packaging artifacts
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
