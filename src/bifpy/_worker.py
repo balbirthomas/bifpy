@@ -3,22 +3,24 @@ subprocess started by bifpy._process.run_continuation - never in the
 process bifpy's caller is running in (see bifpy._capi for why).
 
 The Python callbacks this module wires up follow plain, Scipy-like
-conventions rather than Auto-07p's Fortran argument lists:
+conventions and meaningful, spelled-out names, rather than Auto-07p's
+own terse Fortran argument lists (e.g. "U" and "PAR"):
 
-    func(u, par) -> f
-        u and par are numpy arrays (par always has length
-        bifpy._capi.NPARX, regardless of how many parameters the
+    func(state, parameters) -> equations
+        state and parameters are numpy arrays (parameters always has
+        length bifpy._capi.NPARX, regardless of how many of them the
         model actually uses). Returns (or is any sequence convertible
-        to) the ndim values of f(u, par).
+        to) the values of the model's equations, evaluated at state
+        and parameters - one value per state variable.
 
-    stpnt(u, par)
-        Sets the starting point in place: assign into u[:] and
-        par[:] rather than returning them.
+    stpnt(state, parameters)
+        Sets the starting point in place: assign into state[:] and
+        parameters[:] rather than returning them.
 
-    pvls(u, par)
+    pvls(state, parameters)
         Optional. Same arguments as stpnt; used to record derived
-        quantities into unused parameter slots. Assign into par[:] in
-        place. Defaults to doing nothing.
+        quantities into unused parameter slots. Assign into
+        parameters[:] in place. Defaults to doing nothing.
 """
 
 import ctypes
@@ -37,29 +39,30 @@ def _as_array(pointer, length):
 
 
 def _make_func_trampoline(func):
-    def trampoline(ndim, u_ptr, icp_ptr, par_ptr, ijac, f_ptr, dfdu_ptr, dfdp_ptr):
-        u = _as_array(u_ptr, ndim)
-        par = _as_array(par_ptr, _capi.NPARX)
-        f = _as_array(f_ptr, ndim)
-        f[:] = func(u, par)
+    def trampoline(ndim, state_ptr, icp_ptr, parameters_ptr, ijac, equations_ptr,
+                    d_equations_d_state_ptr, d_equations_d_parameters_ptr):
+        state = _as_array(state_ptr, ndim)
+        parameters = _as_array(parameters_ptr, _capi.NPARX)
+        equations = _as_array(equations_ptr, ndim)
+        equations[:] = func(state, parameters)
 
     return _capi.FUNC_C(trampoline)
 
 
 def _make_stpnt_trampoline(stpnt):
-    def trampoline(ndim, t, u_ptr, par_ptr):
-        u = _as_array(u_ptr, ndim)
-        par = _as_array(par_ptr, _capi.NPARX)
-        stpnt(u, par)
+    def trampoline(ndim, time, state_ptr, parameters_ptr):
+        state = _as_array(state_ptr, ndim)
+        parameters = _as_array(parameters_ptr, _capi.NPARX)
+        stpnt(state, parameters)
 
     return _capi.STPNT_C(trampoline)
 
 
 def _make_pvls_trampoline(pvls):
-    def trampoline(ndim, u_ptr, par_ptr):
-        u = _as_array(u_ptr, ndim)
-        par = _as_array(par_ptr, _capi.NPARX)
-        pvls(u, par)
+    def trampoline(ndim, state_ptr, parameters_ptr):
+        state = _as_array(state_ptr, ndim)
+        parameters = _as_array(parameters_ptr, _capi.NPARX)
+        pvls(state, parameters)
 
     return _capi.PVLS_C(trampoline)
 
@@ -85,7 +88,7 @@ def run(func, stpnt, settings, icu, pvls=None):
     # CFUNCTYPE instance leaves a dangling function pointer behind.
     func_cb = _make_func_trampoline(func)
     stpnt_cb = _make_stpnt_trampoline(stpnt)
-    pvls_cb = _make_pvls_trampoline(pvls or (lambda u, par: None))
+    pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
 
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)

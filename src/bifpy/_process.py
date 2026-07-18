@@ -19,28 +19,39 @@ project's target platform (Debian).
 import multiprocessing
 import os
 import pathlib
+import shutil
 import sys
 import tempfile
 
-from bifpy import _worker
+from bifpy import _parsing, _worker
 
 
 class AutoError(Exception):
     """Raised when an Auto-07p continuation run does not complete
     successfully. str(error) includes whatever Auto-07p printed
-    before it stopped.
+    before it stopped, and the path to a directory holding its raw
+    output files, left in place for inspection.
     """
 
 
 def run_continuation(func, stpnt, settings, icu, pvls=None):
     """Runs one Auto-07p continuation of an algebraic system in a
-    dedicated subprocess and returns the path to a fresh directory
-    holding Auto-07p's raw output files (fort.7, fort.8, fort.9).
+    dedicated subprocess and returns a bifpy.results.ContinuationResult
+    holding its parsed results.
 
     func, stpnt and pvls are plain Python functions following the
     conventions documented in bifpy._worker. settings is a dict with
     exactly the fields of bifpy._capi.BifpySettings. icu is the list
     of 1-based parameter indices to continue in.
+
+    Auto-07p's own raw output files are written to a fresh temporary
+    directory for the duration of the run. If the run succeeds, that
+    directory is deleted once its results have been read into the
+    ContinuationResult this function returns - by that point, nothing
+    of value is left in it. If the run fails, that directory is left
+    in place instead, since it (and the run's captured output) is
+    useful evidence for figuring out what went wrong; its path is
+    included in the AutoError raised.
 
     Raises AutoError if the run does not complete successfully.
     """
@@ -58,10 +69,14 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
     if process.exitcode != 0:
         message = stdout_path.read_text() if stdout_path.exists() else ""
         raise AutoError(
-            f"Auto-07p exited with status {process.exitcode}.\n{message}"
+            f"Auto-07p exited with status {process.exitcode}.\n"
+            f"Its raw output files were left in {output_dir} for inspection.\n"
+            f"{message}"
         )
 
-    return output_dir
+    result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
+    shutil.rmtree(output_dir)
+    return result
 
 
 def _run_in_subprocess(func, stpnt, settings, icu, pvls, output_dir, stdout_path):
