@@ -53,13 +53,18 @@ class PointType(enum.Enum):
 
     BRANCH_POINT = enum.auto()
     """A point where two different solution families cross. Auto-07p
-    can switch onto the other family at a point like this."""
+    can switch onto the other family at a point like this. Where the
+    two families are equilibria of an ODE, this is often more
+    specifically called a transcritical bifurcation (the two families
+    simply cross) or, in the presence of a symmetry, a pitchfork
+    bifurcation (a single family splits into two)."""
 
     FOLD = enum.auto()
     """A point where the solution curve turns back on itself (also
-    called a limit point). Past this point, the parameter being
-    varied starts moving in the opposite direction even as the curve
-    continues smoothly."""
+    called a limit point, or - especially in a first course on
+    dynamical systems, e.g. via Strogatz - a saddle-node bifurcation).
+    Past this point, the parameter being varied starts moving in the
+    opposite direction even as the curve continues smoothly."""
 
     HOPF_BIFURCATION = enum.auto()
     """A point where a steady state's stability changes and a family
@@ -67,12 +72,17 @@ class PointType(enum.Enum):
 
     PERIOD_DOUBLING = enum.auto()
     """A point on a family of periodic orbits where a new family of
-    periodic orbits, with roughly twice the period, branches off."""
+    periodic orbits, with roughly twice the period, branches off. Also
+    called a flip bifurcation, particularly in the literature on maps
+    (discrete-time dynamical systems), where repeated period-doubling
+    is a common route to chaos."""
 
     TORUS = enum.auto()
     """A point where a family of periodic orbits loses stability to
     quasi-periodic motion (motion that winds around a torus-shaped
-    surface rather than repeating exactly)."""
+    surface rather than repeating exactly). Also called, and at least
+    as commonly as "torus bifurcation" in the research literature, a
+    Neimark-Sacker bifurcation."""
 
     END_POINT = enum.auto()
     """The natural start or end of a solution family, for example
@@ -92,51 +102,114 @@ class PointType(enum.Enum):
     user asked to be notified about."""
 
     BOGDANOV_TAKENS = enum.auto()
-    """A point where a FOLD and a HOPF_BIFURCATION coincide."""
+    """A point where a FOLD and a HOPF_BIFURCATION coincide - one of
+    the best-studied codimension-2 bifurcations, often written BT."""
 
     CUSP = enum.auto()
-    """A point where two curves of FOLD points meet."""
+    """A point where two curves of FOLD points meet tangentially. The
+    local behaviour near a cusp point is the same as in the "cusp
+    catastrophe" of catastrophe theory."""
 
     ZERO_HOPF = enum.auto()
     """A point where a Hopf bifurcation's oscillation frequency drops
-    to zero, coinciding with another kind of bifurcation."""
+    to zero, coinciding with another kind of bifurcation. Also called
+    a fold-Hopf bifurcation, at least as commonly as "zero-Hopf" in
+    the research literature."""
 
     GENERALIZED_HOPF = enum.auto()
     """A point on a curve of Hopf bifurcations where the bifurcation
     changes from producing small stable oscillations to producing
-    small unstable ones (or vice versa)."""
+    small unstable ones (or vice versa). Also called a Bautin
+    bifurcation, after the mathematician who first studied it."""
 
     FOLD_FLIP = enum.auto()
     """A point where a FOLD and a PERIOD_DOUBLING bifurcation
-    coincide, for maps (discrete-time dynamical systems)."""
+    coincide, for maps (discrete-time dynamical systems). Also called
+    a fold-period-doubling bifurcation."""
 
     FOLD_TORUS = enum.auto()
     """A point where a FOLD and a TORUS bifurcation coincide, for
-    maps (discrete-time dynamical systems)."""
+    maps (discrete-time dynamical systems). Also called a
+    fold-Neimark-Sacker bifurcation."""
 
     FLIP_TORUS = enum.auto()
     """A point where a PERIOD_DOUBLING and a TORUS bifurcation
-    coincide, for maps (discrete-time dynamical systems)."""
+    coincide, for maps (discrete-time dynamical systems). Also called
+    a period-doubling-Neimark-Sacker bifurcation."""
 
     TORUS_TORUS = enum.auto()
     """A point where two TORUS bifurcations coincide, for maps
-    (discrete-time dynamical systems)."""
+    (discrete-time dynamical systems). Also called a double
+    Neimark-Sacker bifurcation."""
 
     RESONANCE_1_1 = enum.auto()
     """A point of especially strong 1:1 resonance between two of the
-    system's oscillation modes."""
+    system's oscillation modes - one of the four "strong resonance"
+    points (see also RESONANCE_1_2, RESONANCE_1_3, RESONANCE_1_4)."""
 
     RESONANCE_1_2 = enum.auto()
     """A point of especially strong 1:2 resonance between two of the
-    system's oscillation modes."""
+    system's oscillation modes - one of the four "strong resonance"
+    points (see also RESONANCE_1_1, RESONANCE_1_3, RESONANCE_1_4)."""
 
     RESONANCE_1_3 = enum.auto()
     """A point of especially strong 1:3 resonance between two of the
-    system's oscillation modes."""
+    system's oscillation modes - one of the four "strong resonance"
+    points (see also RESONANCE_1_1, RESONANCE_1_2, RESONANCE_1_4)."""
 
     RESONANCE_1_4 = enum.auto()
     """A point of especially strong 1:4 resonance between two of the
-    system's oscillation modes."""
+    system's oscillation modes - one of the four "strong resonance"
+    points (see also RESONANCE_1_1, RESONANCE_1_2, RESONANCE_1_3)."""
+
+
+@dataclasses.dataclass(frozen=True)
+class PeriodicOrbit:
+    """The full computed shape of one periodic orbit: the values of a
+    system's state variables sampled at many points around one full
+    cycle, together with the cycle's period.
+
+    Continuing a family of periodic orbits (see bifpy._parsing and
+    fortran/capi/bifpy_capi.f90's IPS_PERIODIC_ORBIT) is unlike
+    continuing a family of algebraic solutions in one important way:
+    each point along the branch is not a single value, but an entire
+    periodic orbit, so Auto-07p only keeps the full shape of an orbit
+    for labeled points (see SolutionPoint.periodic_orbit and
+    SolutionPoint.is_labeled) rather than for every point - Auto-07p's
+    own manual recommends this as ordinary practice, to keep output
+    volume manageable, not as a limitation particular to bifpy.
+
+    A PeriodicOrbit is not usually constructed directly - it is
+    produced by parsing Auto-07p's own output (see bifpy._parsing).
+
+    Example: to plot the shape of a periodic orbit in the (state[0],
+    state[1]) plane,
+
+        x_values = [state[0] for state in orbit.state]
+        y_values = [state[1] for state in orbit.state]
+        matplotlib.pyplot.plot(x_values, y_values)
+    """
+
+    period: float
+    """How long it takes the system to complete one full cycle of
+    this orbit, in the model's own time units."""
+
+    normalized_time: tuple[float, ...]
+    """The phase of each sampled point around the cycle, as a
+    0-indexed tuple of numbers from 0.0 (the start of the cycle) to
+    1.0 (back where it started, one full period later). Multiplying a
+    value here by period gives the actual elapsed time since the
+    start of the cycle. These are not necessarily evenly spaced:
+    Auto-07p concentrates more of them where the orbit's shape is
+    changing fastest."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The values of the model's state variables around the cycle, as
+    a 0-indexed tuple with one entry per value in normalized_time:
+    state[i] is the state at normalized_time[i], itself a tuple in
+    the same order as the u argument passed to the model's func and
+    stpnt functions (so state[i][0] is the first state variable's
+    value at that phase, and so on)."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -187,16 +260,32 @@ class SolutionPoint:
     argument passed to the model's func and stpnt functions."""
 
     state: tuple[float, ...]
-    """The values of the model's state variables at this point, as a
-    0-indexed tuple of numbers: state[0] is the first state variable,
-    and so on - the same order as the u argument passed to the
-    model's func and stpnt functions."""
+    """A summary of the model's state variables at this point, as a
+    0-indexed tuple of numbers, one per state variable, in the same
+    order as the u argument passed to the model's func and stpnt
+    functions. For an algebraic system, this is the actual solution:
+    state[0] is the exact value of the first state variable, and so
+    on. For a periodic orbit, an entire cycle's worth of values exists
+    at every point on the branch, not just one - state instead holds
+    the largest value each state variable reaches around that cycle
+    (state[0] is the first state variable's maximum, and so on), a
+    summary suited to an overview plot. The full shape of the cycle is
+    only available where periodic_orbit below is not None."""
 
     solution_measure: float
     """A single summary number for this point's solution. Auto-07p's
     own manual calls this a "solution measure"; by default it is the
     solution's L2-norm, i.e. the square root of the sum of the
     squares of the values in state."""
+
+    periodic_orbit: PeriodicOrbit | None = None
+    """The full computed shape of this point's periodic orbit - its
+    exact period, and its state sampled at many points around the
+    whole cycle - if this point belongs to a branch of periodic
+    orbits and Auto-07p kept this particular point's full shape (see
+    is_labeled and PeriodicOrbit). None for every point of an
+    algebraic system's branch, and for unlabeled points of a periodic
+    orbit's branch, where only the summary in state is available."""
 
     @property
     def is_labeled(self) -> bool:
