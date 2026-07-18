@@ -15,14 +15,14 @@ import pathlib
 
 import pytest
 
-from bifpy import _process, results
+from bifpy import _capi, _process, results
 
 
 def _func(state, parameters):
     return [state[0] ** 2 - parameters[0]]
 
 
-def _stpnt(state, parameters):
+def _stpnt(state, parameters, normalized_time):
     state[0] = 1.0
     parameters[0] = 1.0
 
@@ -34,7 +34,9 @@ def _default_settings():
     each field means.
     """
     return dict(
+        ips=_capi.IPS_ALGEBRAIC_SYSTEM,
         ndim=1, nicu=1, npar=1, nmx=100,
+        ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,
         rl0=0.0, rl1=10.0, a0=-1e300, a1=1e300,

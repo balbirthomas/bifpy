@@ -22,6 +22,21 @@ import pathlib
 # a given model actually uses.
 NPARX = 36
 
+# Auto-07p's own numeric codes for the problem types bifpy currently
+# supports (its AUTOPARAMETERS%IPS field), matching the IPS_* constants
+# in fortran/capi/bifpy_capi.f90 - use these rather than the bare
+# numbers when building a BifpySettings.
+IPS_ALGEBRAIC_SYSTEM = 0
+IPS_PERIODIC_ORBIT = 2
+
+# Auto-07p's reserved parameter index for a periodic orbit's period
+# (see fortran/src/periodic.f90's FNPS, which reads PAR(11)). A
+# periodic-orbit model's stpnt callback must set parameters[PERIOD_PARAMETER_INDEX]
+# (0-indexed, so parameters[10]) to its guessed period, and icu must
+# include PERIOD_PARAMETER_INDEX_1_BASED for the period to vary during
+# continuation, which it does in almost every periodic-orbit run.
+PERIOD_PARAMETER_INDEX_1_BASED = 11
+
 
 def _library_path():
     """Returns the path to the compiled libbifpy.so bundled with this
@@ -50,10 +65,14 @@ class BifpySettings(ctypes.Structure):
     """
 
     _fields_ = [
+        ("ips", ctypes.c_int),
         ("ndim", ctypes.c_int),
         ("nicu", ctypes.c_int),
         ("npar", ctypes.c_int),
         ("nmx", ctypes.c_int),
+        ("ntst", ctypes.c_int),
+        ("ncol", ctypes.c_int),
+        ("iad", ctypes.c_int),
         ("ilp", ctypes.c_int),
         ("isp", ctypes.c_int),
         ("iads", ctypes.c_int),

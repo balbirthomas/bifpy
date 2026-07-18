@@ -32,7 +32,7 @@ Run this example with:
     python examples/01_algebraic_continuation.py
 """
 
-from bifpy import _process
+from bifpy import _capi, _process
 
 
 def equation(state, parameters):
@@ -49,9 +49,14 @@ def equation(state, parameters):
     return [u ** 2 - p]
 
 
-def starting_point(state, parameters):
+def starting_point(state, parameters, normalized_time):
     """Sets the point bifpy begins following the solution curve from:
     u = 1, p = 1, which does satisfy the equation (1**2 - 1 == 0).
+
+    normalized_time is not meaningful for an algebraic system like
+    this one (there is no notion of time) - it is only ever 0 here,
+    and this example does not use it. It matters for a periodic
+    orbit's starting point instead - see a future example.
     """
     state[0] = 1.0
     parameters[0] = 1.0
@@ -59,10 +64,12 @@ def starting_point(state, parameters):
 
 def main():
     settings = dict(
+        ips=_capi.IPS_ALGEBRAIC_SYSTEM,  # continuing solutions of an algebraic equation
         ndim=1,                    # one state variable: u
         nicu=1,                    # continuing in one parameter: p
         npar=1,                    # the model has one parameter: p
         nmx=100,                   # stop after at most 100 computed points
+        ntst=20, ncol=4, iad=3,    # unused for an algebraic system; Auto-07p's own defaults
         ilp=1,                     # detect folds (turning points)
         isp=2,                     # detect every kind of special point Auto-07p knows about
         iads=1,                    # let Auto-07p adapt its step size automatically

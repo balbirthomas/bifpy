@@ -1,23 +1,32 @@
-"""Parses Auto-07p's fort.7 output file into bifpy's own result
-objects (see bifpy.results).
+"""Parses Auto-07p's fort.7 and fort.8 output files into bifpy's own
+result objects (see bifpy.results).
 
 fort.7 is the text file Auto-07p writes describing the bifurcation
 diagram of a continuation run: one line per computed point, plus a
-block of lines at the top recording the settings the run used. This
-module reads that file and turns it into a bifpy.results.
-ContinuationResult, which is what bifpy actually hands back to a
-user - nothing outside this module (and bifpy._process, which calls
-it) needs to know anything about fort.7's text format.
+block of lines at the top recording the settings the run used.
+parse_fort7 reads this into a bifpy.results.ContinuationResult.
+
+fort.8 is a second text file, holding the full computed shape of
+labeled points only (see bifpy.results.PeriodicOrbit for why only
+labeled points). parse_fort8 reads this into a mapping from a point's
+label to its PeriodicOrbit; attach_periodic_orbits then merges that
+mapping into a ContinuationResult already built by parse_fort7.
+
+Nothing outside this module (and bifpy._process, which calls it)
+needs to know anything about fort.7's or fort.8's text formats.
 
 Example:
 
     result = parse_fort7("fort.7")
+    orbits_by_label = parse_fort8("fort.8")
+    result = attach_periodic_orbits(result, orbits_by_label)
     print(result.branches[0].points[0])
 """
 
+import dataclasses
 import re
 
-from bifpy import results
+from bifpy import _capi, results
 
 # Every line of fort.7 that is metadata (recording the settings the
 # run used) rather than a computed point begins with this exact
@@ -215,3 +224,114 @@ def parse_fort7(path) -> results.ContinuationResult:
     branch_number = points[0].branch_number if points else 0
     branch = results.SolutionBranch(branch_number=branch_number, points=tuple(points))
     return results.ContinuationResult(branches=(branch,))
+
+
+def _read_fort8_record(lines, start_line_index):
+    """Reads and returns the single fort.8 record (one labeled point's
+    full data) starting at lines[start_line_index], together with the
+    index of the line the next record (if any) starts at.
+
+    A record is a header line followed by exactly as many further
+    lines as the header's own "NROWPR" field says (see WRTBV8's
+    documentation comment in fortran/src/bvp.f90 for the full format -
+    this function only reads the two parts of it bifpy currently
+    needs, ignoring the rest):
+
+    - the header line's 4th, 7th, 8th and 12th whitespace-separated
+      numbers are the point's label, the number of mesh points its
+      orbit is sampled at (NTPL), how many numbers describe each mesh
+      point (NAR = one normalized time value plus one per state
+      variable), and how many of the model's parameters there are
+      (NPAR).
+    - the first NTPL*NAR numbers making up the rest of the record are
+      the mesh data (normalized time and state, repeated NTPL times).
+    - Whatever comes after the mesh data and before the record's
+      final NPAR numbers is restart/direction data bifpy does not use
+      yet (see fortran/capi/bifpy_capi.f90's docstring on bifpy_run
+      for why bifpy does not support restarting from a previous run).
+      This function skips over it without needing to know its exact
+      layout, simply by knowing where the mesh data ends and where the
+      final NPAR numbers begin.
+    - the record's final NPAR numbers are the model's parameter
+      values, including the period (see
+      bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED).
+    """
+    header_fields = lines[start_line_index].split()
+    label = int(header_fields[3])
+    mesh_point_count = int(header_fields[6])
+    values_per_mesh_point = int(header_fields[7])
+    body_line_count = int(header_fields[8])
+    parameter_count = int(header_fields[11])
+
+    body_lines = lines[start_line_index + 1:start_line_index + 1 + body_line_count]
+    values = [float(token) for line in body_lines for token in line.split()]
+
+    mesh_value_count = mesh_point_count * values_per_mesh_point
+    mesh_values = values[:mesh_value_count]
+    parameter_values = values[-parameter_count:]
+
+    normalized_time = []
+    state = []
+    for mesh_point_index in range(mesh_point_count):
+        first = mesh_point_index * values_per_mesh_point
+        row = mesh_values[first:first + values_per_mesh_point]
+        normalized_time.append(row[0])
+        state.append(tuple(row[1:]))
+
+    period = parameter_values[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1]
+    orbit = results.PeriodicOrbit(
+        period=period,
+        normalized_time=tuple(normalized_time),
+        state=tuple(state),
+    )
+
+    next_line_index = start_line_index + 1 + body_line_count
+    return label, orbit, next_line_index
+
+
+def parse_fort8(path):
+    """Reads an Auto-07p fort.8 file and returns a dict mapping each
+    labeled point's label (a whole number - see
+    bifpy.results.SolutionPoint.label) to the bifpy.results.PeriodicOrbit
+    it describes.
+
+    path is the filesystem path to the fort.8 file to read (a string
+    or a pathlib.Path).
+
+    Unlike fort.7, every line of fort.8 is meaningful data - there is
+    one record per labeled point, each starting with its own header
+    line (see _read_fort8_record), with no separators between records.
+    """
+    with open(path) as fort8_file:
+        lines = fort8_file.readlines()
+
+    orbits_by_label = {}
+    line_index = 0
+    while line_index < len(lines):
+        label, orbit, line_index = _read_fort8_record(lines, line_index)
+        orbits_by_label[label] = orbit
+
+    return orbits_by_label
+
+
+def attach_periodic_orbits(continuation_result, orbits_by_label):
+    """Returns a new bifpy.results.ContinuationResult, equivalent to
+    continuation_result but with each labeled SolutionPoint's
+    periodic_orbit field set from orbits_by_label (see parse_fort8),
+    for every label orbits_by_label actually has an orbit for.
+
+    continuation_result and orbits_by_label are left unmodified -
+    bifpy.results objects are immutable, so this builds and returns a
+    new ContinuationResult rather than changing the one passed in.
+    """
+    new_branches = []
+    for branch in continuation_result.branches:
+        new_points = []
+        for point in branch.points:
+            orbit = orbits_by_label.get(point.label)
+            if orbit is not None:
+                point = dataclasses.replace(point, periodic_orbit=orbit)
+            new_points.append(point)
+        new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
+
+    return dataclasses.replace(continuation_result, branches=tuple(new_branches))

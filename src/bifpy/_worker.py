@@ -13,14 +13,24 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         to) the values of the model's equations, evaluated at state
         and parameters - one value per state variable.
 
-    stpnt(state, parameters)
+    stpnt(state, parameters, normalized_time)
         Sets the starting point in place: assign into state[:] and
-        parameters[:] rather than returning them.
+        parameters[:] rather than returning them. For an algebraic
+        system, this is called once, and normalized_time is always 0
+        (there is no notion of time for an algebraic system - ignore
+        this argument). For a periodic orbit, this is called once per
+        point of the mesh Auto-07p is about to use, with
+        normalized_time sweeping from 0 to 1 across one full period -
+        state should be set to a guess of the orbit's shape at that
+        point in its cycle, and parameters[10] (Auto-07p's reserved
+        slot for the period - see bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED)
+        should be set to a guess of the period itself.
 
     pvls(state, parameters)
-        Optional. Same arguments as stpnt; used to record derived
-        quantities into unused parameter slots. Assign into
-        parameters[:] in place. Defaults to doing nothing.
+        Optional. Same arguments as stpnt (aside from
+        normalized_time); used to record derived quantities into
+        unused parameter slots. Assign into parameters[:] in place.
+        Defaults to doing nothing.
 """
 
 import ctypes
@@ -50,10 +60,10 @@ def _make_func_trampoline(func):
 
 
 def _make_stpnt_trampoline(stpnt):
-    def trampoline(ndim, time, state_ptr, parameters_ptr):
+    def trampoline(ndim, normalized_time, state_ptr, parameters_ptr):
         state = _as_array(state_ptr, ndim)
         parameters = _as_array(parameters_ptr, _capi.NPARX)
-        stpnt(state, parameters)
+        stpnt(state, parameters, normalized_time)
 
     return _capi.STPNT_C(trampoline)
 
@@ -68,17 +78,22 @@ def _make_pvls_trampoline(pvls):
 
 
 def run(func, stpnt, settings, icu, pvls=None):
-    """Runs one Auto-07p continuation of an algebraic system in the
-    current process and current working directory, using Auto-07p's
-    normal output files (fort.7, fort.8, fort.9). Must only be called
-    inside a subprocess dedicated to this one run - see
-    bifpy._process.run_continuation.
+    """Runs one Auto-07p continuation in the current process and
+    current working directory, using Auto-07p's normal output files
+    (fort.7, fort.8, fort.9). Must only be called inside a subprocess
+    dedicated to this one run - see bifpy._process.run_continuation.
 
     func and stpnt are required and follow the conventions documented
     in this module's docstring. settings is a dict with exactly the
-    fields of bifpy._capi.BifpySettings. icu is the list of 1-based
-    parameter indices to continue in, the first being the active
-    (primary) continuation parameter.
+    fields of bifpy._capi.BifpySettings (in particular, settings["ips"]
+    selects which kind of problem this is - see bifpy._capi.IPS_*).
+    icu is the list of 1-based parameter indices to continue in, the
+    first being the active (primary) continuation parameter.
+
+    Raises RuntimeError if libbifpy.so itself reports that it could
+    not perform the run - in practice, this should not happen, since
+    bifpy._process.run_continuation validates settings["ips"] before
+    ever starting the subprocess that calls this function.
     """
     lib = _capi.load_library()
 
@@ -94,9 +109,12 @@ def run(func, stpnt, settings, icu, pvls=None):
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
     user.stpnt = ctypes.cast(stpnt_cb, ctypes.c_void_p)
     user.pvls = ctypes.cast(pvls_cb, ctypes.c_void_p)
-    # Not used for algebraic systems (Auto-07p's IPS=0); left as null
-    # pointers rather than trampolines until bifpy supports the
-    # problem types that need them.
+    # Not used by either problem type bifpy currently supports (an
+    # algebraic system, or a periodic orbit started cold - Auto-07p
+    # supplies its own periodicity/phase conditions for the latter);
+    # left as null pointers rather than trampolines until bifpy
+    # supports a problem type that needs them (general boundary value
+    # problems).
     user.bcnd = None
     user.icnd = None
     user.fopt = None
@@ -107,3 +125,11 @@ def run(func, stpnt, settings, icu, pvls=None):
     status = ctypes.c_int()
 
     lib.bifpy_run(ctypes.byref(c_settings), c_icu, ctypes.byref(status))
+
+    if status.value != 0:
+        raise RuntimeError(
+            f"libbifpy.so's bifpy_run reported failure (status={status.value}) "
+            f"without going through Auto-07p's own AUTOSTOP error path. This "
+            f'most likely means settings["ips"]={settings["ips"]!r} is not a '
+            "problem type bifpy's Fortran shim implements yet."
+        )

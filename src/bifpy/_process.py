@@ -23,7 +23,14 @@ import shutil
 import sys
 import tempfile
 
-from bifpy import _parsing, _worker
+from bifpy import _capi, _parsing, _worker
+
+# The problem types bifpy's Fortran shim (fortran/capi/bifpy_capi.f90)
+# actually implements. Checked against settings["ips"] before ever
+# starting a subprocess, so a typo or an unimplemented problem type is
+# reported immediately and clearly, rather than as a less obvious
+# failure once a subprocess is already running.
+_SUPPORTED_IPS_VALUES = (_capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_PERIODIC_ORBIT)
 
 
 class AutoError(Exception):
@@ -35,14 +42,15 @@ class AutoError(Exception):
 
 
 def run_continuation(func, stpnt, settings, icu, pvls=None):
-    """Runs one Auto-07p continuation of an algebraic system in a
-    dedicated subprocess and returns a bifpy.results.ContinuationResult
-    holding its parsed results.
+    """Runs one Auto-07p continuation in a dedicated subprocess and
+    returns a bifpy.results.ContinuationResult holding its parsed
+    results.
 
     func, stpnt and pvls are plain Python functions following the
     conventions documented in bifpy._worker. settings is a dict with
-    exactly the fields of bifpy._capi.BifpySettings. icu is the list
-    of 1-based parameter indices to continue in.
+    exactly the fields of bifpy._capi.BifpySettings (settings["ips"]
+    selects which kind of problem this is - see bifpy._capi.IPS_*).
+    icu is the list of 1-based parameter indices to continue in.
 
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
@@ -53,8 +61,16 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
     useful evidence for figuring out what went wrong; its path is
     included in the AutoError raised.
 
+    Raises ValueError immediately, without starting a subprocess, if
+    settings["ips"] is not a problem type bifpy currently implements.
     Raises AutoError if the run does not complete successfully.
     """
+    if settings["ips"] not in _SUPPORTED_IPS_VALUES:
+        raise ValueError(
+            f'settings["ips"]={settings["ips"]!r} is not a problem type '
+            f"bifpy currently implements (one of {_SUPPORTED_IPS_VALUES})."
+        )
+
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
 
@@ -75,6 +91,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
         )
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
+    if settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
+        orbits_by_label = _parsing.parse_fort8(pathlib.Path(output_dir) / "fort.8")
+        result = _parsing.attach_periodic_orbits(result, orbits_by_label)
+
     shutil.rmtree(output_dir)
     return result
 
