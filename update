@@ -31,7 +31,6 @@ cp ../auto-07p/src/toolboxae.f90 src/toolboxae.f90
 cp ../auto-07p/src/toolboxbv.f90 src/toolboxbv.f90
 cp ../auto-07p/src/user_c.f90 src/user_c.f90
 cp ../auto-07p/include/auto.h include/auto.h
-cp ../auto-07p/include/auto_f2c.h include/auto_f2c.h
 cp ../auto-07p/include/fcon.h include/fcon.h
 cp ../auto-07p/src/interfaces.h include/interfaces.h
 cp ../auto-07p/util/autlab.f90 bin/autlab.f90
