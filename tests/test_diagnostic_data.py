@@ -115,7 +115,7 @@ def _circle_func(state, parameters):
 
 def _circle_stpnt(state, parameters, normalized_time):
     parameters[0] = 1.0
-    parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1] = 2 * math.pi
+    parameters[_capi.PERIOD_INDEX - 1] = 2 * math.pi
     state[0] = math.cos(2 * math.pi * normalized_time)
     state[1] = math.sin(2 * math.pi * normalized_time)
 
@@ -131,7 +131,7 @@ def test_floquet_multipliers_populated_for_every_point():
         epsl=1e-7, epsu=1e-7, epss=1e-5,
         iid=2, iplt=0,
     )
-    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu = [1, _capi.PERIOD_INDEX]
     result = _process.run_continuation(_circle_func, _circle_stpnt, settings, icu=icu)
 
     branch = result.branches[0]

@@ -17,7 +17,7 @@ finite domain [0, L] - conceptually the same kind of problem
 bratu_equation_fold_continuation.py's own general boundary value
 problem is, with one addition: the domain's own length L is itself a
 quantity bifpy continues (Auto-07p's reserved parameter 11 - see
-bifpy.auto.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED), not fixed
+bifpy.auto.PARABOLIC_DOMAIN_LENGTH_INDEX), not fixed
 in advance.
 
 The reaction, f(u) = u(1-u)(u-a) with a = 1/2 specifically, is the
@@ -88,8 +88,8 @@ def starting_point(state, parameters, normalized_time):
     the mesh, the same way periodic_orbit_continuation.py's own
     starting_point is.
     """
-    parameters[auto.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED - 1] = _INITIAL_DOMAIN_LENGTH
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _INITIAL_DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _INITIAL_DOMAIN_LENGTH * normalized_time
     state[0], state[1] = exact_profile(x - _INITIAL_DOMAIN_LENGTH / 2)
 
@@ -100,7 +100,7 @@ def boundary_conditions(state_at_left, state_at_right, parameters):
     hence read from parameters rather than assumed fixed) domain -
     not the idealised limits 0 and 1 a front only reaches at infinity.
     """
-    domain_length = parameters[auto.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED - 1]
+    domain_length = parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
     left_u, _ = exact_profile(0 - domain_length / 2)
     right_u, _ = exact_profile(domain_length - domain_length / 2)
     return [state_at_left[0] - left_u, state_at_right[0] - right_u]
@@ -111,7 +111,7 @@ def main():
         ips=auto.IPS_PARABOLIC_STATIONARY_STATE,  # continuing a stationary spatial profile
         ndim=1,                    # one state variable: u
         nicu=1,                    # continuing in one parameter: the domain's own length
-        npar=auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,  # must fit the diffusion coefficient's own slot
+        npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,  # must fit the diffusion coefficient's own slot
         nbc=2,                     # two boundary conditions: u at each end of the domain
         nint=0,                    # no integral constraints
         nmx=10,                    # stop after at most 10 computed points
@@ -130,7 +130,7 @@ def main():
 
     result = auto.run_continuation(
         bistable_reaction, starting_point, settings,
-        icu=[auto.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED],
+        icu=[auto.PARABOLIC_DOMAIN_LENGTH_INDEX],
         bcnd=boundary_conditions,
     )
 

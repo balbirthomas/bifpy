@@ -73,10 +73,10 @@ def periodic_starting_point(state, parameters, normalized_time):
     the domain - together with Auto-07p's own reserved time,
     domain-length and diffusion-coefficient parameters.
     """
-    parameters[auto.TIME_PARAMETER_INDEX_1_BASED - 1] = 0.0
-    parameters[auto.PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED - 1] = 0.0
-    parameters[auto.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED - 1] = _DOMAIN_LENGTH
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _DOMAIN_LENGTH * normalized_time
     state[0], state[1] = exact_cosine_mode(x, 0.0)
 
@@ -94,10 +94,10 @@ def dirichlet_starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting guess at t=0: the exact sine mode's own
     initial shape.
     """
-    parameters[auto.TIME_PARAMETER_INDEX_1_BASED - 1] = 0.0
-    parameters[auto.PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED - 1] = 0.0
-    parameters[auto.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED - 1] = _DOMAIN_LENGTH
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _DOMAIN_LENGTH * normalized_time
     state[0], state[1] = exact_sine_mode(x, 0.0)
 
@@ -112,7 +112,7 @@ def fixed_zero_boundary(state_at_left, state_at_right, parameters):
 def _settings(ips, nbc):
     return dict(
         ips=ips,
-        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,
+        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=nbc, nint=0, nmx=20,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -128,7 +128,7 @@ def main():
     periodic_result = auto.run_continuation(
         no_reaction, periodic_starting_point,
         _settings(auto.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, nbc=0),
-        icu=[auto.TIME_PARAMETER_INDEX_1_BASED],
+        icu=[auto.TIME_INDEX],
     )
     print(f"{'t':>10}  {'u (bifpy)':>12}  {'u (exact)':>12}")
     for point in periodic_result.branches[0].points[::4]:
@@ -142,7 +142,7 @@ def main():
     dirichlet_result = auto.run_continuation(
         no_reaction, dirichlet_starting_point,
         _settings(auto.IPS_PARABOLIC_TIME_EVOLUTION, nbc=2),
-        icu=[auto.TIME_PARAMETER_INDEX_1_BASED], bcnd=fixed_zero_boundary,
+        icu=[auto.TIME_INDEX], bcnd=fixed_zero_boundary,
     )
     # bifpy reports state at the domain's own midpoint here (confirmed
     # empirically) - x=0 itself is fixed at exactly 0 by this model's

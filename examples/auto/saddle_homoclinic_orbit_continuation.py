@@ -101,16 +101,16 @@ def starting_point(state, parameters, normalized_time):
 
     Also sets two things unique to HomCont: parameters[10] (Auto-07p's
     reserved slot for the truncated orbit's own length in time - see
-    bifpy.auto.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED) to a
+    bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX) to a
     guess of 2 * _HALF_TRUNCATION_LENGTH, and parameters[11:13]
     (Auto-07p's reserved slots for the fixed equilibrium's own
     coordinates - see
-    bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED) to
+    bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX) to
     the origin, this model's own saddle equilibrium.
     """
     parameters[0] = _MU
-    parameters[auto.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED - 1] = 2 * _HALF_TRUNCATION_LENGTH
-    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0
     parameters[equilibrium_index + 1] = 0.0
     t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
@@ -122,7 +122,7 @@ def main():
         ips=auto.IPS_HOMCONT,      # continuing a homoclinic orbit
         ndim=2,                    # two state variables: q1 and q2
         nicu=2,                    # continuing in two parameters: mu and the truncated orbit's own length
-        npar=auto.HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED + 1,  # must fit the equilibrium's own 2 coordinates
+        npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,  # must fit the equilibrium's own 2 coordinates
         nbc=0, nint=0,             # Auto-07p works these out itself for a HomCont run - see setup_and_call_autoho
         nmx=1,                     # this example only converges one orbit; see docs/TODO.md for continuing a family
         ntst=20, ncol=4, iad=3,    # mesh: 20 intervals, 4 collocation points each, re-adapted every 3 steps
@@ -146,11 +146,11 @@ def main():
 
     # Continue in mu (parameter 1) and in the truncated orbit's own
     # length in time (Auto-07p's reserved parameter 11 - see
-    # bifpy.auto.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED)
+    # bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX)
     # together - HomCont generically needs two free parameters, the
     # same way a fold-of-periodic-orbits or Hopf locus continuation
     # elsewhere in this project's examples does.
-    icu = [1, auto.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED]
+    icu = [1, auto.HOMCONT_ORBIT_LENGTH_INDEX]
 
     result = auto.run_continuation(equation, starting_point, settings, icu=icu)
 

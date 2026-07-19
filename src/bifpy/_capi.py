@@ -41,6 +41,37 @@ IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC = 14
 IPS_PARABOLIC_TIME_EVOLUTION = 16
 IPS_PARABOLIC_STATIONARY_STATE = 17
 
+# CONVENTION: icu (bifpy._process.run_continuation/restart_continuation's
+# own argument), and every *_INDEX constant below, is always a
+# 1-based index into Auto-07p's own PAR array - the same array
+# bifpy's own parameters/state/all_parameters mirror position-for-
+# position as plain, 0-based Python lists. Subtract 1 from any of
+# them to index one of those lists directly
+# (parameters[PERIOD_INDEX - 1], not parameters[PERIOD_INDEX]).
+#
+# This is deliberate, not an inconsistency with the rest of bifpy's
+# own 0-based Python API, for two reasons:
+#
+#   - There is only one array here, Auto-07p's own PAR - bifpy's
+#     parameters list is a direct positional mirror of it, not an
+#     independent, "client-relative" list of just the model's own
+#     parameters. Its length and layout are decided by Auto-07p's own
+#     Fortran (see build_autoparameters in auto/capi/bifpy_capi.f90,
+#     and every *_INDEX constant below), which reserves specific
+#     slots for its own internal bookkeeping (a periodic orbit's own
+#     period, an optimization run's own objective value, ...)
+#     wherever it needs them - not necessarily past the end of a
+#     model's own parameters, sometimes ahead of or between them - so
+#     there is no alternative "index relative to the model's own
+#     parameters" that a 0-based icu could even consistently mean.
+#   - Auto-07p's own manual and its own runtime diagnostics (visible,
+#     for example, in a raised AutoError's own message, or in a kept
+#     run's own stdout.txt - see bifpy._process's keep_output) always
+#     refer to PAR slots using this same 1-based numbering. Keeping
+#     icu and these constants 1-based means a number bifpy reports
+#     matches the same number Auto-07p's own output and manual use,
+#     with nothing to mentally translate.
+#
 # Auto-07p's reserved parameter index for a map's iteration count (see
 # auto/src/maps.f90's STPNDS, which writes PAR(11)=1 whenever it is
 # still zero): how many times func's map is composed with itself
@@ -48,20 +79,20 @@ IPS_PARABOLIC_STATIONARY_STATE = 17
 # plain fixed points (the default, and the only case bifpy has been
 # tested against so far), 2 for period-2 points, and so on. A map
 # model's settings dict must set settings["npar"] to at least
-# MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED even if the model itself
+# MAP_ITERATION_COUNT_INDEX even if the model itself
 # has fewer problem parameters of its own - see
 # auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
 # floor defensively regardless, since Auto-07p writes PAR(11)
 # unconditionally for this problem type.
-MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED = 11
+MAP_ITERATION_COUNT_INDEX = 11
 
 # Auto-07p's reserved parameter index for a periodic orbit's period
 # (see auto/src/periodic.f90's FNPS, which reads PAR(11)). A
-# periodic-orbit model's stpnt callback must set parameters[PERIOD_PARAMETER_INDEX]
-# (0-indexed, so parameters[10]) to its guessed period, and icu must
-# include PERIOD_PARAMETER_INDEX_1_BASED for the period to vary during
-# continuation, which it does in almost every periodic-orbit run.
-PERIOD_PARAMETER_INDEX_1_BASED = 11
+# periodic-orbit model's stpnt callback must set
+# parameters[PERIOD_INDEX - 1] to its guessed period, and icu must
+# include PERIOD_INDEX for the period to vary during continuation,
+# which it does in almost every periodic-orbit run.
+PERIOD_INDEX = 11
 
 # Auto-07p's reserved parameter index for the current integration time
 # in a time integration run (IPS_TIME_INTEGRATION) - see the manual's
@@ -69,13 +100,13 @@ PERIOD_PARAMETER_INDEX_1_BASED = 11
 # entry ("the integration time is stored in PAR(14)"), and
 # auto/src/timeint.f90's AUTOTI, which unconditionally sets ICP(1)=14
 # itself regardless of what icu the caller passes in - so a time-
-# integration model's icu must be exactly [TIME_PARAMETER_INDEX_1_BASED],
+# integration model's icu must be exactly [TIME_INDEX],
 # and settings["npar"] must be at least this value even if the model
 # itself has fewer problem parameters of its own (see
 # auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
 # floor defensively regardless, the same protection
-# MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED above needs).
-TIME_PARAMETER_INDEX_1_BASED = 14
+# MAP_ITERATION_COUNT_INDEX above needs).
+TIME_INDEX = 14
 
 # Auto-07p's reserved parameter indices for a HomCont continuation
 # (IPS_HOMCONT), a homoclinic or heteroclinic orbit truncated to a
@@ -85,11 +116,11 @@ TIME_PARAMETER_INDEX_1_BASED = 14
 # than only from the manual's own, slightly looser wording). A HomCont
 # model's stpnt callback must set:
 #
-#   - parameters[HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED - 1]
+#   - parameters[HOMCONT_ORBIT_LENGTH_INDEX - 1]
 #     (PAR(11)) to a guess of the truncated orbit's own length in
 #     time (how far the truncated interval extends from the
 #     equilibrium and back, not the orbit's true, infinite duration)
-#   - parameters[HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED - 1]
+#   - parameters[HOMCONT_EQUILIBRIUM_STATE_INDEX - 1]
 #     through that plus ndim - 1 (PAR(12) through PAR(11+NDIM)) to the
 #     coordinates of the saddle equilibrium the orbit leaves from and
 #     returns to - only required when settings["iequib"] is 0 (the
@@ -97,14 +128,14 @@ TIME_PARAMETER_INDEX_1_BASED = 14
 #     mode bifpy has been tested against)
 #
 # and settings["npar"] must be at least
-# HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED - 1 + ndim even if
+# HOMCONT_EQUILIBRIUM_STATE_INDEX - 1 + ndim even if
 # the model itself has fewer problem parameters of its own (see
 # auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
 # floor defensively regardless, the same protection
-# MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED/TIME_PARAMETER_INDEX_1_BASED
+# MAP_ITERATION_COUNT_INDEX/TIME_INDEX
 # above need).
-HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED = 11
-HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED = 12
+HOMCONT_ORBIT_LENGTH_INDEX = 11
+HOMCONT_EQUILIBRIUM_STATE_INDEX = 12
 
 # Auto-07p's reserved parameter index for the objective function's own
 # value in an optimization run (IPS_OPTIMIZATION) - see
@@ -124,24 +155,24 @@ HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED = 12
 # (see auto/capi/bifpy_capi.f90's build_autoparameters, which enforces
 # this floor defensively regardless, the same protection every other
 # reserved-parameter constant above needs).
-OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED = 10
+OBJECTIVE_FUNCTION_INDEX = 10
 
 # Auto-07p's reserved parameter indices for a parabolic-wave
 # continuation (IPS_PARABOLIC_WAVES) - see auto/src/parabolic.f90's
 # FNWS, which reads both unconditionally:
 #
-#   - parameters[WAVE_SPEED_PARAMETER_INDEX_1_BASED - 1] (PAR(10)) is
+#   - parameters[WAVE_SPEED_INDEX - 1] (PAR(10)) is
 #     the travelling wave's own speed - a model may hold this fixed
 #     (set once in stpnt, never included in icu) or continue it, since
 #     unlike every other reserved parameter above, AUTOPE never forces
 #     this into icp itself.
-#   - parameters[WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1]
+#   - parameters[WAVE_DIFFUSION_COEFFICIENT_INDEX - 1]
 #     through that plus ndim - 1 (PAR(15) through PAR(14+ndim)) are
 #     the model's own diffusion coefficients, one per state variable,
 #     always fixed (never continued).
 #
 # settings["npar"] must be at least
-# WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1 + ndim even if
+# WAVE_DIFFUSION_COEFFICIENT_INDEX - 1 + ndim even if
 # the model itself has fewer problem parameters of its own (see
 # auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
 # floor defensively regardless, the same protection every other
@@ -155,8 +186,8 @@ OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED = 10
 # doubled dimension (and must supply a guess for both halves), while
 # func continues to see the model's own true, undoubled dimension,
 # unchanged.
-WAVE_SPEED_PARAMETER_INDEX_1_BASED = 10
-WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED = 15
+WAVE_SPEED_INDEX = 10
+WAVE_DIFFUSION_COEFFICIENT_INDEX = 15
 
 # Auto-07p's reserved parameter indices for the other parabolic-PDE
 # sub-modes sharing auto/src/parabolic.f90's own AUTOPE
@@ -168,13 +199,13 @@ WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED = 15
 # limited-slot-budget reuse HomCont's own truncated-orbit-length and a
 # periodic orbit's own period already share with these):
 #
-#   - PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED (FNSP,
+#   - PARABOLIC_DOMAIN_LENGTH_INDEX (FNSP,
 #     IPS_PARABOLIC_STATIONARY_STATE): the spatial domain's own
 #     length.
-#   - WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED (FNWP,
+#   - WAVE_TRAIN_WAVELENGTH_INDEX (FNWP,
 #     IPS_PARABOLIC_WAVE_TRAIN): the periodic wave train's own
 #     spatial period (wavelength) - continued the same way a periodic
-#     orbit's own period is (see PERIOD_PARAMETER_INDEX_1_BASED),
+#     orbit's own period is (see PERIOD_INDEX),
 #     confirmed directly: auto/src/parabolic.f90's IPS=12 dispatch
 #     reuses periodic.f90's own BCPS/ICPS/STPNPS/FNCSPS verbatim -
 #     the exact same periodicity boundary condition, phase condition,
@@ -183,23 +214,23 @@ WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED = 15
 #     with FNWP (which wraps FNWS, the same wave-ODE equations
 #     IPS_PARABOLIC_WAVES already builds) in place of FUNI.
 #
-# WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED above applies to
+# WAVE_DIFFUSION_COEFFICIENT_INDEX above applies to
 # every parabolic-PDE sub-mode, not just IPS_PARABOLIC_WAVES.
 #
 # For IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC/IPS_PARABOLIC_TIME_EVOLUTION
 # specifically (genuine time evolution of the full PDE, via implicit
 # Euler in time combined with collocation in space), AUTOPE also
-# unconditionally sets ICP(1)=14 itself (bifpy.auto.TIME_PARAMETER_INDEX_1_BASED
+# unconditionally sets ICP(1)=14 itself (bifpy.auto.TIME_INDEX
 # - the identical reserved slot IPS_TIME_INTEGRATION uses, for a
 # genuinely different purpose - a real footgun if the two problem
 # types were ever combined carelessly, though nothing currently stops
 # it) for the current simulation time, and reads
-# parameters[PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED - 1]
+# parameters[PARABOLIC_PREVIOUS_TIME_INDEX - 1]
 # (PAR(12)) for the previous time step, needed to form the implicit-
 # Euler difference quotient.
-PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED = 11
-WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED = 11
-PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED = 12
+PARABOLIC_DOMAIN_LENGTH_INDEX = 11
+WAVE_TRAIN_WAVELENGTH_INDEX = 11
+PARABOLIC_PREVIOUS_TIME_INDEX = 12
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to

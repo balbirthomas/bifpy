@@ -188,7 +188,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     settings is a dict with exactly the
     fields of bifpy._capi.BifpySettings (settings["ips"] selects which
     kind of problem this is - see bifpy._capi.IPS_*). icu is the list
-    of 1-based parameter indices to continue in.
+    of parameter indices to continue in - always 1-based, matching
+    Auto-07p's own PAR/ICP numbering (see the CONVENTION comment atop
+    bifpy._capi's reserved-index constants for why); subtract 1 from
+    an entry to index parameters/state/all_parameters with it.
 
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
@@ -353,7 +356,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     continuing a locus for the first two problem types needs one more
     entry in icu than restart_point's own run used; a periodic-orbit
     locus needs the model's own period parameter
-    (bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED) included explicitly
+    (bifpy._capi.PERIOD_INDEX) included explicitly
     as a third entry, not left to be added automatically).
 
     restart_point must be a labeled bifpy.results.SolutionPoint (see
@@ -416,7 +419,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         )
         periodic_orbit_settings = dict(equilibrium_settings, ips=_capi.IPS_PERIODIC_ORBIT)
         orbits = restart_continuation(
-            func, periodic_orbit_settings, icu=[1, _capi.PERIOD_PARAMETER_INDEX_1_BASED],
+            func, periodic_orbit_settings, icu=[1, _capi.PERIOD_INDEX],
             restart_point=hopf, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
         )
 

@@ -16,7 +16,7 @@ its convention) - func still just defines an algebraic constraint the
 state and parameters must satisfy, exactly the way
 algebraic_continuation.py's own func does. Auto-07p tracks the
 objective's own value in its reserved parameter 10 (see
-bifpy.auto.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED) as the
+bifpy.auto.OBJECTIVE_FUNCTION_INDEX) as the
 constrained system is continued, and reports a fold in it - detected
 by the exact same fold-detection machinery cusp_fold_locus_continuation.py's
 own fold uses - exactly where the objective function reaches a local
@@ -78,7 +78,7 @@ def main():
         ips=auto.IPS_OPTIMIZATION,  # continuing the extrema of an objective function
         ndim=1,                    # one state variable: x1
         nicu=2,                    # continuing in two parameters: the objective's own value and p
-        npar=auto.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED,  # must be at least 10 - see that constant's own docstring
+        npar=auto.OBJECTIVE_FUNCTION_INDEX,  # must be at least 10 - see that constant's own docstring
         nbc=0, nint=0,             # unused for this problem type
         nmx=100,                   # stop after at most 100 computed points
         ntst=20, ncol=4, iad=3,    # unused for this problem type; Auto-07p's own defaults
@@ -98,8 +98,8 @@ def main():
     # p (parameter 1) together - listing 10 explicitly (even though
     # Auto-07p would force it into place regardless) is what makes
     # bifpy fill in p as this run's other free parameter correctly -
-    # see OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED's own docstring.
-    icu = [auto.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED, 1]
+    # see OBJECTIVE_FUNCTION_INDEX's own docstring.
+    icu = [auto.OBJECTIVE_FUNCTION_INDEX, 1]
 
     result = auto.run_continuation(
         constraint, starting_point, settings, icu=icu, fopt=objective,

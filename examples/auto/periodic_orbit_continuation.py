@@ -66,7 +66,7 @@ def starting_point(state, parameters, normalized_time):
     shape for Auto-07p's own solver to refine it into the true orbit.
     """
     parameters[0] = _STARTING_ANGULAR_FREQUENCY
-    parameters[auto.PERIOD_PARAMETER_INDEX_1_BASED - 1] = (
+    parameters[auto.PERIOD_INDEX - 1] = (
         2 * math.pi / _STARTING_ANGULAR_FREQUENCY
     )
     state[0] = math.cos(2 * math.pi * normalized_time)
@@ -97,10 +97,10 @@ def main():
 
     # Continue in omega (parameter 1) and in the orbit's own period
     # (Auto-07p's reserved parameter 11 - see
-    # bifpy.auto.PERIOD_PARAMETER_INDEX_1_BASED) together, which is
+    # bifpy.auto.PERIOD_INDEX) together, which is
     # how Auto-07p lets a periodic orbit's period vary along the
     # branch rather than holding it fixed.
-    icu = [1, auto.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu = [1, auto.PERIOD_INDEX]
 
     result = auto.run_continuation(equation, starting_point, settings, icu=icu)
 
@@ -111,7 +111,7 @@ def main():
     for point in points:
         omega = point.parameters[0]
         # The period is being continued alongside omega (icu includes
-        # bifpy.auto.PERIOD_PARAMETER_INDEX_1_BASED), so it is one of
+        # bifpy.auto.PERIOD_INDEX), so it is one of
         # this point's tracked parameters, available for every point,
         # not just labeled ones - unlike the orbit's full shape (see
         # below), which is only ever available where

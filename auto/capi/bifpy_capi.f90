@@ -124,7 +124,12 @@ contains
   ! length must match settings%nicu. For a periodic orbit
   ! (IPS_PERIODIC_ORBIT), icu must include 11, Auto-07p's reserved
   ! parameter index for the orbit's period, if the period is to vary
-  ! (as it does in almost every periodic-orbit continuation).
+  ! (as it does in almost every periodic-orbit continuation). Passed
+  ! straight through, unmodified, from bifpy's own Python-side icu -
+  ! see the CONVENTION comment atop bifpy._capi's reserved-index
+  ! constants (src/bifpy/_capi.py) for why bifpy's own Python API
+  ! keeps this 1-based rather than translating it to a 0-based
+  ! convention the way it does for parameters/state themselves.
   !
   ! Every run this subroutine performs is what Auto-07p calls a "cold
   ! start": settings%ips, together with the model callbacks, is all

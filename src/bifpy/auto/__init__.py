@@ -30,6 +30,15 @@ Both return a ContinuationResult: a tuple of SolutionBranch objects,
 each holding the SolutionPoints Auto-07p computed. See each class's
 own docstring for the full data model.
 
+A convention worth knowing up front: icu (and every *_INDEX constant
+this module exports, e.g. PERIOD_INDEX, OBJECTIVE_FUNCTION_INDEX) is
+always a 1-based index into Auto-07p's own PAR array, matching the
+Auto-07p manual's own numbering directly - unlike parameters/state/
+all_parameters themselves, which are plain, 0-based Python lists (so
+parameters[PERIOD_INDEX - 1], not parameters[PERIOD_INDEX]). See the
+CONVENTION comment atop bifpy._capi's reserved-index constants for
+why this is deliberate rather than an inconsistency.
+
 Example: continuing the algebraic equation f(u, p) = u**2 - p = 0 in p,
 
     from bifpy import auto
@@ -60,8 +69,8 @@ demo, by design (see examples/auto/README.md for the correspondence).
 """
 
 from bifpy._capi import (
-    HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED,
-    HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED,
+    HOMCONT_EQUILIBRIUM_STATE_INDEX,
+    HOMCONT_ORBIT_LENGTH_INDEX,
     IPS_ALGEBRAIC_SYSTEM,
     IPS_EQUILIBRIUM,
     IPS_GENERAL_BVP,
@@ -77,15 +86,15 @@ from bifpy._capi import (
     IPS_TIME_INTEGRATION,
     ISW_HOPF_TO_PERIODIC_ORBIT,
     ISW_SPECIAL_POINT_LOCUS,
-    MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED,
-    OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED,
-    PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED,
-    PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED,
-    PERIOD_PARAMETER_INDEX_1_BASED,
-    TIME_PARAMETER_INDEX_1_BASED,
-    WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,
-    WAVE_SPEED_PARAMETER_INDEX_1_BASED,
-    WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED,
+    MAP_ITERATION_COUNT_INDEX,
+    OBJECTIVE_FUNCTION_INDEX,
+    PARABOLIC_DOMAIN_LENGTH_INDEX,
+    PARABOLIC_PREVIOUS_TIME_INDEX,
+    PERIOD_INDEX,
+    TIME_INDEX,
+    WAVE_DIFFUSION_COEFFICIENT_INDEX,
+    WAVE_SPEED_INDEX,
+    WAVE_TRAIN_WAVELENGTH_INDEX,
 )
 from bifpy._process import AutoError, restart_continuation, run_continuation
 from bifpy.results import (
@@ -119,17 +128,17 @@ __all__ = [
     "IPS_PARABOLIC_STATIONARY_STATE",
     "ISW_SPECIAL_POINT_LOCUS",
     "ISW_HOPF_TO_PERIODIC_ORBIT",
-    "PERIOD_PARAMETER_INDEX_1_BASED",
-    "MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED",
-    "TIME_PARAMETER_INDEX_1_BASED",
-    "HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED",
-    "HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED",
-    "OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED",
-    "WAVE_SPEED_PARAMETER_INDEX_1_BASED",
-    "WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED",
-    "WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED",
-    "PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED",
-    "PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED",
+    "PERIOD_INDEX",
+    "MAP_ITERATION_COUNT_INDEX",
+    "TIME_INDEX",
+    "HOMCONT_ORBIT_LENGTH_INDEX",
+    "HOMCONT_EQUILIBRIUM_STATE_INDEX",
+    "OBJECTIVE_FUNCTION_INDEX",
+    "WAVE_SPEED_INDEX",
+    "WAVE_DIFFUSION_COEFFICIENT_INDEX",
+    "WAVE_TRAIN_WAVELENGTH_INDEX",
+    "PARABOLIC_DOMAIN_LENGTH_INDEX",
+    "PARABOLIC_PREVIOUS_TIME_INDEX",
     "PointType",
     "Stability",
     "Tangent",

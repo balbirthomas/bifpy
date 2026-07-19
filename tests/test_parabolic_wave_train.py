@@ -71,10 +71,10 @@ def _sine_reaction_func(state, parameters):
 
 def _sine_reaction_stpnt(state, parameters, normalized_time):
     parameters[0] = _INITIAL_GROWTH_RATE
-    parameters[_capi.WAVE_SPEED_PARAMETER_INDEX_1_BASED - 1] = 0.0  # a standing, not travelling, wave train
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[_capi.WAVE_SPEED_INDEX - 1] = 0.0  # a standing, not travelling, wave train
+    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     wavelength = _exact_wavelength(_INITIAL_GROWTH_RATE)
-    parameters[_capi.WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED - 1] = wavelength
+    parameters[_capi.WAVE_TRAIN_WAVELENGTH_INDEX - 1] = wavelength
     x = wavelength * normalized_time
     state[0], state[1] = _exact_profile(x, _INITIAL_GROWTH_RATE)
 
@@ -82,7 +82,7 @@ def _sine_reaction_stpnt(state, parameters, normalized_time):
 def _settings():
     return dict(
         ips=_capi.IPS_PARABOLIC_WAVE_TRAIN,
-        ndim=1, nicu=2, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,
+        ndim=1, nicu=2, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=3,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -108,7 +108,7 @@ def test_wave_train_matches_closed_form_at_every_mesh_point():
     try:
         result = _process.run_continuation(
             _sine_reaction_func, _sine_reaction_stpnt, _settings(),
-            icu=[1, _capi.WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED],
+            icu=[1, _capi.WAVE_TRAIN_WAVELENGTH_INDEX],
         )
         fort8_path = pathlib.Path(captured_output_dir["path"]) / "fort.8"
         profiles_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(fort8_path)
@@ -122,7 +122,7 @@ def test_wave_train_matches_closed_form_at_every_mesh_point():
     for label, profile in profiles_by_label.items():
         growth_rate = all_parameters_by_label[label][0]
         wavelength = all_parameters_by_label[label][
-            _capi.WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED - 1
+            _capi.WAVE_TRAIN_WAVELENGTH_INDEX - 1
         ]
         assert len(profile.state) > 20
         for normalized_position, state in zip(profile.normalized_time, profile.state):

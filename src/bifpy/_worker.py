@@ -30,7 +30,7 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         normalized_time sweeping from 0 to 1 across one full period -
         state should be set to a guess of the orbit's shape at that
         point in its cycle, and parameters[10] (Auto-07p's reserved
-        slot for the period - see bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED)
+        slot for the period - see bifpy._capi.PERIOD_INDEX)
         should be set to a guess of the period itself. For a
         parabolic-wave problem (bifpy._capi.IPS_PARABOLIC_WAVES),
         state is twice the length func's own is: Auto-07p internally
@@ -73,7 +73,7 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         Returns a single number, the objective function's own value at
         state and parameters - Auto-07p continues this value itself
         (in parameters[9], its own reserved slot - see
-        bifpy._capi.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED) and
+        bifpy._capi.OBJECTIVE_FUNCTION_INDEX) and
         reports a fold in it as an extremum of the objective. state
         here has the same length func's own state does (the model's
         true, undecorated state) - a real asymmetry worth knowing
@@ -173,8 +173,14 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None):
     in this module's docstring. settings is a dict with exactly the
     fields of bifpy._capi.BifpySettings (in particular, settings["ips"]
     selects which kind of problem this is - see bifpy._capi.IPS_*).
-    icu is the list of 1-based parameter indices to continue in, the
-    first being the active (primary) continuation parameter.
+    icu is the list of parameter indices to continue in, the first
+    being the active (primary) continuation parameter. Always
+    1-based, matching Auto-07p's own PAR/ICP numbering directly (not
+    an index into any 0-based, model-relative list of just this
+    model's own parameters) - see the CONVENTION comment at the top
+    of bifpy._capi's reserved-index constants for why, and subtract 1
+    from any entry to index parameters/state/all_parameters with it
+    directly.
 
     bcnd/icnd are only meaningful for a general boundary value problem
     (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP) with

@@ -42,7 +42,7 @@ def _stpnt(state, parameters, normalized_time):
     # from 0 to 1 - the exact shape of this system's periodic orbit,
     # regardless of omega, used here as bifpy's starting guess.
     parameters[0] = _STARTING_ANGULAR_FREQUENCY
-    parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1] = (
+    parameters[_capi.PERIOD_INDEX - 1] = (
         2 * math.pi / _STARTING_ANGULAR_FREQUENCY
     )
     state[0] = math.cos(2 * math.pi * normalized_time)
@@ -67,7 +67,7 @@ def _default_settings():
 
 
 def test_periodic_orbit_continuation_follows_exact_circle():
-    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu = [1, _capi.PERIOD_INDEX]
     result = _process.run_continuation(_func, _stpnt, _default_settings(), icu=icu)
 
     assert len(result.branches) == 1
@@ -140,5 +140,5 @@ def test_invalid_ips_is_rejected_before_starting_a_subprocess():
     with pytest.raises(ValueError, match="999"):
         _process.run_continuation(
             _func, _stpnt, settings,
-            icu=[1, _capi.PERIOD_PARAMETER_INDEX_1_BASED],
+            icu=[1, _capi.PERIOD_INDEX],
         )

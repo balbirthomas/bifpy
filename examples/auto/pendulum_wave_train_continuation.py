@@ -93,10 +93,10 @@ def starting_point(state, parameters, normalized_time):
     starting_point is.
     """
     parameters[0] = _INITIAL_GROWTH_RATE
-    parameters[auto.WAVE_SPEED_PARAMETER_INDEX_1_BASED - 1] = 0.0  # standing, not travelling
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.WAVE_SPEED_INDEX - 1] = 0.0  # standing, not travelling
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     wavelength = exact_wavelength(_INITIAL_GROWTH_RATE)
-    parameters[auto.WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED - 1] = wavelength
+    parameters[auto.WAVE_TRAIN_WAVELENGTH_INDEX - 1] = wavelength
     x = wavelength * normalized_time
     state[0], state[1] = exact_profile(x, _INITIAL_GROWTH_RATE)
 
@@ -106,7 +106,7 @@ def main():
         ips=auto.IPS_PARABOLIC_WAVE_TRAIN,  # continuing a periodic wave train
         ndim=1,                    # one state variable: u
         nicu=2,                    # continuing in two parameters: the growth rate and the wavelength
-        npar=auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,  # must fit the diffusion coefficient's own slot
+        npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,  # must fit the diffusion coefficient's own slot
         nbc=0, nint=0,             # Auto-07p works these out itself for this problem type
         nmx=3,                     # this example only converges the starting wave train; see docs/TODO.md
         ntst=30, ncol=4, iad=3,    # mesh: 30 intervals, 4 collocation points each, re-adapted every 3 steps
@@ -122,7 +122,7 @@ def main():
         epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
     )
 
-    icu = [1, auto.WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED]
+    icu = [1, auto.WAVE_TRAIN_WAVELENGTH_INDEX]
     result = auto.run_continuation(sine_reaction, starting_point, settings, icu=icu)
 
     points = result.branches[0].points

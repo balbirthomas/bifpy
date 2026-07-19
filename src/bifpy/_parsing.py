@@ -474,7 +474,7 @@ def _read_fort8_periodic_orbit_record(lines, start_line_index):
             state=tuple(state_tangent),
         )
 
-    period = parameter_values[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1]
+    period = parameter_values[_capi.PERIOD_INDEX - 1]
     orbit = results.PeriodicOrbit(
         period=period,
         normalized_time=tuple(normalized_time),

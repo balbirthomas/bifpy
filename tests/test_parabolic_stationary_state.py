@@ -69,14 +69,14 @@ def _bistable_reaction_func(state, parameters):
 
 
 def _bistable_reaction_stpnt(state, parameters, normalized_time):
-    parameters[_capi.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED - 1] = _INITIAL_DOMAIN_LENGTH
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _INITIAL_DOMAIN_LENGTH
+    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _INITIAL_DOMAIN_LENGTH * normalized_time
     state[0], state[1] = _exact_profile(x - _INITIAL_DOMAIN_LENGTH / 2)
 
 
 def _bistable_reaction_bcnd(state_at_left, state_at_right, parameters):
-    domain_length = parameters[_capi.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED - 1]
+    domain_length = parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
     left_u, _ = _exact_profile(0 - domain_length / 2)
     right_u, _ = _exact_profile(domain_length - domain_length / 2)
     return [state_at_left[0] - left_u, state_at_right[0] - right_u]
@@ -85,7 +85,7 @@ def _bistable_reaction_bcnd(state_at_left, state_at_right, parameters):
 def _settings():
     return dict(
         ips=_capi.IPS_PARABOLIC_STATIONARY_STATE,
-        ndim=1, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,
+        ndim=1, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=2, nint=0, nmx=10,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -112,7 +112,7 @@ def test_stationary_front_matches_closed_form_at_every_mesh_point():
     try:
         result = _process.run_continuation(
             _bistable_reaction_func, _bistable_reaction_stpnt, _settings(),
-            icu=[_capi.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED],
+            icu=[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX],
             bcnd=_bistable_reaction_bcnd,
         )
         fort8_path = pathlib.Path(captured_output_dir["path"]) / "fort.8"
@@ -126,7 +126,7 @@ def test_stationary_front_matches_closed_form_at_every_mesh_point():
 
     for label, profile in orbits_by_label.items():
         domain_length = all_parameters_by_label[label][
-            _capi.PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED - 1
+            _capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1
         ]
         for normalized_position, state in zip(profile.normalized_time, profile.state):
             x = domain_length * normalized_position

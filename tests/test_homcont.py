@@ -34,7 +34,7 @@ guess is supplied via stpnt" (the only HomCont starting mode bifpy has
 been tested against); settings["iequib"]=0 means the saddle
 equilibrium is held fixed (at the origin here) rather than itself
 continued, so stpnt must set its coordinates explicitly (see
-bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED).
+bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX).
 """
 
 import math
@@ -65,8 +65,8 @@ def _exact_orbit(mu, t):
 
 def _saddle_homoclinic_stpnt(state, parameters, normalized_time):
     parameters[0] = _MU
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED - 1] = 2 * _HALF_TRUNCATION_LENGTH
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED - 1
+    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0      # the saddle equilibrium is the origin
     parameters[equilibrium_index + 1] = 0.0
     t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
@@ -76,7 +76,7 @@ def _saddle_homoclinic_stpnt(state, parameters, normalized_time):
 def _saddle_homoclinic_settings():
     return dict(
         ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED + 1,
+        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=1,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -94,7 +94,7 @@ def _saddle_homoclinic_settings():
 def test_converged_orbit_matches_closed_form_at_every_mesh_point():
     result = _process.run_continuation(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED],
+        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     labeled_points = [
         point for point in result.branches[0].points if point.homoclinic_orbit is not None
@@ -117,7 +117,7 @@ def test_converged_orbit_matches_closed_form_at_every_mesh_point():
 def test_orbit_approaches_the_saddle_equilibrium_at_both_ends():
     result = _process.run_continuation(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED],
+        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     orbit = point.homoclinic_orbit

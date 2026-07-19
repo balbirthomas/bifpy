@@ -7,7 +7,7 @@ time using implicit Euler, treating "continuation" as "taking one time
 step" - the same model, cold-start, and continuation machinery every
 other problem type uses (see bifpy.auto.IPS_TIME_INTEGRATION's own
 docstring), but with Auto-07p's reserved parameter 14
-(bifpy.auto.TIME_PARAMETER_INDEX_1_BASED) standing in for time itself
+(bifpy.auto.TIME_INDEX) standing in for time itself
 rather than a model parameter, and no folds or other special points to
 detect (there is no bifurcation structure in "what time is it").
 
@@ -48,7 +48,7 @@ def _decay_stpnt(state, parameters, normalized_time):
 def _decay_settings():
     return dict(
         ips=_capi.IPS_TIME_INTEGRATION,
-        ndim=1, nicu=1, npar=_capi.TIME_PARAMETER_INDEX_1_BASED, nmx=50,
+        ndim=1, nicu=1, npar=_capi.TIME_INDEX, nmx=50,
         ntst=1, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=1e-5, dsmax=0.5,
@@ -61,7 +61,7 @@ def _decay_settings():
 def test_every_step_matches_the_exact_implicit_euler_recursion():
     result = _process.run_continuation(
         _decay_func, _decay_stpnt, _decay_settings(),
-        icu=[_capi.TIME_PARAMETER_INDEX_1_BASED],
+        icu=[_capi.TIME_INDEX],
     )
     points = result.branches[0].points
     assert len(points) > 10
@@ -84,7 +84,7 @@ def test_every_step_matches_the_exact_implicit_euler_recursion():
 def test_converges_to_the_known_equilibrium():
     result = _process.run_continuation(
         _decay_func, _decay_stpnt, _decay_settings(),
-        icu=[_capi.TIME_PARAMETER_INDEX_1_BASED],
+        icu=[_capi.TIME_INDEX],
     )
     points = result.branches[0].points
     # time increases monotonically (each step advances forward)

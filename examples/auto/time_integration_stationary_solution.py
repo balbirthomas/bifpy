@@ -12,7 +12,7 @@ Time integration reuses func exactly as every other problem type does
 (the equation of motion, func(state, parameters) -> derivatives) and
 stpnt to set the initial condition - there is no new callback to
 write. What is different is icu: Auto-07p reserves parameter 14 for
-the integration time itself (bifpy.auto.TIME_PARAMETER_INDEX_1_BASED),
+the integration time itself (bifpy.auto.TIME_INDEX),
 and always continues in exactly that one parameter, taking one time
 step forward each continuation step (its size controlled the same way
 arclength step size is for every other problem type - settings["ds"],
@@ -74,7 +74,7 @@ def main():
         ips=auto.IPS_TIME_INTEGRATION,  # marching the model forward in time via implicit Euler
         ndim=2,                    # two state variables: u and v
         nicu=1,                    # continuing in exactly one parameter: time itself
-        npar=auto.TIME_PARAMETER_INDEX_1_BASED,  # must be at least 14 - see TIME_PARAMETER_INDEX_1_BASED's own docstring
+        npar=auto.TIME_INDEX,  # must be at least 14 - see TIME_INDEX's own docstring
         nmx=500,                   # stop after at most 500 time steps
         ntst=1, ncol=4, iad=3,     # unused for time integration; Auto-07p's own defaults
         ilp=0,                     # folds are not a meaningful concept for time integration
@@ -90,7 +90,7 @@ def main():
     )
 
     result = auto.run_continuation(
-        equation, starting_point, settings, icu=[auto.TIME_PARAMETER_INDEX_1_BASED],
+        equation, starting_point, settings, icu=[auto.TIME_INDEX],
     )
 
     points = result.branches[0].points

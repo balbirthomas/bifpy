@@ -9,7 +9,7 @@ new callback, unlike every problem type before it, see
 bifpy._worker's own docstring for its convention) subject to an
 algebraic constraint (func, unchanged) - Auto-07p tracks the
 objective's own value in its reserved PAR(10) (see
-bifpy.auto.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED) and reports a
+bifpy.auto.OBJECTIVE_FUNCTION_INDEX) and reports a
 fold in it exactly where the objective reaches a local extremum,
 using the same fold-detection machinery every other problem type's
 own folds already use.
@@ -55,7 +55,7 @@ def _sphere_constraint_fopt(state, parameters):
 def _sphere_constraint_settings():
     return dict(
         ips=_capi.IPS_OPTIMIZATION,
-        ndim=1, nicu=2, npar=_capi.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED,
+        ndim=1, nicu=2, npar=_capi.OBJECTIVE_FUNCTION_INDEX,
         nbc=0, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -69,7 +69,7 @@ def _sphere_constraint_settings():
 def _run():
     return _process.run_continuation(
         _sphere_constraint_func, _sphere_constraint_stpnt, _sphere_constraint_settings(),
-        icu=[_capi.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED, 1],
+        icu=[_capi.OBJECTIVE_FUNCTION_INDEX, 1],
         fopt=_sphere_constraint_fopt,
     )
 

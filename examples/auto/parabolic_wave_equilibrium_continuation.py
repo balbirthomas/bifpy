@@ -74,8 +74,8 @@ def starting_point(state, parameters, normalized_time):
     halves are 0 here, matching the trivial equilibrium (u, u') = (0, 0).
     """
     parameters[0] = 0.1
-    parameters[auto.WAVE_SPEED_PARAMETER_INDEX_1_BASED - 1] = _WAVE_SPEED
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.WAVE_SPEED_INDEX - 1] = _WAVE_SPEED
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     state[0] = 0.0
     state[1] = 0.0
 
@@ -95,7 +95,7 @@ def main():
         ips=auto.IPS_PARABOLIC_WAVES,  # continuing spatially-homogeneous solutions of a parabolic PDE's wave ODE
         ndim=1,                    # one state variable: u
         nicu=1,                    # continuing in one parameter: r
-        npar=auto.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,  # must fit the diffusion coefficient's own slot
+        npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,  # must fit the diffusion coefficient's own slot
         nbc=0, nint=0,             # unused for this problem type
         nmx=30,                    # stop after at most 30 computed points
         ntst=20, ncol=4, iad=3,    # unused for this problem type; Auto-07p's own defaults

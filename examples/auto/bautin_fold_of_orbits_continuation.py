@@ -86,7 +86,7 @@ def starting_point(state, parameters, normalized_time):
     parameters[0] = _STARTING_MU
     parameters[1] = _A
     parameters[2] = _OMEGA
-    parameters[auto.PERIOD_PARAMETER_INDEX_1_BASED - 1] = 2 * math.pi / _OMEGA
+    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi / _OMEGA
     r = math.sqrt((_A + math.sqrt(_A ** 2 + 4 * _STARTING_MU)) / 2)
     state[0] = r * math.cos(2 * math.pi * normalized_time)
     state[1] = r * math.sin(2 * math.pi * normalized_time)
@@ -113,7 +113,7 @@ def main():
     )
 
     print("Continuing in mu (a fixed at 1) to find a fold of periodic orbits...")
-    icu = [1, auto.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu = [1, auto.PERIOD_INDEX]
     result = auto.run_continuation(equation, starting_point, settings, icu=icu)
 
     fold = next(
@@ -128,7 +128,7 @@ def main():
     locus_settings["nicu"] = 3        # now continuing in three: mu, a and the period
     locus_settings["rl0"] = -100.0    # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 100.0     # (mu, still icu[0]) for these restart runs
-    icu2 = [1, 2, auto.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu2 = [1, 2, auto.PERIOD_INDEX]
 
     print("Restarting from that fold with a also freed (stage 1 - generating starting data)...")
     generated = auto.restart_continuation(

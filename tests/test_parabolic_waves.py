@@ -31,9 +31,9 @@ FNWS builds the associated travelling-wave ODE around it internally:
     dv/dxi = -(C*v + f(u))/D
 
 where C is the wave's own speed (Auto-07p's reserved PAR(10) - see
-bifpy._capi.WAVE_SPEED_PARAMETER_INDEX_1_BASED) and D is the
+bifpy._capi.WAVE_SPEED_INDEX) and D is the
 diffusion coefficient (PAR(15) here - see
-bifpy._capi.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED). u = 0 is
+bifpy._capi.WAVE_DIFFUSION_COEFFICIENT_INDEX). u = 0 is
 a spatially-homogeneous equilibrium for every r (f(0) = -r*0 = 0
 always), so this test - like the maps milestone's own logistic map -
 starts a family exactly on that trivial branch and checks the
@@ -64,8 +64,8 @@ def _linear_reaction_func(state, parameters):
 
 def _linear_reaction_stpnt(state, parameters, normalized_time):
     parameters[0] = 0.1
-    parameters[_capi.WAVE_SPEED_PARAMETER_INDEX_1_BASED - 1] = _WAVE_SPEED
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1] = _DIFFUSION_COEFFICIENT
+    parameters[_capi.WAVE_SPEED_INDEX - 1] = _WAVE_SPEED
+    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     # state is twice func's own length for this problem type - see
     # bifpy._worker's own docstring - both halves are 0 here, matching
     # the trivial (u, v) = (0, 0) equilibrium for every r.
@@ -83,7 +83,7 @@ def _expected_eigenvalues(r):
 def _settings():
     return dict(
         ips=_capi.IPS_PARABOLIC_WAVES,
-        ndim=1, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED,
+        ndim=1, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=30,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,

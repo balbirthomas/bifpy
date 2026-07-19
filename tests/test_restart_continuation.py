@@ -223,9 +223,9 @@ def test_restart_continuation_traces_the_brusselator_hopf_locus():
     # this is real Auto-07p behaviour, not something bifpy adds, and
     # write_restart_record must round-trip it faithfully regardless of
     # how many entries it turns out to be.
-    assert len(hopf.all_parameters) >= _capi.PERIOD_PARAMETER_INDEX_1_BASED
+    assert len(hopf.all_parameters) >= _capi.PERIOD_INDEX
     predicted_period = 2 * math.pi / math.sqrt(_BRUSSELATOR_A ** 2)
-    reported_period = hopf.all_parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1]
+    reported_period = hopf.all_parameters[_capi.PERIOD_INDEX - 1]
     assert math.isclose(reported_period, predicted_period, rel_tol=1e-5)
 
     restart_settings = dict(settings)
@@ -275,7 +275,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
     parameters[0] = _BAUTIN_STARTING_MU
     parameters[1] = _BAUTIN_A
     parameters[2] = _BAUTIN_OMEGA
-    parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1] = 2 * math.pi / _BAUTIN_OMEGA
+    parameters[_capi.PERIOD_INDEX - 1] = 2 * math.pi / _BAUTIN_OMEGA
     # r^4 - a*r^2 - mu = 0 at the starting point, taking the larger root
     r = math.sqrt((_BAUTIN_A + math.sqrt(_BAUTIN_A ** 2 + 4 * _BAUTIN_STARTING_MU)) / 2)
     state[0] = r * math.cos(2 * math.pi * normalized_time)
@@ -300,7 +300,7 @@ def _predicted_fold_of_orbits_mu(a):
 
 def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
     settings = _bautin_settings()
-    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu = [1, _capi.PERIOD_INDEX]
     result = _process.run_continuation(_bautin_func, _bautin_stpnt, settings, icu=icu)
 
     fold = next(
@@ -319,7 +319,7 @@ def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
     restart_settings["nicu"] = 3
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
-    icu2 = [1, 2, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu2 = [1, 2, _capi.PERIOD_INDEX]
 
     # Stage 1: Auto-07p's own extended-system setup for a fresh restart
     # at a plain fold of periodic orbits only produces a short
@@ -410,7 +410,7 @@ def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
     assert hopf.tangent is not None
     assert hopf.all_parameters is not None
     predicted_period = 2 * math.pi
-    reported_period = hopf.all_parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1]
+    reported_period = hopf.all_parameters[_capi.PERIOD_INDEX - 1]
     assert math.isclose(reported_period, predicted_period, rel_tol=1e-5)
 
     periodic_orbit_settings = dict(equilibrium_settings)
@@ -418,7 +418,7 @@ def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
     periodic_orbit_settings["nicu"] = 2
     periodic_orbit_settings["rl0"] = -1.0
     periodic_orbit_settings["rl1"] = 1.0
-    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu = [1, _capi.PERIOD_INDEX]
 
     orbits = _process.restart_continuation(
         _hopf_normal_form_func, periodic_orbit_settings, icu=icu,

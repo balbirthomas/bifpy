@@ -386,7 +386,7 @@ class HomoclinicOrbit:
     """How far the truncated orbit extends in time, in total, from one
     end of the mesh to the other, in the model's own time units -
     Auto-07p's own reserved PAR(11) (see
-    bifpy.auto.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED). Not the
+    bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX). Not the
     orbit's true duration (infinite, in both directions, since it only
     ever exactly leaves and returns to the equilibrium in the limit) -
     only how much of it this particular truncation covers."""
@@ -630,7 +630,7 @@ class SolutionPoint:
     Can have more entries than the model itself declares (settings
     ["npar"] passed to run_continuation). Auto-07p reserves parameter
     index 11 (the same slot a periodic orbit's own period occupies -
-    see PERIOD_PARAMETER_INDEX_1_BASED) for any problem type where a
+    see PERIOD_INDEX) for any problem type where a
     Hopf bifurcation is possible or a period is otherwise meaningful
     (equilibria, periodic orbits, and some general boundary value
     problems) - this happens as a matter of policy for the whole run,
