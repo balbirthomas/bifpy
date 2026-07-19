@@ -37,7 +37,7 @@ from bifpy import _capi, _parsing, _worker
 # failure once a subprocess is already running.
 _SUPPORTED_IPS_VALUES = (
     _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
-    _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION,
+    _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION, _capi.IPS_HOMCONT,
 )
 
 # The problem types restart_continuation supports - the same three
@@ -116,6 +116,15 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
+    elif settings["ips"] == _capi.IPS_HOMCONT:
+        # HomCont's fort.8 uses the exact same format periodic orbits'
+        # does (both written by auto/src/bvp.f90's WRTBV8) - only the
+        # attach target differs (homoclinic_orbit, not periodic_orbit
+        # - see bifpy.results.HomoclinicOrbit's own docstring for why).
+        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
     elif settings["ips"] in (_capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM):
         tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"

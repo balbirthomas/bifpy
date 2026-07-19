@@ -1,5 +1,5 @@
 """Continuing solutions of Bratu's equation, a general boundary value
-problem, with bifpy's professional Auto-07p API (bifpy.auto), and
+problem, with bifpy's Auto Python API (bifpy.auto), and
 finding its famous fold.
 
 This is a direct port of Auto-07p's own "exp" demo (see

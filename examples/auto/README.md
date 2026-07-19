@@ -1,6 +1,6 @@
 # bifpy.auto examples
 
-Every script in this directory uses bifpy's professional Auto-07p API
+Every script in this directory uses bifpy's Auto Python API
 (`bifpy.auto`) directly - see `bifpy/auto/__init__.py`'s own module
 docstring for what that API is and how it relates to the simpler
 Model/Problem API bifpy also intends to provide.
@@ -41,6 +41,7 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `logistic_map_period_doubling.py` | `log` | Direct port - same model and phenomenon (the period-doubling route to chaos) as the real demo |
 | `bratu_equation_fold_continuation.py` | `exp` | Direct port - same model (Bratu's equation), boundary conditions, and settings as the real demo |
 | `time_integration_stationary_solution.py` | `ivp` | Direct port - same model, parameters, and starting point as the real demo |
+| `saddle_homoclinic_orbit_continuation.py` | *(none, cf. `kdv`)* | Same starting technique (`istart=2`, `iequib=0`, an explicit orbit guess) as `kdv`'s own first run, different (textbook) model |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -54,7 +55,7 @@ problem-type research first.
 
 **Already-supported problem types** (algebraic, equilibrium, periodic
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
-integration - `IPS` -2):
+integration - `IPS` -2; HomCont - `IPS` 9):
 `ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
 above), `enz`, `fhn`, `lrz`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
 `pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
@@ -69,13 +70,12 @@ fold/branch-point-locus continuation, are not yet verified): `bvp`,
 `non`, `obv`, `ph1`, `pvl`, `r3b`, `spb`, `sspg`, `stw`, `tim`, `um2`,
 `um3`
 
-**HomCont** (`IPS` 9) - needs new problem-type support, and
-substantially more of it than the other families above (its own
-settings-injection mechanism, not just new `bifpy_settings` fields, and
-most demos need a multi-stage chained continuation to reach a genuine
-homoclinic/heteroclinic orbit - see `docs/TODO.md` for the research
-behind this): `cir`, `fhh`, `fnb`, `kdv`, `kpr`, `mtn`, `rev`, `san`,
-`she`
+**HomCont** (`IPS` 9), not yet ported (problem type now supported for
+a single-run, explicit-starting-orbit continuation with the
+equilibrium held fixed - `istart=2`, `iequib=0`; multi-stage chained
+continuation, `iequib` values that continue the equilibrium too, and
+twisted orbits are not yet verified - see `docs/TODO.md`): `cir`,
+`fhh`, `fnb`, `kdv`, `kpr`, `mtn`, `rev`, `san`, `she`
 
 **Maps** (`IPS` -1), not yet ported (problem type now supported):
 `dd2`, `hen`

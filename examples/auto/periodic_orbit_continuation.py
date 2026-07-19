@@ -1,5 +1,5 @@
 """Continuing a periodic orbit (a stable limit cycle) with bifpy's
-professional Auto-07p API (bifpy.auto).
+Auto Python API (bifpy.auto).
 
 This is a supplementary example - not a port of a specific Auto-07p
 demo (see examples/auto/README.md for the full demo correspondence

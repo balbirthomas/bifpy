@@ -1,6 +1,6 @@
 """Branch-switching from a Hopf bifurcation directly onto the family
-of periodic orbits that bifurcate from it, with bifpy's professional
-Auto-07p API (bifpy.auto).
+of periodic orbits that bifurcate from it, with bifpy's Auto Python
+API (bifpy.auto).
 
 This demonstrates the same feature as Auto-07p's own "ab" demo
 (continuing an equilibrium, then restarting directly onto the periodic

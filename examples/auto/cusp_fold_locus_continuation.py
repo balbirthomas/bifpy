@@ -1,6 +1,6 @@
 """Continuing the locus of a fold in two parameters, by restarting
-from a fold found while continuing in one, with bifpy's professional
-Auto-07p API (bifpy.auto).
+from a fold found while continuing in one, with bifpy's Auto Python
+API (bifpy.auto).
 
 This is bifpy's port of Auto-07p's own "cusp" demo (see
 examples/auto/README.md for the full demo correspondence table) - the

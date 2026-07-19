@@ -549,6 +549,52 @@ def attach_periodic_orbits(continuation_result, orbits_by_label, all_parameters_
     return dataclasses.replace(continuation_result, branches=tuple(new_branches))
 
 
+def attach_homoclinic_orbits(continuation_result, orbits_by_label, all_parameters_by_label):
+    """Returns a new bifpy.results.ContinuationResult, equivalent to
+    continuation_result but with each labeled SolutionPoint's
+    homoclinic_orbit and all_parameters fields set from orbits_by_label
+    and all_parameters_by_label - the exact same pair of dicts
+    parse_fort8_periodic_orbits returns (a HomCont continuation's
+    fort.8 uses the identical format periodic orbits do - both are
+    written by auto/src/bvp.f90's WRTBV8 - see
+    bifpy.results.HomoclinicOrbit's own docstring for why this
+    function still exists separately from attach_periodic_orbits
+    rather than just reusing it directly: calling a homoclinic orbit's
+    own length in time a "period" would be a real domain error, not
+    just a naming preference), for every label those dicts actually
+    have data for.
+
+    continuation_result and the two dicts are left unmodified -
+    bifpy.results objects are immutable, so this builds and returns a
+    new ContinuationResult rather than changing the one passed in.
+    """
+    homoclinic_orbits_by_label = {
+        label: results.HomoclinicOrbit(
+            truncation_length=orbit.period,
+            normalized_time=orbit.normalized_time,
+            state=orbit.state,
+            mesh_interval_count=orbit.mesh_interval_count,
+            collocation_points_per_interval=orbit.collocation_points_per_interval,
+        )
+        for label, orbit in orbits_by_label.items()
+    }
+
+    new_branches = []
+    for branch in continuation_result.branches:
+        new_points = []
+        for point in branch.points:
+            orbit = homoclinic_orbits_by_label.get(point.label)
+            all_parameters = all_parameters_by_label.get(point.label)
+            if orbit is not None or all_parameters is not None:
+                point = dataclasses.replace(
+                    point, homoclinic_orbit=orbit, all_parameters=all_parameters,
+                )
+            new_points.append(point)
+        new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
+
+    return dataclasses.replace(continuation_result, branches=tuple(new_branches))
+
+
 # Auto-07p wraps long vectors in its own fort.8 output at these widths
 # (WRTSP8's FORMAT(4X,7ES19.10E3) for real-valued vectors, and
 # FORMAT(20I5) for the one integer-valued vector, the list of active

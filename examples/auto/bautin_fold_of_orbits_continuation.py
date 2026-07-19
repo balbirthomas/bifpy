@@ -1,6 +1,6 @@
 """Continuing the locus of a fold of periodic orbits in two
 parameters, by restarting from a fold found while continuing a
-periodic orbit in one, with bifpy's professional Auto-07p API
+periodic orbit in one, with bifpy's Auto Python API
 (bifpy.auto).
 
 This is a supplementary example, not a literal port of a specific

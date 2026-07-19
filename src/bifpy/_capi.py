@@ -32,6 +32,7 @@ IPS_ALGEBRAIC_SYSTEM = 0
 IPS_EQUILIBRIUM = 1
 IPS_PERIODIC_ORBIT = 2
 IPS_GENERAL_BVP = 4
+IPS_HOMCONT = 9
 
 # Auto-07p's reserved parameter index for a map's iteration count (see
 # auto/src/maps.f90's STPNDS, which writes PAR(11)=1 whenever it is
@@ -68,6 +69,35 @@ PERIOD_PARAMETER_INDEX_1_BASED = 11
 # floor defensively regardless, the same protection
 # MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED above needs).
 TIME_PARAMETER_INDEX_1_BASED = 14
+
+# Auto-07p's reserved parameter indices for a HomCont continuation
+# (IPS_HOMCONT), a homoclinic or heteroclinic orbit truncated to a
+# finite time interval - see auto/src/homcont.f90's INHO/STPNHO
+# (specifically EIGHO's own call site, CALL EIGHO(AP,1,RR,RI,VT,
+# PAR(12),ICP,PAR,NDM), confirming the exact slots directly rather
+# than only from the manual's own, slightly looser wording). A HomCont
+# model's stpnt callback must set:
+#
+#   - parameters[HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED - 1]
+#     (PAR(11)) to a guess of the truncated orbit's own length in
+#     time (how far the truncated interval extends from the
+#     equilibrium and back, not the orbit's true, infinite duration)
+#   - parameters[HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED - 1]
+#     through that plus ndim - 1 (PAR(12) through PAR(11+NDIM)) to the
+#     coordinates of the saddle equilibrium the orbit leaves from and
+#     returns to - only required when settings["iequib"] is 0 (the
+#     equilibrium held fixed rather than itself continued, the only
+#     mode bifpy has been tested against)
+#
+# and settings["npar"] must be at least
+# HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED - 1 + ndim even if
+# the model itself has fewer problem parameters of its own (see
+# auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
+# floor defensively regardless, the same protection
+# MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED/TIME_PARAMETER_INDEX_1_BASED
+# above need).
+HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED = 11
+HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED = 12
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to
@@ -157,6 +187,11 @@ class BifpySettings(ctypes.Structure):
         ("jac", ctypes.c_int),
         ("iid", ctypes.c_int),
         ("iplt", ctypes.c_int),
+        ("nunstab", ctypes.c_int),
+        ("nstab", ctypes.c_int),
+        ("iequib", ctypes.c_int),
+        ("itwist", ctypes.c_int),
+        ("istart", ctypes.c_int),
         ("ds", ctypes.c_double),
         ("dsmin", ctypes.c_double),
         ("dsmax", ctypes.c_double),

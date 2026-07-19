@@ -1,5 +1,5 @@
 """Continuing equilibria of a system of ODEs, and detecting a Hopf
-bifurcation, with bifpy's professional Auto-07p API (bifpy.auto).
+bifurcation, with bifpy's Auto Python API (bifpy.auto).
 
 This is a supplementary, introductory example - not a port of a
 specific Auto-07p demo (see examples/auto/README.md for the full demo

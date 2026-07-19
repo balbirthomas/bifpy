@@ -335,6 +335,83 @@ class PeriodicOrbit:
 
 
 @dataclasses.dataclass(frozen=True)
+class HomoclinicOrbit:
+    """The full computed shape of one homoclinic (or heteroclinic)
+    orbit: the values of a system's state variables sampled at many
+    points along the orbit, truncated to a finite interval of time -
+    an orbit that leaves a saddle equilibrium along its unstable
+    manifold and returns to it (the same equilibrium, for a homoclinic
+    orbit; a different one, for a heteroclinic orbit) along its stable
+    manifold, in the infinite-time limit in both directions. Auto-07p
+    can only ever represent the truncated version, since a numerical
+    mesh cannot span infinite time - see truncation_length below.
+
+    This is deliberately not called PeriodicOrbit, even though
+    Auto-07p writes it using the exact same underlying mechanism
+    (auto/src/bvp.f90's WRTBV8, shared by every problem type built on
+    top of Auto-07p's general boundary value problem machinery,
+    periodic orbits and IPS_HOMCONT alike): a homoclinic orbit is not
+    periodic - it does not repeat - so calling its own length in time
+    a "period" would be a real, not just cosmetic, domain error.
+
+    Continuing a family of homoclinic orbits (see bifpy._parsing and
+    auto/capi/bifpy_capi.f90's IPS_HOMCONT) is unlike continuing a
+    family of algebraic solutions in one important way: each point
+    along the branch is not a single value, but an entire orbit, so
+    Auto-07p only keeps the full shape for labeled points (see
+    SolutionPoint.homoclinic_orbit and SolutionPoint.is_labeled)
+    rather than for every point - the same practice periodic orbits
+    follow, and for the same reason (keeping output volume
+    manageable).
+
+    A HomoclinicOrbit is not usually constructed directly - it is
+    produced by parsing Auto-07p's own output (see bifpy._parsing).
+    """
+
+    truncation_length: float
+    """How far the truncated orbit extends in time, in total, from one
+    end of the mesh to the other, in the model's own time units -
+    Auto-07p's own reserved PAR(11) (see
+    bifpy.auto.HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED). Not the
+    orbit's true duration (infinite, in both directions, since it only
+    ever exactly leaves and returns to the equilibrium in the limit) -
+    only how much of it this particular truncation covers."""
+
+    normalized_time: tuple[float, ...]
+    """Each sampled point's position along the truncated orbit, as a
+    0-indexed tuple of numbers from 0.0 (one end of the truncated
+    interval) to 1.0 (the other end). Multiplying a value here by
+    truncation_length does not necessarily give elapsed time from a
+    fixed origin the way it does for PeriodicOrbit's own
+    normalized_time - where the truncated interval's own time origin
+    falls is a modeling choice (see the model's own stpnt callback),
+    not something Auto-07p fixes by convention. These are not
+    necessarily evenly spaced: Auto-07p concentrates more of them
+    where the orbit's shape is changing fastest."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The values of the model's state variables along the orbit, as a
+    0-indexed tuple with one entry per value in normalized_time:
+    state[i] is the state at normalized_time[i], itself a tuple in the
+    same order as the u argument passed to the model's func and stpnt
+    functions."""
+
+    mesh_interval_count: int
+    """How many intervals Auto-07p divided the truncated orbit into
+    for its own orthogonal-collocation discretization at this point -
+    Auto-07p's own NTST. Together with collocation_points_per_interval
+    below, this determines len(normalized_time) - see
+    PeriodicOrbit.mesh_interval_count for the exact relationship,
+    identical here."""
+
+    collocation_points_per_interval: int
+    """How many collocation points Auto-07p used within each mesh
+    interval at this point - Auto-07p's own NCOL. See
+    mesh_interval_count above for how the two together determine
+    len(normalized_time)."""
+
+
+@dataclasses.dataclass(frozen=True)
 class Tangent:
     """The tangent vector to the solution curve at a labeled point, as
     Auto-07p computed it during the continuation run that found this
@@ -491,6 +568,14 @@ class SolutionPoint:
     is_labeled and PeriodicOrbit). None for every point of an
     algebraic system's branch, and for unlabeled points of a periodic
     orbit's branch, where only the summary in state is available."""
+
+    homoclinic_orbit: HomoclinicOrbit | None = None
+    """The full computed shape of this point's homoclinic (or
+    heteroclinic) orbit - see HomoclinicOrbit - if this point belongs
+    to a branch of a HomCont continuation (IPS_HOMCONT) and Auto-07p
+    kept this particular point's full shape (see is_labeled). None for
+    every other problem type, and for unlabeled points of a HomCont
+    branch, where only the summary in state is available."""
 
     tangent: Tangent | None = None
     """The tangent vector to the solution curve at this point, as

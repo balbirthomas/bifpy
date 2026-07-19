@@ -1,6 +1,6 @@
 """Continuing the locus of a Hopf bifurcation in two parameters, by
 restarting from a Hopf point found while continuing an equilibrium in
-one, with bifpy's professional Auto-07p API (bifpy.auto).
+one, with bifpy's Auto Python API (bifpy.auto).
 
 This is a supplementary example, not a literal port of a specific
 Auto-07p demo (see examples/auto/README.md for the full demo

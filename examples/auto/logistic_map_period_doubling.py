@@ -1,5 +1,5 @@
-"""Continuing fixed points of the logistic map with bifpy's professional
-Auto-07p API (bifpy.auto), and following its route to chaos through
+"""Continuing fixed points of the logistic map with bifpy's Auto
+Python API (bifpy.auto), and following its route to chaos through
 successive period-doubling bifurcations.
 
 This is a direct port of Auto-07p's own "log" demo (see

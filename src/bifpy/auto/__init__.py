@@ -1,14 +1,14 @@
-"""bifpy's professional Auto-07p API: full access to Auto-07p's
-continuation and bifurcation analysis capabilities from Python,
-intended for a user who already knows Auto-07p (or wants to) and
-wants direct, unabridged access to what it can do.
+"""bifpy's Auto API: full access to Auto-07p's continuation and
+bifurcation analysis capabilities from Python, intended for a user who
+already knows Auto-07p (or wants to) and wants direct, unabridged
+access to what it can do.
 
 This is deliberately not the simplified, Scipy-flavoured "Model"/
-"Problem" API bifpy also intends to provide (see docs/TODO.md for that
-plan) - this namespace mirrors Auto-07p's own settings, conventions
-and terminology closely (its docstrings cross-reference Auto-07p's own
-manual throughout), trading some beginner-friendliness for completeness
-and precision. If you are looking for a gentler starting point, that
+"Problem" Bifpy API bifpy also intends to provide directly under the
+`bifpy` namespace (see docs/TODO.md for that plan) - this namespace
+mirrors Auto-07p's own settings, conventions and terminology closely
+(its docstrings cross-reference Auto-07p's own manual throughout). If
+you are looking for a more Pythonic, Scipy-flavoured interface, that
 other API is what you want once it exists; if you already think in
 terms of Auto-07p's own AUTO-constants (`NDIM`, `ICP`, `ISW`, ...),
 this is it.
@@ -60,9 +60,12 @@ demo, by design (see examples/auto/README.md for the correspondence).
 """
 
 from bifpy._capi import (
+    HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED,
+    HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED,
     IPS_ALGEBRAIC_SYSTEM,
     IPS_EQUILIBRIUM,
     IPS_GENERAL_BVP,
+    IPS_HOMCONT,
     IPS_MAP,
     IPS_PERIODIC_ORBIT,
     IPS_TIME_INTEGRATION,
@@ -75,6 +78,7 @@ from bifpy._capi import (
 from bifpy._process import AutoError, restart_continuation, run_continuation
 from bifpy.results import (
     ContinuationResult,
+    HomoclinicOrbit,
     PeriodicOrbit,
     PeriodicOrbitTangent,
     PointType,
@@ -94,16 +98,20 @@ __all__ = [
     "IPS_PERIODIC_ORBIT",
     "IPS_GENERAL_BVP",
     "IPS_TIME_INTEGRATION",
+    "IPS_HOMCONT",
     "ISW_SPECIAL_POINT_LOCUS",
     "ISW_HOPF_TO_PERIODIC_ORBIT",
     "PERIOD_PARAMETER_INDEX_1_BASED",
     "MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED",
     "TIME_PARAMETER_INDEX_1_BASED",
+    "HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED",
+    "HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED",
     "PointType",
     "Stability",
     "Tangent",
     "PeriodicOrbitTangent",
     "PeriodicOrbit",
+    "HomoclinicOrbit",
     "SolutionPoint",
     "SolutionBranch",
     "ContinuationResult",

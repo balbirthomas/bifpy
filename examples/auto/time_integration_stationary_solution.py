@@ -1,5 +1,5 @@
 """Finding a stationary solution by time integration, with bifpy's
-professional Auto-07p API (bifpy.auto).
+Auto Python API (bifpy.auto).
 
 This is a direct port of Auto-07p's own "ivp" demo (see
 examples/auto/README.md for the full demo correspondence table) - the

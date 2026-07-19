@@ -34,7 +34,7 @@ module bifpy_capi
   use, intrinsic :: iso_c_binding
   use auto_constants, only: autoparameters, ac_icu => icu, &
        ivuzr, ivuzstop, ivthu, ivthl, parnames, unames, sp, stops, &
-       uvals, parvals, ty, efile, sfile, svfile, datfile, &
+       uvals, parvals, ty, efile, sfile, svfile, datfile, newcfile, &
        ndim, ips, irs, ilp, ntst, ncol, iad, isp, isw, iplt, nbc, nint, &
        nmx, rl0, rl1, a0, a1, npr, mxbf, iis, iid, itmx, itnw, nwtn, jac, &
        epsl, epsu, epss, ds, dsmin, dsmax, iads, npar, ibr, lab
@@ -44,6 +44,7 @@ module bifpy_capi
   use maps, only: autods
   use toolboxbv, only: autobvp
   use timeint, only: autoti
+  use homcont, only: autoho, instrho
   use io, only: findlb
   use support, only: autostop
 
@@ -60,6 +61,7 @@ module bifpy_capi
   integer, parameter :: IPS_EQUILIBRIUM = 1
   integer, parameter :: IPS_PERIODIC_ORBIT = 2
   integer, parameter :: IPS_GENERAL_BVP = 4
+  integer, parameter :: IPS_HOMCONT = 9
 
   type, bind(c) :: bifpy_settings
      integer(c_int) :: ips       ! which kind of problem this is - one of the IPS_* parameters above
@@ -81,6 +83,11 @@ module bifpy_capi
      integer(c_int) :: jac       ! 1 if the model supplies its own Jacobian, 0 to difference it
      integer(c_int) :: iid       ! diagnostic detail written to fort.9: 0 none, 1 minimal, 2 regular (recommended), 3-5 increasingly verbose solver debug output
      integer(c_int) :: iplt      ! redefines the principal solution measure; 0 uses the default (L2-norm) - see the manual's IPLT section
+     integer(c_int) :: nunstab   ! HomCont only: dimension of the unstable manifold at the equilibrium, -1 to detect automatically
+     integer(c_int) :: nstab     ! HomCont only: dimension of the stable manifold at the equilibrium, -1 to detect automatically
+     integer(c_int) :: iequib    ! HomCont only: how the equilibrium itself is handled - 0: fixed (read from PAR(12)..PAR(11+NDIM), not continued); other values continue it too - see the manual's HomCont chapter
+     integer(c_int) :: itwist    ! HomCont only: 1 to also compute the torsion of a twisted homoclinic orbit, 0 otherwise
+     integer(c_int) :: istart    ! HomCont only: how to start the continuation - 2: an explicit orbit guess is supplied via stpnt (the only mode bifpy has been tested against); see the manual's HomCont chapter for others
      real(c_double) :: ds        ! initial arclength step size
      real(c_double) :: dsmin     ! minimum arclength step size
      real(c_double) :: dsmax     ! maximum arclength step size
@@ -163,6 +170,8 @@ contains
        call autobvp(ap, icp, icu)
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
+    case (IPS_HOMCONT)
+       call setup_and_call_autoho(ap, icp, icu, settings)
     case default
        status = 1
        deallocate(icp)
@@ -258,6 +267,8 @@ contains
        call autobvp(ap, icp, icu)
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
+    case (IPS_HOMCONT)
+       call setup_and_call_autoho(ap, icp, icu, settings)
     case default
        status = 1
        deallocate(icp)
@@ -268,6 +279,44 @@ contains
     status = 0
 
   end subroutine bifpy_restart
+
+  ! Injects HomCont's own AUTO-constants (auto/src/homcont.f90's INHO
+  ! normally reads these from a fort.12 file, which bifpy never
+  ! writes) and calls AUTOHO, the real dispatch target for IPS_HOMCONT.
+  !
+  ! INHO's own no-file branch (homcont.f90:825-831) only proceeds
+  ! without a fort.12 - rather than calling AUTOSTOP() outright - when
+  ! auto_constants's NEWCFILE is true, in which case it simply uses
+  ! whatever NUNSTAB/NSTAB/IEQUIB/ITWIST/ISTART are already set at
+  ! module scope. INSTRHO (also in homcont.f90) is the same string-
+  ! keyed setter Auto-07p's own C/Python front ends use to populate
+  ! that module state from a "new-style" constants file - called here
+  ! directly instead, once per HomCont setting, translating each
+  ! integer field of settings into the string INSTRHO itself expects.
+  subroutine setup_and_call_autoho(ap, icp, icu, settings)
+    type(autoparameters), intent(inout) :: ap
+    integer, intent(inout) :: icp(:)
+    integer, intent(in) :: icu(:)
+    type(bifpy_settings), intent(in) :: settings
+
+    character(len=32) :: value_string
+    integer :: ierr
+
+    newcfile = .true.
+
+    write(value_string, '(I0)') settings%nunstab
+    call instrho('NUNSTAB', trim(value_string), 1, ierr)
+    write(value_string, '(I0)') settings%nstab
+    call instrho('NSTAB', trim(value_string), 1, ierr)
+    write(value_string, '(I0)') settings%iequib
+    call instrho('IEQUIB', trim(value_string), 1, ierr)
+    write(value_string, '(I0)') settings%itwist
+    call instrho('ITWIST', trim(value_string), 1, ierr)
+    write(value_string, '(I0)') settings%istart
+    call instrho('ISTART', trim(value_string), 1, ierr)
+
+    call autoho(ap, icp, icu)
+  end subroutine setup_and_call_autoho
 
   ! Builds the AUTOPARAMETERS value shared by bifpy_run and
   ! bifpy_restart, differing only in irs and isw (0 and 1 - Auto-07p's
@@ -324,6 +373,18 @@ contains
     ! ap%npar must be widened to at least 14 regardless of what icu
     ! itself contains, the same out-of-bounds-write risk maps have.
     if (settings%ips == IPS_TIME_INTEGRATION) ap%npar = max(ap%npar, 14)
+    ! Same reasoning again, but the reserved range is NDIM-dependent
+    ! here rather than a fixed slot: HomCont (auto/src/homcont.f90)
+    ! reserves PAR(11) for the truncated orbit's own length in time,
+    ! and - confirmed by reading EIGHO's actual call site in STPNHO,
+    ! CALL EIGHO(AP,1,RR,RI,VT,PAR(12),ICP,PAR,NDM) - PAR(12) through
+    ! PAR(11+NDIM) for the equilibrium's own state coordinates
+    ! (settings["iequib"]=0, an equilibrium fixed rather than itself
+    ! continued, the only mode bifpy has been tested against, still
+    ! needs these written by stpnt). ap%npar must be widened to at
+    ! least 11+NDIM regardless of what icu/settings%npar contain, the
+    ! same out-of-bounds-write risk maps/time-integration have.
+    if (settings%ips == IPS_HOMCONT) ap%npar = max(ap%npar, 11 + settings%ndim)
     ap%nrev = 0
     ap%ibr = 0
     ap%lab = 0
