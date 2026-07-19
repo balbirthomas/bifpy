@@ -38,6 +38,7 @@ from bifpy import _capi, _parsing, _worker
 _SUPPORTED_IPS_VALUES = (
     _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
     _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION, _capi.IPS_HOMCONT, _capi.IPS_OPTIMIZATION,
+    _capi.IPS_PARABOLIC_WAVES,
 )
 
 # The problem types restart_continuation supports - the same three
@@ -126,7 +127,15 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
-    elif settings["ips"] in (_capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM):
+    elif settings["ips"] in (
+        _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES,
+    ):
+        # IPS_PARABOLIC_WAVES continues spatially-homogeneous solutions
+        # of the model's own associated travelling-wave ODE via the
+        # exact same AUTOAE-family machinery IPS_EQUILIBRIUM does
+        # (auto/src/parabolic.f90's FNCSWS just calls equilibrium.f90's
+        # own FNCSEQF, passing FNWS in place of FUNI) - so its fort.8
+        # data is in the identical algebraic-data format.
         tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"
         )
@@ -152,19 +161,22 @@ def _attach_fort9_data(result, output_dir, settings):
     both return {} for a missing file, so this ends up attaching
     nothing rather than raising.
 
-    Only IPS_EQUILIBRIUM produces eigenvalues, only IPS_PERIODIC_ORBIT
-    produces Floquet multipliers, and only IPS_MAP produces map
-    multipliers (an algebraic system, IPS_ALGEBRAIC_SYSTEM, has no
-    associated dynamics or stability at all - Auto-07p's own manual is
-    explicit about this - so fort.9 never contains any of these blocks
-    for one, confirmed empirically rather than assumed). IPS_MAP reuses
-    parse_fort9_eigenvalues, not a separate function - Auto-07p writes
-    the exact same "Eigenvalue" fort.9 block for both problem types
-    (see that function's own docstring for why the numbers are still
-    correct, unconverted, for a map).
+    IPS_EQUILIBRIUM and IPS_PARABOLIC_WAVES both produce eigenvalues
+    (auto/src/parabolic.f90's FNCSWS reuses equilibrium.f90's own
+    FNCSEQF wholesale - see run_continuation's own comment on this),
+    IPS_PERIODIC_ORBIT produces Floquet multipliers, and IPS_MAP
+    produces map multipliers (an algebraic system, IPS_ALGEBRAIC_SYSTEM,
+    has no associated dynamics or stability at all - Auto-07p's own
+    manual is explicit about this - so fort.9 never contains any of
+    these blocks for one, confirmed empirically rather than assumed).
+    IPS_MAP and IPS_PARABOLIC_WAVES both reuse parse_fort9_eigenvalues,
+    not a separate function - Auto-07p writes the exact same
+    "Eigenvalue" fort.9 block for all three problem types (see that
+    function's own docstring for why the numbers are still correct,
+    unconverted, for a map).
     """
     fort9_path = pathlib.Path(output_dir) / "fort.9"
-    if settings["ips"] == _capi.IPS_EQUILIBRIUM:
+    if settings["ips"] in (_capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES):
         eigenvalues_by_point = _parsing.parse_fort9_eigenvalues(fort9_path)
         return _parsing.attach_fort9_data(result, eigenvalues_by_point=eigenvalues_by_point)
     elif settings["ips"] == _capi.IPS_PERIODIC_ORBIT:

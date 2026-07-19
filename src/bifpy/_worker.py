@@ -31,7 +31,15 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         state should be set to a guess of the orbit's shape at that
         point in its cycle, and parameters[10] (Auto-07p's reserved
         slot for the period - see bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED)
-        should be set to a guess of the period itself.
+        should be set to a guess of the period itself. For a
+        parabolic-wave problem (bifpy._capi.IPS_PARABOLIC_WAVES),
+        state is twice the length func's own is: Auto-07p internally
+        builds the travelling-wave ODE associated with the model
+        (state, and its own derivative with respect to the wave's own
+        travelling coordinate) - the first half of state is a guess of
+        the model's own state, the second half a guess of its
+        derivative; func continues to see, and only ever needs to
+        return equations for, the model's own true (undoubled) state.
 
     pvls(state, parameters)
         Optional. Same arguments as stpnt (aside from

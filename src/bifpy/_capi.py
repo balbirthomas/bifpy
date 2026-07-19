@@ -34,6 +34,7 @@ IPS_PERIODIC_ORBIT = 2
 IPS_GENERAL_BVP = 4
 IPS_OPTIMIZATION = 5
 IPS_HOMCONT = 9
+IPS_PARABOLIC_WAVES = 11
 
 # Auto-07p's reserved parameter index for a map's iteration count (see
 # auto/src/maps.f90's STPNDS, which writes PAR(11)=1 whenever it is
@@ -119,6 +120,38 @@ HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED = 12
 # this floor defensively regardless, the same protection every other
 # reserved-parameter constant above needs).
 OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED = 10
+
+# Auto-07p's reserved parameter indices for a parabolic-wave
+# continuation (IPS_PARABOLIC_WAVES) - see auto/src/parabolic.f90's
+# FNWS, which reads both unconditionally:
+#
+#   - parameters[WAVE_SPEED_PARAMETER_INDEX_1_BASED - 1] (PAR(10)) is
+#     the travelling wave's own speed - a model may hold this fixed
+#     (set once in stpnt, never included in icu) or continue it, since
+#     unlike every other reserved parameter above, AUTOPE never forces
+#     this into icp itself.
+#   - parameters[WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1]
+#     through that plus ndim - 1 (PAR(15) through PAR(14+ndim)) are
+#     the model's own diffusion coefficients, one per state variable,
+#     always fixed (never continued).
+#
+# settings["npar"] must be at least
+# WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED - 1 + ndim even if
+# the model itself has fewer problem parameters of its own (see
+# auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
+# floor defensively regardless, the same protection every other
+# reserved-parameter constant above needs).
+#
+# A related, real asymmetry worth knowing about (documented at length
+# in bifpy._worker's own docstring): AUTOPE internally doubles the
+# state Auto-07p's own machinery works with, to build the associated
+# travelling-wave ODE (state, and its own derivative with respect to
+# the wave's own travelling coordinate) - stpnt is called with this
+# doubled dimension (and must supply a guess for both halves), while
+# func continues to see the model's own true, undoubled dimension,
+# unchanged.
+WAVE_SPEED_PARAMETER_INDEX_1_BASED = 10
+WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED = 15
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to

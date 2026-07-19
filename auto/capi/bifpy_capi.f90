@@ -18,11 +18,12 @@
 ! supports (Auto-07p's IPS=-2, time integration; IPS=-1, fixed points
 ! of discrete dynamical systems (maps); IPS=0, algebraic systems;
 ! IPS=1, equilibria of ODEs; IPS=2, periodic orbits of ODEs; IPS=4,
-! general boundary value problems; IPS=5, optimization; and IPS=9,
-! HomCont) are exposed; everything else uses the same defaults
-! Auto-07p's own front end uses for a fresh (non restart) run. This
-! will grow as bifpy adds support for
-! more of Auto-07p's problem types.
+! general boundary value problems; IPS=5, optimization; IPS=9,
+! HomCont; and IPS=11, spatially-homogeneous solutions of parabolic
+! PDEs, written as their own associated travelling-wave ODE) are
+! exposed; everything else uses the same defaults Auto-07p's own front
+! end uses for a fresh (non restart) run. This will grow as bifpy adds
+! support for more of Auto-07p's problem types.
 !
 ! Two entry points are provided: bifpy_run, a cold start (see its own
 ! docstring), and bifpy_restart, which resumes from a point a
@@ -47,6 +48,7 @@ module bifpy_capi
   use timeint, only: autoti
   use homcont, only: autoho, instrho
   use optimization, only: autoop
+  use parabolic, only: autope
   use io, only: findlb
   use support, only: autostop
 
@@ -65,6 +67,7 @@ module bifpy_capi
   integer, parameter :: IPS_GENERAL_BVP = 4
   integer, parameter :: IPS_OPTIMIZATION = 5
   integer, parameter :: IPS_HOMCONT = 9
+  integer, parameter :: IPS_PARABOLIC_WAVES = 11
 
   type, bind(c) :: bifpy_settings
      integer(c_int) :: ips       ! which kind of problem this is - one of the IPS_* parameters above
@@ -177,6 +180,8 @@ contains
        call setup_and_call_autoho(ap, icp, icu, settings)
     case (IPS_OPTIMIZATION)
        call autoop(ap, icp, icu)
+    case (IPS_PARABOLIC_WAVES)
+       call autope(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -276,6 +281,8 @@ contains
        call setup_and_call_autoho(ap, icp, icu, settings)
     case (IPS_OPTIMIZATION)
        call autoop(ap, icp, icu)
+    case (IPS_PARABOLIC_WAVES)
+       call autope(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -401,6 +408,21 @@ contains
     ! icu/settings%npar contain, the same out-of-bounds-write risk
     ! maps/time-integration/HomCont have.
     if (settings%ips == IPS_OPTIMIZATION) ap%npar = max(ap%npar, 10)
+    ! Different again: FNWS (auto/src/parabolic.f90), the equation
+    ! generator for IPS_PARABOLIC_WAVES, reads PAR(10) (the travelling
+    ! wave's own speed) and PAR(15) through PAR(14+NDIM) (one diffusion
+    ! coefficient per state variable, confirmed directly from FNWS's
+    ! own PAR(14+I) divisor terms) unconditionally - unlike every
+    ! floor above, AUTOPE never forces any of these into icp itself
+    ! (a model may leave the wave speed fixed rather than continuing
+    ! it), but the PAR slots still have to exist for FNWS to safely
+    ! read/write them regardless of whether they are ever free. Uses
+    ! settings%ndim, not AP%NDIM, deliberately: this runs before
+    ! AUTOPE doubles AP%NDIM internally to build the extended
+    ! (u, du/dxi) travelling-wave state, so settings%ndim here is
+    ! still the model's own true, undoubled dimension - the same one
+    ! FNWS's own local "NDM=AP%NDM/2" recovers before indexing PAR.
+    if (settings%ips == IPS_PARABOLIC_WAVES) ap%npar = max(ap%npar, 14 + settings%ndim)
     ap%nrev = 0
     ap%ibr = 0
     ap%lab = 0

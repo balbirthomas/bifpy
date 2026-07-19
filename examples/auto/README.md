@@ -35,7 +35,7 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `algebraic_continuation.py` | *(none)* | Introductory - a minimal algebraic continuation, not tied to a specific demo |
 | `equilibrium_continuation.py` | *(none)* | Introductory - a minimal equilibrium continuation with Hopf detection |
 | `periodic_orbit_continuation.py` | *(none, cf. `frc`, `lor`)* | Same cold-start technique as `frc`/`lor`, different (textbook) model |
-| `brusselator_hopf_locus_continuation.py` | *(none, cf. `bru`)* | Same reaction as `bru`, but the plain ODE (equilibrium) case only - `bru` itself is the spatially-extended parabolic PDE version, a different problem type bifpy does not support yet |
+| `brusselator_hopf_locus_continuation.py` | *(none, cf. `bru`)* | Same reaction as `bru`, but the plain ODE (equilibrium) case only - `bru` itself is the spatially-extended parabolic PDE version (`IPS=16`, time evolution with user-supplied boundary conditions - not the `IPS=11` sub-mode bifpy supports yet) |
 | `bautin_fold_of_orbits_continuation.py` | *(none, cf. `plp`)* | Same fold-of-periodic-orbits restart technique as `plp`, different (textbook) model |
 | `hopf_branch_switching.py` | *(none, cf. `ab`)* | Same Hopf-to-periodic-orbit branch-switch feature as `ab`, different (textbook) model |
 | `logistic_map_period_doubling.py` | `log` | Direct port - same model and phenomenon (the period-doubling route to chaos) as the real demo |
@@ -43,6 +43,7 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `time_integration_stationary_solution.py` | `ivp` | Direct port - same model, parameters, and starting point as the real demo |
 | `saddle_homoclinic_orbit_continuation.py` | *(none, cf. `kdv`)* | Same starting technique (`istart=2`, `iequib=0`, an explicit orbit guess) as `kdv`'s own first run, different (textbook) model |
 | `sphere_optimization_continuation.py` | *(none, cf. `opt`)* | Same "maximize a linear functional over a sphere" structure as `opt`, in 2 variables rather than `opt`'s own 5, avoiding its own multi-stage restart sequence |
+| `parabolic_wave_equilibrium_continuation.py` | *(none, cf. `bru`)* | Same spatially-homogeneous-solutions/wave-ODE technique `bru`'s own analysis would start from, different (textbook, linear) reaction |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -56,7 +57,8 @@ problem-type research first.
 
 **Already-supported problem types** (algebraic, equilibrium, periodic
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
-integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9):
+integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
+parabolic-wave equilibria - `IPS` 11):
 `ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
 above), `enz`, `fhn`, `lrz`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
 `pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
@@ -81,12 +83,14 @@ twisted orbits are not yet verified - see `docs/TODO.md`): `cir`,
 **Maps** (`IPS` -1), not yet ported (problem type now supported):
 `dd2`, `hen`
 
-**Parabolic PDEs** (`IPS` 11/12/14/16/17) - needs new problem-type
-support, and substantially more of it than the other families above
-(4 structurally distinct sub-modes, a multi-slot, state-dimension-
-dependent reserved-parameter range, and `bru`'s own combined spatial+
-temporal discretization - see `docs/TODO.md`): `bru`, `pd1`, `pd2`
-(also `wav`'s later runs)
+**Parabolic PDEs** (`IPS` 11/12/14/16/17), not yet ported (problem
+type now supported for `IPS=11` only - continuing spatially-
+homogeneous solutions of the associated travelling-wave ODE, detecting
+bifurcations to wave trains; `IPS=12` wave-train profiles, `IPS=14/16`
+time evolution, and `IPS=17` stationary states are not yet
+implemented - each is a structurally distinct sub-mode, not a small
+extension of `IPS=11` - see `docs/TODO.md`): `bru`, `pd1`, `pd2` (also
+`wav`'s later runs)
 
 **Optimization** (`IPS` 5/15), not yet ported (problem type now
 supported for `IPS=5` - algebraic optimization, a single cold-start
