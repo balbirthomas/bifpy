@@ -42,6 +42,7 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `bratu_equation_fold_continuation.py` | `exp` | Direct port - same model (Bratu's equation), boundary conditions, and settings as the real demo |
 | `time_integration_stationary_solution.py` | `ivp` | Direct port - same model, parameters, and starting point as the real demo |
 | `saddle_homoclinic_orbit_continuation.py` | *(none, cf. `kdv`)* | Same starting technique (`istart=2`, `iequib=0`, an explicit orbit guess) as `kdv`'s own first run, different (textbook) model |
+| `sphere_optimization_continuation.py` | *(none, cf. `opt`)* | Same "maximize a linear functional over a sphere" structure as `opt`, in 2 variables rather than `opt`'s own 5, avoiding its own multi-stage restart sequence |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -55,7 +56,7 @@ problem-type research first.
 
 **Already-supported problem types** (algebraic, equilibrium, periodic
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
-integration - `IPS` -2; HomCont - `IPS` 9):
+integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9):
 `ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
 above), `enz`, `fhn`, `lrz`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
 `pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
@@ -80,10 +81,18 @@ twisted orbits are not yet verified - see `docs/TODO.md`): `cir`,
 **Maps** (`IPS` -1), not yet ported (problem type now supported):
 `dd2`, `hen`
 
-**Parabolic PDEs** (`IPS` 11/12/14/16) - needs new problem-type
-support: `bru`, `pd1`, `pd2` (also `wav`'s later runs)
+**Parabolic PDEs** (`IPS` 11/12/14/16/17) - needs new problem-type
+support, and substantially more of it than the other families above
+(4 structurally distinct sub-modes, a multi-slot, state-dimension-
+dependent reserved-parameter range, and `bru`'s own combined spatial+
+temporal discretization - see `docs/TODO.md`): `bru`, `pd1`, `pd2`
+(also `wav`'s later runs)
 
-**Optimization** (`IPS` 5/15) - needs new problem-type support: `opt`
+**Optimization** (`IPS` 5/15), not yet ported (problem type now
+supported for `IPS=5` - algebraic optimization, a single cold-start
+run with one free equation parameter; `IPS=15` - optimization of
+periodic solutions, and multi-parameter algebraic optimization, are
+not yet verified): `opt`
 
 `c2c`, `p2c` and `snh` have no constants file in the reference clone
 and have not been investigated yet.

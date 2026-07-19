@@ -17,10 +17,11 @@
 ! - only the ones relevant to the problem types bifpy currently
 ! supports (Auto-07p's IPS=-2, time integration; IPS=-1, fixed points
 ! of discrete dynamical systems (maps); IPS=0, algebraic systems;
-! IPS=1, equilibria of ODEs; IPS=2, periodic orbits of ODEs; and
-! IPS=4, general boundary value problems) are exposed; everything
-! else uses the same defaults Auto-07p's own front end uses for a
-! fresh (non restart) run. This will grow as bifpy adds support for
+! IPS=1, equilibria of ODEs; IPS=2, periodic orbits of ODEs; IPS=4,
+! general boundary value problems; IPS=5, optimization; and IPS=9,
+! HomCont) are exposed; everything else uses the same defaults
+! Auto-07p's own front end uses for a fresh (non restart) run. This
+! will grow as bifpy adds support for
 ! more of Auto-07p's problem types.
 !
 ! Two entry points are provided: bifpy_run, a cold start (see its own
@@ -45,6 +46,7 @@ module bifpy_capi
   use toolboxbv, only: autobvp
   use timeint, only: autoti
   use homcont, only: autoho, instrho
+  use optimization, only: autoop
   use io, only: findlb
   use support, only: autostop
 
@@ -61,6 +63,7 @@ module bifpy_capi
   integer, parameter :: IPS_EQUILIBRIUM = 1
   integer, parameter :: IPS_PERIODIC_ORBIT = 2
   integer, parameter :: IPS_GENERAL_BVP = 4
+  integer, parameter :: IPS_OPTIMIZATION = 5
   integer, parameter :: IPS_HOMCONT = 9
 
   type, bind(c) :: bifpy_settings
@@ -172,6 +175,8 @@ contains
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
        call setup_and_call_autoho(ap, icp, icu, settings)
+    case (IPS_OPTIMIZATION)
+       call autoop(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -269,6 +274,8 @@ contains
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
        call setup_and_call_autoho(ap, icp, icu, settings)
+    case (IPS_OPTIMIZATION)
+       call autoop(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -385,6 +392,15 @@ contains
     ! least 11+NDIM regardless of what icu/settings%npar contain, the
     ! same out-of-bounds-write risk maps/time-integration have.
     if (settings%ips == IPS_HOMCONT) ap%npar = max(ap%npar, 11 + settings%ndim)
+    ! Same reasoning once more, back to a fixed slot: AUTOOP
+    ! (auto/src/optimization.f90) unconditionally sets ICP(1)=10
+    ! itself - Auto-07p's own reserved slot for the objective
+    ! function's own value (see the manual's "Description of AUTO-
+    ! Constants", PAR reservation table, IPS=5's own entry) - so
+    ! ap%npar must be widened to at least 10 regardless of what
+    ! icu/settings%npar contain, the same out-of-bounds-write risk
+    ! maps/time-integration/HomCont have.
+    if (settings%ips == IPS_OPTIMIZATION) ap%npar = max(ap%npar, 10)
     ap%nrev = 0
     ap%ibr = 0
     ap%lab = 0

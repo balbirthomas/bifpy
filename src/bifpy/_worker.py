@@ -59,6 +59,22 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         result to zero, the same way func's own equations are driven
         to zero pointwise. Optional - omit for a model with no
         integral constraints (settings["nint"] == 0).
+
+    fopt(state, parameters) -> objective_value
+        Only used for an optimization problem (bifpy._capi.IPS_OPTIMIZATION).
+        Returns a single number, the objective function's own value at
+        state and parameters - Auto-07p continues this value itself
+        (in parameters[9], its own reserved slot - see
+        bifpy._capi.OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED) and
+        reports a fold in it as an extremum of the objective. state
+        here has the same length func's own state does (the model's
+        true, undecorated state) - a real asymmetry worth knowing
+        about: for this one problem type, stpnt is called with a
+        state one entry longer than func/fopt's own (an extra slot
+        Auto-07p overwrites itself immediately afterwards, holding a
+        Lagrange-multiplier-style internal quantity) - stpnt does not
+        need to set that extra entry itself; whatever it leaves there
+        is simply discarded.
 """
 
 import ctypes
@@ -128,7 +144,18 @@ def _make_icnd_trampoline(icnd):
     return _capi.ICND_C(trampoline)
 
 
-def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None):
+def _make_fopt_trampoline(fopt):
+    def trampoline(ndim, state_ptr, icp_ptr, parameters_ptr, ijac, objective_ptr,
+                    d_objective_d_state_ptr, d_objective_d_parameters_ptr):
+        state = _as_array(state_ptr, ndim)
+        parameters = _as_array(parameters_ptr, _capi.NPARX)
+        objective = _as_array(objective_ptr, 1)
+        objective[0] = fopt(state, parameters)
+
+    return _capi.FOPT_C(trampoline)
+
+
+def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -144,8 +171,11 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None):
     bcnd/icnd are only meaningful for a general boundary value problem
     (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP) with
     settings["nbc"]/settings["nint"] greater than 0 respectively - see
-    this module's own docstring for their conventions. Left as None
-    (Auto-07p never calls them) otherwise.
+    this module's own docstring for their conventions. fopt is only
+    meaningful for an optimization problem (settings["ips"] ==
+    bifpy._capi.IPS_OPTIMIZATION) - also see this module's own
+    docstring. Any of the three left as None (Auto-07p never calls it)
+    otherwise.
 
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run - in practice, this should not happen, since
@@ -163,6 +193,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None):
     pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
     bcnd_cb = _make_bcnd_trampoline(bcnd) if bcnd is not None else None
     icnd_cb = _make_icnd_trampoline(icnd) if icnd is not None else None
+    fopt_cb = _make_fopt_trampoline(fopt) if fopt is not None else None
 
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
@@ -170,7 +201,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None):
     user.pvls = ctypes.cast(pvls_cb, ctypes.c_void_p)
     user.bcnd = ctypes.cast(bcnd_cb, ctypes.c_void_p) if bcnd_cb is not None else None
     user.icnd = ctypes.cast(icnd_cb, ctypes.c_void_p) if icnd_cb is not None else None
-    user.fopt = None
+    user.fopt = ctypes.cast(fopt_cb, ctypes.c_void_p) if fopt_cb is not None else None
     user.uses_fortran = 0
 
     c_settings = _capi.BifpySettings(**settings)
@@ -188,7 +219,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None):
         )
 
 
-def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None):
+def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -222,17 +253,18 @@ def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None):
     pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
     bcnd_cb = _make_bcnd_trampoline(bcnd) if bcnd is not None else None
     icnd_cb = _make_icnd_trampoline(icnd) if icnd is not None else None
+    fopt_cb = _make_fopt_trampoline(fopt) if fopt is not None else None
 
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
     # Auto-07p never calls stpnt for a restart - the starting point is
-    # read back from fort.3 instead - so, like fopt below, this is
-    # left as a null pointer rather than a trampoline.
+    # read back from fort.3 instead - so this is left as a null
+    # pointer rather than a trampoline.
     user.stpnt = None
     user.pvls = ctypes.cast(pvls_cb, ctypes.c_void_p)
     user.bcnd = ctypes.cast(bcnd_cb, ctypes.c_void_p) if bcnd_cb is not None else None
     user.icnd = ctypes.cast(icnd_cb, ctypes.c_void_p) if icnd_cb is not None else None
-    user.fopt = None
+    user.fopt = ctypes.cast(fopt_cb, ctypes.c_void_p) if fopt_cb is not None else None
     user.uses_fortran = 0
 
     c_settings = _capi.BifpySettings(**settings)

@@ -32,6 +32,7 @@ IPS_ALGEBRAIC_SYSTEM = 0
 IPS_EQUILIBRIUM = 1
 IPS_PERIODIC_ORBIT = 2
 IPS_GENERAL_BVP = 4
+IPS_OPTIMIZATION = 5
 IPS_HOMCONT = 9
 
 # Auto-07p's reserved parameter index for a map's iteration count (see
@@ -98,6 +99,26 @@ TIME_PARAMETER_INDEX_1_BASED = 14
 # above need).
 HOMCONT_ORBIT_LENGTH_PARAMETER_INDEX_1_BASED = 11
 HOMCONT_EQUILIBRIUM_STATE_PARAMETER_INDEX_1_BASED = 12
+
+# Auto-07p's reserved parameter index for the objective function's own
+# value in an optimization run (IPS_OPTIMIZATION) - see
+# auto/src/optimization.f90's AUTOOP, which unconditionally sets
+# ICP(1)=10 itself regardless of what icu the caller passes in, and
+# FNC1, which drives PAR(10) to equal fopt's own returned value (a
+# fold in PAR(10), reported the same way any other fold is, is
+# exactly an extremum of the objective function - see the manual's
+# "Free Parameters" chapter, "Optimization problems" section). An
+# optimization model's icu must include both this index and its own
+# free equation parameter's index, in that order (matching the
+# manual's own documented convention, ICP=[10, <parameter>]) - listing
+# 10 explicitly, even though AUTOOP would force it into icp(1) anyway,
+# is what makes bifpy fill in icp(2) with the model's own free
+# parameter correctly. settings["npar"] must be at least this value
+# even if the model itself has fewer problem parameters of its own
+# (see auto/capi/bifpy_capi.f90's build_autoparameters, which enforces
+# this floor defensively regardless, the same protection every other
+# reserved-parameter constant above needs).
+OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED = 10
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to

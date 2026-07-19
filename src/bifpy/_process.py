@@ -37,7 +37,7 @@ from bifpy import _capi, _parsing, _worker
 # failure once a subprocess is already running.
 _SUPPORTED_IPS_VALUES = (
     _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
-    _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION, _capi.IPS_HOMCONT,
+    _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION, _capi.IPS_HOMCONT, _capi.IPS_OPTIMIZATION,
 )
 
 # The problem types restart_continuation supports - the same three
@@ -58,19 +58,20 @@ class AutoError(Exception):
     """
 
 
-def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None):
+def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
 
-    func, stpnt, pvls, bcnd and icnd are plain Python functions
+    func, stpnt, pvls, bcnd, icnd and fopt are plain Python functions
     following the conventions documented in bifpy._worker - bcnd/icnd
     are only meaningful for a general boundary value problem
-    (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP). settings is a
-    dict with exactly the fields of bifpy._capi.BifpySettings
-    (settings["ips"] selects which kind of problem this is - see
-    bifpy._capi.IPS_*). icu is the list of 1-based parameter indices
-    to continue in.
+    (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP), and fopt only
+    for an optimization problem (settings["ips"] ==
+    bifpy._capi.IPS_OPTIMIZATION). settings is a dict with exactly the
+    fields of bifpy._capi.BifpySettings (settings["ips"] selects which
+    kind of problem this is - see bifpy._capi.IPS_*). icu is the list
+    of 1-based parameter indices to continue in.
 
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
@@ -97,7 +98,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     ctx = multiprocessing.get_context("fork")
     process = ctx.Process(
         target=_run_in_subprocess,
-        args=(func, stpnt, settings, icu, pvls, bcnd, icnd, output_dir, str(stdout_path)),
+        args=(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, output_dir, str(stdout_path)),
     )
     process.start()
     process.join()
@@ -394,7 +395,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     return result
 
 
-def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, output_dir, stdout_path):
+def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, output_dir, stdout_path):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -407,7 +408,7 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, output_dir,
         os.dup2(captured.fileno(), 1)
         os.dup2(captured.fileno(), 2)
         os.chdir(output_dir)
-        _worker.run(func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd)
+        _worker.run(func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt)
 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, output_dir, stdout_path):
