@@ -6,8 +6,13 @@ restart mechanism, and bifpy._process.restart_continuation tying it
 together - continuing the *locus* of a special point in two
 parameters, rather than a plain solution branch in one.
 
-Three models, covering all three problem types restart_continuation
-supports:
+Four models. The first three cover continuing the *locus* of a
+special point, one per problem type restart_continuation supports; the
+fourth covers a second, genuinely different use of restart
+continuation - branch-switching from a Hopf bifurcation directly onto
+the periodic orbits bifurcating from it, rather than continuing a
+locus at all (see bifpy._process.restart_continuation's docstring for
+the distinction).
 
 - The textbook cusp normal form (algebraic continuation, IPS=0):
 
@@ -53,7 +58,21 @@ supports:
   Bautin bifurcation in the bifurcation-theory literature, but for a
   family of periodic orbits rather than a family of equilibria.
 
-All three are standard, independently-known results (not constructed
+- The supercritical Hopf normal form (equilibrium continuation
+  branch-switching onto periodic orbits, IPS=1 restarting into
+  IPS=2):
+
+      x' = p*x - y - x*(x^2+y^2)
+      y' = x + p*y - y*(x^2+y^2)
+
+  The origin is an equilibrium for every p, with a Hopf bifurcation at
+  p = 0 (see tests/test_equilibrium_continuation.py, which already
+  uses this same model for the cold-start equilibrium side). The
+  family of periodic orbits bifurcating from it is known exactly in
+  closed form too: a circle of radius sqrt(p) for p > 0, with period
+  exactly 2*pi, independent of p.
+
+All four are standard, independently-known results (not constructed
 just for these tests), which is what makes them good checks of
 bifpy's restart numerics rather than just checks that nothing
 crashes.
@@ -346,6 +365,96 @@ def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
         # the tangent's state component is one vector per mesh point,
         # matching the orbit's own mesh exactly
         assert len(point.periodic_orbit.tangent.state) == len(point.periodic_orbit.state)
+
+
+def _hopf_normal_form_func(state, parameters):
+    x, y = state[0], state[1]
+    p = parameters[0]
+    return [
+        p * x - y - x * (x ** 2 + y ** 2),
+        x + p * y - y * (x ** 2 + y ** 2),
+    ]
+
+
+def _hopf_normal_form_stpnt(state, parameters, normalized_time):
+    state[0] = 0.0
+    state[1] = 0.0
+    parameters[0] = -1.0
+
+
+def _hopf_normal_form_equilibrium_settings():
+    return dict(
+        ips=_capi.IPS_EQUILIBRIUM,
+        ndim=2, nicu=1, npar=1, nmx=50,
+        ntst=20, ncol=4, iad=3,
+        ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
+        ds=0.1, dsmin=0.001, dsmax=0.3,
+        rl0=-1.0, rl1=1.0, a0=-1e300, a1=1e300,
+        epsl=1e-7, epsu=1e-7, epss=1e-5,
+    )
+
+
+def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
+    equilibrium_settings = _hopf_normal_form_equilibrium_settings()
+    equilibrium_result = _process.run_continuation(
+        _hopf_normal_form_func, _hopf_normal_form_stpnt, equilibrium_settings, icu=[1],
+    )
+
+    hopf = next(
+        point
+        for branch in equilibrium_result.branches
+        for point in branch.points
+        if point.point_type == results.PointType.HOPF_BIFURCATION
+    )
+    assert math.isclose(hopf.parameters[0], 0.0, abs_tol=1e-6)
+    assert hopf.tangent is not None
+    assert hopf.all_parameters is not None
+    predicted_period = 2 * math.pi
+    reported_period = hopf.all_parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1]
+    assert math.isclose(reported_period, predicted_period, rel_tol=1e-5)
+
+    periodic_orbit_settings = dict(equilibrium_settings)
+    periodic_orbit_settings["ips"] = _capi.IPS_PERIODIC_ORBIT
+    periodic_orbit_settings["nicu"] = 2
+    periodic_orbit_settings["rl0"] = -1.0
+    periodic_orbit_settings["rl1"] = 1.0
+    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+
+    orbits = _process.restart_continuation(
+        _hopf_normal_form_func, periodic_orbit_settings, icu=icu,
+        restart_point=hopf, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
+    )
+
+    assert len(orbits.branches) == 1
+    branch = orbits.branches[0]
+    assert len(branch.points) > 2
+
+    for point in branch.points:
+        p = point.parameters[0]
+        assert p > -1e-6
+        # state holds each state variable's maximum around the cycle -
+        # both should be sqrt(p), the exact radius of the circular
+        # orbit, for every p. The branch-switch's own starting point is
+        # the equilibrium itself (radius 0, p essentially 0 - see
+        # bifpy._process.restart_continuation's docstring on
+        # ISW_HOPF_TO_PERIODIC_ORBIT: Auto-07p's own STHOPF starts the
+        # orbit exactly at the equilibrium and grows it from there), so
+        # only check the radius once p is far enough from 0 for
+        # sqrt(p) itself to be a meaningful, well-conditioned target.
+        if p > 1e-3:
+            assert math.isclose(point.state[0], math.sqrt(p), abs_tol=1e-3)
+            assert math.isclose(point.state[1], math.sqrt(p), abs_tol=1e-3)
+
+    labeled_points = branch.labeled_points
+    assert labeled_points
+    for point in labeled_points:
+        assert point.periodic_orbit is not None
+        p = point.parameters[0]
+        assert math.isclose(point.periodic_orbit.period, predicted_period, rel_tol=1e-5)
+        if p > 1e-3:
+            for state in point.periodic_orbit.state:
+                x, y = state[0], state[1]
+                assert math.isclose(x ** 2 + y ** 2, p, abs_tol=1e-3)
 
 
 def test_restart_continuation_rejects_unsupported_ips():

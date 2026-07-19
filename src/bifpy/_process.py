@@ -122,7 +122,8 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
     return result
 
 
-def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS, pvls=None):
+def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
+                          pvls=None, source_ips=None):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -145,15 +146,16 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     starting point back from restart_point directly and never calls a
     stpnt callback for this kind of run (see bifpy._worker.restart).
 
-    settings follows the same convention as run_continuation's;
-    settings["ips"] must match the problem type restart_point itself
-    belongs to (IPS_ALGEBRAIC_SYSTEM, IPS_EQUILIBRIUM or
-    IPS_PERIODIC_ORBIT). icu is the new, typically larger, set of free
-    parameters for this restart (see the Auto-07p manual's "Free
-    Parameters" chapter for how many are needed for each kind of
-    restart - continuing a locus for the first two problem types needs
-    one more entry in icu than restart_point's own run used; a
-    periodic-orbit locus needs the model's own period parameter
+    settings follows the same convention as run_continuation's, and
+    settings["ips"] selects the problem type of *this* restart run -
+    usually, but not always, the same as restart_point's own problem
+    type (see source_ips below for the one case where they genuinely
+    differ). icu is the new, typically larger, set of free parameters
+    for this restart (see the Auto-07p manual's "Free Parameters"
+    chapter for how many are needed for each kind of restart -
+    continuing a locus for the first two problem types needs one more
+    entry in icu than restart_point's own run used; a periodic-orbit
+    locus needs the model's own period parameter
     (bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED) included explicitly
     as a third entry, not left to be added automatically).
 
@@ -163,11 +165,27 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     for a periodic orbit, its periodic_orbit.tangent field) - true for
     every labeled point bifpy itself produces for these problem types,
     so in practice this is simply a point taken from an earlier
-    run_continuation or restart_continuation result.
+    run_continuation or restart_continuation result. Which restart
+    file format gets written is decided from restart_point's own shape
+    (whether restart_point.periodic_orbit is set), not from
+    settings["ips"] - see source_ips below for why that distinction
+    matters.
 
     isw selects what kind of restart Auto-07p performs - see
-    bifpy._capi.ISW_SPECIAL_POINT_LOCUS (the default, and the only
-    value bifpy has verified end-to-end) for what it means.
+    bifpy._capi.ISW_SPECIAL_POINT_LOCUS (the default, for continuing a
+    locus of special points) and ISW_HOPF_TO_PERIODIC_ORBIT (for the
+    Hopf branch-switch described below) for what each value means.
+
+    source_ips is the problem type restart_point itself came from.
+    Defaults to settings["ips"] (the common case: restarting within
+    the same problem type, to continue a locus - see the first
+    example below). Pass it explicitly only for a genuinely different
+    scenario: settings["ips"] itself differing from restart_point's
+    own problem type (see the second example below) - this only
+    affects the header written into the restart file (which problem
+    type produced restart_point), not which Fortran driver actually
+    runs (settings["ips"] alone decides that, exactly as for
+    run_continuation).
 
     Example: given a fold found while continuing an algebraic system
     in one parameter,
@@ -182,6 +200,42 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         fold_locus = restart_continuation(
             func, settings, icu=[1, 2], restart_point=fold,
         )
+
+    A SECOND, GENUINELY DIFFERENT USE - branch-switching from a Hopf
+    bifurcation directly onto the family of periodic orbits that
+    bifurcate from it, rather than continuing a locus at all: restart
+    from a Hopf point found while continuing an *equilibrium*, but with
+    settings["ips"] set to IPS_PERIODIC_ORBIT (the target problem type,
+    deliberately different from restart_point's own IPS_EQUILIBRIUM -
+    this is exactly why source_ips exists), isw=ISW_HOPF_TO_PERIODIC_ORBIT,
+    and icu including the period parameter:
+
+        equilibrium_result = run_continuation(func, stpnt, equilibrium_settings, icu=[1])
+        hopf = next(
+            point
+            for branch in equilibrium_result.branches
+            for point in branch.points
+            if point.point_type == results.PointType.HOPF_BIFURCATION
+        )
+        periodic_orbit_settings = dict(equilibrium_settings, ips=_capi.IPS_PERIODIC_ORBIT)
+        orbits = restart_continuation(
+            func, periodic_orbit_settings, icu=[1, _capi.PERIOD_PARAMETER_INDEX_1_BASED],
+            restart_point=hopf, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
+        )
+
+    This is Auto-07p's own automatic recognition of "restarting at a
+    Hopf point into a periodic-orbit run" (INITPS, auto/src/periodic.f90) -
+    it synthesizes the bifurcating orbit's initial shape itself,
+    directly from the equilibrium's own Jacobian at that point, using
+    the period estimate already present in hopf.all_parameters (see
+    SolutionPoint.all_parameters's docstring for where that number
+    comes from) - bifpy's already-existing equilibrium-family restart
+    file (unchanged) is everything this needs. Unlike a locus
+    continuation, this produces the periodic-orbit branch directly in
+    one call - no second, "generating starting data" call is needed
+    here (that wrinkle, described next, is specific to restarting a
+    periodic-orbit-family special point, not this equilibrium-to-
+    periodic-orbit switch).
 
     A PERIODIC-ORBIT-SPECIFIC WRINKLE: for IPS_ALGEBRAIC_SYSTEM and
     IPS_EQUILIBRIUM, one call to this function, from the original
@@ -235,14 +289,24 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             f"restart_continuation currently supports (one of "
             f"{_RESTART_SUPPORTED_IPS_VALUES})."
         )
+    if source_ips is None:
+        source_ips = settings["ips"]
 
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
     restart_file_path = pathlib.Path(output_dir) / "fort.3"
-    if settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
-        _parsing.write_periodic_orbit_restart_record(restart_point, settings["ips"], restart_file_path)
+    # Which restart file format to write is decided from restart_point's
+    # own shape, not from settings["ips"] - these differ for the Hopf
+    # branch-switch case (source_ips=IPS_EQUILIBRIUM, but
+    # settings["ips"]=IPS_PERIODIC_ORBIT, the target this run drives
+    # towards). restart_point.periodic_orbit is only ever set for a
+    # point that came from a periodic-orbit continuation in the first
+    # place, regardless of what this restart's own target problem type
+    # is, so it is the correct thing to switch on here.
+    if restart_point.periodic_orbit is not None:
+        _parsing.write_periodic_orbit_restart_record(restart_point, source_ips, restart_file_path)
     else:
-        _parsing.write_restart_record(restart_point, settings["ips"], restart_file_path)
+        _parsing.write_restart_record(restart_point, source_ips, restart_file_path)
 
     ctx = multiprocessing.get_context("fork")
     process = ctx.Process(

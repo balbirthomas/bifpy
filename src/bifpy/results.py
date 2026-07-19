@@ -544,13 +544,13 @@ class SolutionPoint:
     PVLSAE, auto/src/equilibrium.f90) - so that if and when a Hopf
     bifurcation actually is located, an accurate period estimate for
     the small-amplitude periodic orbit branching off it is already
-    available, ready to seed a continuation of that periodic orbit
-    (Auto-07p's own branch-switching restart mode, ISW=-1 - not one
-    bifpy implements yet, but the mechanism this reserved slot exists
-    for). For an algebraic system (IPS_ALGEBRAIC_SYSTEM), which has no
-    associated dynamics or period, this reservation never happens -
-    all_parameters there always has exactly as many entries as the
-    model declares."""
+    available, ready to seed a continuation of that periodic orbit -
+    see bifpy._capi.ISW_HOPF_TO_PERIODIC_ORBIT and
+    bifpy._process.restart_continuation for exactly this, using this
+    field directly. For an algebraic system (IPS_ALGEBRAIC_SYSTEM),
+    which has no associated dynamics or period, this reservation never
+    happens - all_parameters there always has exactly as many entries
+    as the model declares."""
 
     @property
     def is_labeled(self) -> bool:
