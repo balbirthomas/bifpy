@@ -205,6 +205,60 @@ class Stability(enum.Enum):
 
 
 @dataclasses.dataclass(frozen=True)
+class PeriodicOrbitTangent:
+    """The tangent vector to the family of periodic orbits at a
+    labeled point on a periodic-orbit branch, as Auto-07p computed it
+    during the continuation run that found this point.
+
+    This is the periodic-orbit equivalent of Tangent (see that class
+    for the general idea: the derivative of a point's position with
+    respect to the solution curve's own arclength, in pseudo-arclength
+    continuation). The difference is exactly the same difference
+    between SolutionPoint.state and PeriodicOrbit.state: a periodic
+    orbit's own "position" is not a handful of numbers but an entire
+    discretized mesh around the cycle, so its tangent is correspondingly
+    one direction vector per mesh point, not a single flat vector -
+    each entry of state below is the rate of change, with respect to
+    arclength, of the corresponding entry of PeriodicOrbit.state.
+
+    This is what a restart continuation (see
+    bifpy._process.restart_continuation) uses to resume computing
+    exactly where a previous periodic-orbit run left off. Unlike the
+    algebraic/equilibrium case, this data is not optional for a
+    correct restart: Auto-07p's own extended-system setup for
+    continuing a locus of periodic-orbit special points (for example a
+    fold of periodic orbits) uses it directly rather than recomputing
+    it fresh, so restarting without it converges to a different,
+    incorrect point.
+
+    A PeriodicOrbitTangent is not usually constructed directly - it is
+    produced by parsing Auto-07p's own output (see bifpy._parsing).
+    """
+
+    active_parameters: tuple[int, ...]
+    """Which of the model's parameters were free (being continued) in
+    the run that computed this tangent, as 1-based indices - the same
+    convention as Tangent.active_parameters and the icu argument to
+    bifpy._process.run_continuation. parameters below has one value
+    per entry here, in the same order."""
+
+    parameters: tuple[float, ...]
+    """The rate of change of each of active_parameters with respect to
+    the curve's arclength, in the same order as active_parameters -
+    Auto-07p's own RLDOT."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The rate of change of each mesh point's state, with respect to
+    the curve's arclength, as a 0-indexed tuple with one entry per
+    value in the orbit's own PeriodicOrbit.normalized_time: state[i]
+    is the tangent at PeriodicOrbit.normalized_time[i] (matching
+    PeriodicOrbit.state[i] exactly - both indexed the same way, over
+    the same mesh), itself a tuple in the same order as the u argument
+    passed to the model's func and stpnt functions - Auto-07p's own
+    UDOTPS."""
+
+
+@dataclasses.dataclass(frozen=True)
 class PeriodicOrbit:
     """The full computed shape of one periodic orbit: the values of a
     system's state variables sampled at many points around one full
@@ -251,6 +305,33 @@ class PeriodicOrbit:
     the same order as the u argument passed to the model's func and
     stpnt functions (so state[i][0] is the first state variable's
     value at that phase, and so on)."""
+
+    mesh_interval_count: int
+    """How many intervals Auto-07p divided the cycle into for its own
+    orthogonal-collocation discretization at this point - Auto-07p's
+    own NTST. Together with collocation_points_per_interval below,
+    this determines len(normalized_time): there is one mesh point at
+    the start of the cycle, plus one more per collocation point in
+    every interval (len(normalized_time) == mesh_interval_count *
+    collocation_points_per_interval + 1). Auto-07p can adapt this
+    (and where the intervals fall) as a continuation progresses (see
+    the iad setting to bifpy._process.run_continuation), so this can
+    differ between points on the same branch, not just between runs."""
+
+    collocation_points_per_interval: int
+    """How many collocation points Auto-07p used within each mesh
+    interval at this point - Auto-07p's own NCOL. See
+    mesh_interval_count above for how the two together determine
+    len(normalized_time)."""
+
+    tangent: PeriodicOrbitTangent | None = None
+    """The tangent vector to the family of periodic orbits at this
+    orbit - see PeriodicOrbitTangent for what this means and why it
+    is useful (in particular, for restarting a continuation from this
+    exact point - see bifpy._process.restart_continuation). None
+    unless bifpy asked Auto-07p to write this data and it was present
+    - true for every PeriodicOrbit bifpy itself produces today, since
+    it always does."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -419,9 +500,10 @@ class SolutionPoint:
     bifpy._process.restart_continuation). Populated for every labeled
     point (see is_labeled) of an algebraic or equilibrium continuation;
     None for unlabeled points, and for every point of a periodic
-    orbit continuation (whose fort.8 format bifpy does not parse this
-    data from yet - restarting a periodic-orbit continuation is not
-    supported)."""
+    orbit continuation - a periodic orbit's own tangent lives on
+    periodic_orbit.tangent instead (see PeriodicOrbitTangent), since
+    it is one vector per mesh point rather than the single flat
+    vector Tangent holds."""
 
     all_parameters: tuple[float, ...] | None = None
     """Every one of the model's parameter values at this point (as
@@ -436,9 +518,15 @@ class SolutionPoint:
     the value of a parameter that was held fixed throughout the run
     that found this point, since such a value would otherwise be lost
     (parameters alone would not include it, and nothing else records
-    it). Populated under exactly the same conditions as tangent above
-    (and always alongside it, since both come from the same fort.8
-    record).
+    it). Populated for every labeled point of an algebraic,
+    equilibrium or periodic orbit continuation - for the first two,
+    under exactly the same conditions as tangent above (and always
+    alongside it, since both come from the same fort.8 record); for a
+    periodic orbit, alongside periodic_orbit below instead (see
+    PeriodicOrbit.tangent for the periodic-orbit equivalent of
+    tangent - it lives there, not here, since a periodic orbit's
+    tangent is one vector per mesh point, not a single one for the
+    whole SolutionPoint).
 
     Can have more entries than the model itself declares (settings
     ["npar"] passed to run_continuation). Auto-07p reserves parameter

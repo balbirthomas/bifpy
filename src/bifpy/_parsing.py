@@ -15,24 +15,27 @@ depending on the kind of problem being continued:
 
 - For a periodic orbit (IPS_PERIODIC_ORBIT), it holds the full
   computed shape of the orbit (see bifpy.results.PeriodicOrbit for why
-  only labeled points get this). parse_fort8_periodic_orbits reads
-  this into a mapping from a point's label to its PeriodicOrbit;
-  attach_periodic_orbits then merges that mapping into a
-  ContinuationResult already built by parse_fort7.
+  only labeled points get this), the orbit's own PeriodicOrbitTangent
+  (one direction vector per mesh point, not a single one - see that
+  class), and every one of the model's parameter values, not just the
+  ones being continued (see bifpy.results.SolutionPoint.all_parameters).
+  parse_fort8_periodic_orbits reads this into two mappings from a
+  point's label to its PeriodicOrbit and its all_parameters;
+  attach_periodic_orbits then merges both into a ContinuationResult
+  already built by parse_fort7.
 - For an algebraic system or an equilibrium (IPS_ALGEBRAIC_SYSTEM,
   IPS_EQUILIBRIUM), it instead holds the point's Tangent - the
   direction the solution curve was heading in at that point (see
-  bifpy.results.Tangent) - and every one of the model's parameter
-  values, not just the ones being continued (see
-  bifpy.results.SolutionPoint.all_parameters).
-  parse_fort8_algebraic_data/attach_algebraic_data are the equivalent
-  pair for this format.
+  bifpy.results.Tangent) - and, likewise, every one of the model's
+  parameter values. parse_fort8_algebraic_data/attach_algebraic_data
+  are the equivalent pair for this format.
 
-write_restart_record is the reverse operation for this second format:
-given a labeled SolutionPoint (with its tangent already populated),
-it writes a file Auto-07p's own restart mechanism (its "IRS"
-AUTO-constant) can read back in, to resume a continuation from exactly
-that point rather than starting cold - see
+write_restart_record and write_periodic_orbit_restart_record are the
+reverse operation for these two formats respectively: given a labeled
+SolutionPoint (with its tangent, or its periodic_orbit.tangent,
+already populated), each writes a file Auto-07p's own restart
+mechanism (its "IRS" AUTO-constant) can read back in, to resume a
+continuation from exactly that point rather than starting cold - see
 bifpy._process.restart_continuation, the only caller that needs this.
 
 Nothing outside this module (and bifpy._process, which calls it)
@@ -41,8 +44,8 @@ needs to know anything about these files' text formats.
 Example:
 
     result = parse_fort7("fort.7")
-    orbits_by_label = parse_fort8_periodic_orbits("fort.8")
-    result = attach_periodic_orbits(result, orbits_by_label)
+    orbits_by_label, all_parameters_by_label = parse_fort8_periodic_orbits("fort.8")
+    result = attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
     print(result.branches[0].points[0])
 """
 
@@ -363,35 +366,51 @@ def _read_fort8_periodic_orbit_record(lines, start_line_index):
 
     A record is a header line followed by exactly as many further
     lines as the header's own "NROWPR" field says (see WRTBV8's
-    documentation comment in auto/src/bvp.f90 for the full format -
-    this function only reads the two parts of it bifpy currently
-    needs, ignoring the rest):
+    documentation comment in auto/src/bvp.f90 for the full format).
+    The header line's whitespace-separated numbers, by position:
 
-    - the header line's 4th, 7th, 8th and 12th whitespace-separated
-      numbers are the point's label, the number of mesh points its
-      orbit is sampled at (NTPL), how many numbers describe each mesh
-      point (NAR = one normalized time value plus one per state
-      variable), and how many of the model's parameters there are
-      (NPAR).
-    - the first NTPL*NAR numbers making up the rest of the record are
-      the mesh data (normalized time and state, repeated NTPL times).
-    - Whatever comes after the mesh data and before the record's
-      final NPAR numbers is restart/direction data bifpy does not use
-      yet (see auto/capi/bifpy_capi.f90's docstring on bifpy_run
-      for why bifpy does not support restarting from a previous run).
-      This function skips over it without needing to know its exact
-      layout, simply by knowing where the mesh data ends and where the
-      final NPAR numbers begin.
-    - the record's final NPAR numbers are the model's parameter
-      values, including the period (see
-      bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED).
+    0: branch number (IBR)
+    1: point number (MTOT)
+    2: this point's raw Auto-07p type code (ITP)
+    3: this point's label (LAB)
+    4: how many parameters were free (active) when this point was
+       computed (NFPR) - see bifpy.results.PeriodicOrbitTangent.active_parameters
+    5: the ISW of the run that computed this point - unused here
+    6: the number of mesh points the orbit is sampled at (NTPL)
+    7: how many numbers describe each mesh point (NAR = one
+       normalized time value plus one per state variable)
+    8: how many further lines this record's body occupies (NROWPR)
+    9-10: the true NTST/NCOL discretization counts for this record -
+       unlike the algebraic/equilibrium format (see
+       _read_fort8_algebraic_record), there is no separate 0/1
+       "direction data present" flag here; its presence has to be
+       inferred from whether there are more values in the body than
+       the mesh and parameter blocks alone would need (see below)
+    11: how many parameter values this record ends with (NPAR)
+    12-15: further fields (NPARI, NDM, IPS, IPRIV) - unused here
+
+    The body, in order, is: NTPL rows of NAR values each (a
+    normalized-time value followed by the NDIM=NAR-1 state values,
+    repeated once per mesh point - see bifpy.results.PeriodicOrbit);
+    then, if direction data was written, NFPR active-parameter
+    indices, then NFPR parameter-tangent values, then NTPL rows of
+    NDIM state-tangent values each, one row per mesh point (Auto-07p's
+    own ICP/RLDOT/UDOTPS - see bifpy.results.PeriodicOrbitTangent);
+    then, always, NPAR parameter values (see
+    bifpy.results.SolutionPoint.all_parameters).
+
+    Returns (label, orbit, all_parameters, next_line_index).
     """
     header_fields = lines[start_line_index].split()
     label = int(header_fields[3])
+    active_parameter_count = int(header_fields[4])
     mesh_point_count = int(header_fields[6])
     values_per_mesh_point = int(header_fields[7])
     body_line_count = int(header_fields[8])
+    mesh_interval_count = int(header_fields[9])
+    collocation_points_per_interval = int(header_fields[10])
     parameter_count = int(header_fields[11])
+    state_count = values_per_mesh_point - 1
 
     body_lines = lines[start_line_index + 1:start_line_index + 1 + body_line_count]
     values = [float(token) for line in body_lines for token in line.split()]
@@ -399,6 +418,15 @@ def _read_fort8_periodic_orbit_record(lines, start_line_index):
     mesh_value_count = mesh_point_count * values_per_mesh_point
     mesh_values = values[:mesh_value_count]
     parameter_values = values[-parameter_count:]
+
+    # Whatever is left over between the mesh block and the trailing
+    # parameter block is the direction data, if any was written - its
+    # size is fully determined by active_parameter_count, state_count
+    # and mesh_point_count, so its presence can be inferred directly
+    # from the token count rather than needing to replicate Auto-07p's
+    # own NROWPR-vs-NROWPRSMALL comparison (READSOL, auto/src/io.f90).
+    direction_value_count = 2 * active_parameter_count + state_count * mesh_point_count
+    middle_values = values[mesh_value_count:len(values) - parameter_count]
 
     normalized_time = []
     state = []
@@ -408,23 +436,53 @@ def _read_fort8_periodic_orbit_record(lines, start_line_index):
         normalized_time.append(row[0])
         state.append(tuple(row[1:]))
 
+    tangent = None
+    if len(middle_values) == direction_value_count:
+        position = 0
+
+        def take(count):
+            nonlocal position
+            chunk = middle_values[position:position + count]
+            position += count
+            return chunk
+
+        active_parameters = tuple(int(v) for v in take(active_parameter_count))
+        parameter_tangent = tuple(take(active_parameter_count))
+        state_tangent = []
+        for mesh_point_index in range(mesh_point_count):
+            state_tangent.append(tuple(take(state_count)))
+        tangent = results.PeriodicOrbitTangent(
+            active_parameters=active_parameters,
+            parameters=parameter_tangent,
+            state=tuple(state_tangent),
+        )
+
     period = parameter_values[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1]
     orbit = results.PeriodicOrbit(
         period=period,
         normalized_time=tuple(normalized_time),
         state=tuple(state),
+        mesh_interval_count=mesh_interval_count,
+        collocation_points_per_interval=collocation_points_per_interval,
+        tangent=tangent,
     )
 
     next_line_index = start_line_index + 1 + body_line_count
-    return label, orbit, next_line_index
+    return label, orbit, tuple(parameter_values), next_line_index
 
 
 def parse_fort8_periodic_orbits(path):
     """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
-    for periodic-orbit continuations, and returns a dict mapping each
-    labeled point's label (a whole number - see
-    bifpy.results.SolutionPoint.label) to the bifpy.results.PeriodicOrbit
-    it describes.
+    for periodic-orbit continuations, and returns a pair of dicts,
+    both keyed by a labeled point's label (a whole number - see
+    bifpy.results.SolutionPoint.label):
+
+    - orbits_by_label maps a label to the bifpy.results.PeriodicOrbit
+      its record describes (including its PeriodicOrbitTangent, where
+      present - see _read_fort8_periodic_orbit_record).
+    - all_parameters_by_label maps a label to every one of the model's
+      parameter values at that point (see
+      bifpy.results.SolutionPoint.all_parameters).
 
     path is the filesystem path to the fort.8 file to read (a string
     or a pathlib.Path).
@@ -437,22 +495,24 @@ def parse_fort8_periodic_orbits(path):
         lines = fort8_file.readlines()
 
     orbits_by_label = {}
+    all_parameters_by_label = {}
     line_index = 0
     while line_index < len(lines):
-        label, orbit, line_index = _read_fort8_periodic_orbit_record(lines, line_index)
+        label, orbit, all_parameters, line_index = _read_fort8_periodic_orbit_record(lines, line_index)
         orbits_by_label[label] = orbit
+        all_parameters_by_label[label] = all_parameters
 
-    return orbits_by_label
+    return orbits_by_label, all_parameters_by_label
 
 
-def attach_periodic_orbits(continuation_result, orbits_by_label):
+def attach_periodic_orbits(continuation_result, orbits_by_label, all_parameters_by_label):
     """Returns a new bifpy.results.ContinuationResult, equivalent to
     continuation_result but with each labeled SolutionPoint's
-    periodic_orbit field set from orbits_by_label (see
-    parse_fort8_periodic_orbits), for every label orbits_by_label
-    actually has an orbit for.
+    periodic_orbit and all_parameters fields set from orbits_by_label
+    and all_parameters_by_label (see parse_fort8_periodic_orbits), for
+    every label those dicts actually have data for.
 
-    continuation_result and orbits_by_label are left unmodified -
+    continuation_result and the two dicts are left unmodified -
     bifpy.results objects are immutable, so this builds and returns a
     new ContinuationResult rather than changing the one passed in.
     """
@@ -461,8 +521,11 @@ def attach_periodic_orbits(continuation_result, orbits_by_label):
         new_points = []
         for point in branch.points:
             orbit = orbits_by_label.get(point.label)
-            if orbit is not None:
-                point = dataclasses.replace(point, periodic_orbit=orbit)
+            all_parameters = all_parameters_by_label.get(point.label)
+            if orbit is not None or all_parameters is not None:
+                point = dataclasses.replace(
+                    point, periodic_orbit=orbit, all_parameters=all_parameters,
+                )
             new_points.append(point)
         new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
 
@@ -795,6 +858,138 @@ def write_restart_record(point, ips, path):
         state_tangent = [repr(value) for value in point.tangent.state]
         for line in _wrapped_lines(state_tangent, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
+
+        all_parameters = [repr(value) for value in point.all_parameters]
+        for line in _wrapped_lines(all_parameters, _REAL_VALUES_PER_LINE):
+            restart_file.write(line + "\n")
+
+
+def write_periodic_orbit_restart_record(point, ips, path):
+    """Writes one Auto-07p restart-file record for point to path, in
+    exactly the format Auto-07p's own WRTBV8 (auto/src/bvp.f90) writes
+    for a labeled point of a periodic-orbit continuation -
+    reverse-engineered field-for-field from that routine, confirmed by
+    driving a real two-stage restart continuation (see
+    bifpy._process.restart_continuation for why periodic-orbit
+    restarts need two calls) from a from-scratch (never copied) file
+    built this way, matching a known closed-form fold-of-periodic-
+    orbits locus (see tests/test_restart_continuation.py).
+
+    Unlike write_restart_record's format, the tangent data here is not
+    optional: Auto-07p's own extended-system setup for this problem
+    family uses it directly (confirmed empirically - omitting or
+    zeroing it converges to a different, incorrect point), so
+    point.periodic_orbit.tangent must be populated, not just
+    point.all_parameters. Also unlike that format: each mesh point's
+    row (of the main state, and of the state-tangent) must be written
+    on its own line(s), never combined with an adjacent mesh point's
+    values onto the same physical line, even when a row's own value
+    count would not otherwise fill a line - confirmed by inspecting a
+    real WRTBV8-written file directly, since Auto-07p's own reader
+    reads one mesh point per list-directed READ statement, which
+    starts a fresh line every time regardless of how many values the
+    previous statement's line had left over.
+
+    point must be a labeled point (see
+    bifpy.results.SolutionPoint.is_labeled) whose periodic_orbit,
+    periodic_orbit.tangent and all_parameters fields are all already
+    populated (see bifpy.results.PeriodicOrbit, PeriodicOrbitTangent
+    and SolutionPoint.all_parameters) - true for every labeled point
+    bifpy itself produces for a periodic-orbit continuation. Raises
+    ValueError if any is None.
+
+    ips is the Auto-07p problem type point belongs to
+    (bifpy._capi.IPS_PERIODIC_ORBIT).
+
+    path is the filesystem path to write to (a string or a
+    pathlib.Path) - overwritten if it already exists. See
+    bifpy._process.restart_continuation, the only caller that needs
+    this function.
+    """
+    orbit = point.periodic_orbit
+    if orbit is None or orbit.tangent is None or point.all_parameters is None:
+        raise ValueError(
+            "Cannot write a restart record for a point missing periodic "
+            "orbit, tangent or all_parameters data (point.periodic_orbit"
+            "/.tangent/point.all_parameters is None) - restarting a "
+            "periodic-orbit continuation needs the orbit's full shape, "
+            "the direction Auto-07p computed when it first found this "
+            "point, and the value of every one of the model's "
+            "parameters at that point, including ones not being "
+            "continued. Every labeled point bifpy itself produces for a "
+            "periodic-orbit continuation already has all three "
+            "populated; this should only happen for a point built some "
+            "other way."
+        )
+
+    mesh_point_count = len(orbit.normalized_time)
+    state_count = len(orbit.state[0])
+    values_per_mesh_point = state_count + 1
+    parameter_count = len(point.all_parameters)
+    active_parameter_count = len(orbit.tangent.active_parameters)
+
+    # Matches WRTBV8's own NROWPR arithmetic exactly (see bvp.f90),
+    # empirically confirmed against a real generated file: each mesh
+    # point's row of the main state and of the state-tangent occupies
+    # its own line(s) - mesh_point_count * ceil(.../7) lines each - not
+    # a single wrap across the whole block, unlike a flat vector such
+    # as PAR or RLDOT.
+    row_count = (
+        mesh_point_count * ((values_per_mesh_point + 6) // _REAL_VALUES_PER_LINE)
+        + (active_parameter_count + 19) // _PARAMETER_INDICES_PER_LINE
+        + (active_parameter_count + 6) // _REAL_VALUES_PER_LINE
+        + mesh_point_count * ((state_count + 6) // _REAL_VALUES_PER_LINE)
+        + (parameter_count + 6) // _REAL_VALUES_PER_LINE
+    )
+
+    # Field widths match WRTBV8's own FORMAT(6I6,I8,I6,I8,7I5) exactly,
+    # for the same reason as write_restart_record's identical header
+    # format (see its own comment on this) - fields 9 and 10 here are
+    # the orbit's own real mesh_interval_count/collocation_points_per_interval,
+    # not a 0/1 flag as in that other format (there is no separate
+    # "direction data present" flag in this format at all - its
+    # presence is inferred from the body's length, as
+    # _read_fort8_periodic_orbit_record does when reading).
+    header_fields = [
+        (point.branch_number, 6),               # IBR
+        (point.point_number, 6),                # MTOT
+        (point.point_type_code, 6),             # ITP
+        (point.label, 6),                       # LAB
+        (active_parameter_count, 6),             # NFPR
+        (1, 6),                                   # ISW - bifpy only ever produces ISW=1 runs
+        (mesh_point_count, 8),                     # NTPL
+        (values_per_mesh_point, 6),                 # NAR = NDIM + 1
+        (row_count, 8),                               # NROWPR
+        (orbit.mesh_interval_count, 5),                # NTST
+        (orbit.collocation_points_per_interval, 5),     # NCOL
+        (parameter_count, 5),                            # NPAR
+        (0, 5),                                           # NPARI
+        (state_count, 5),                                  # NDIM
+        (ips, 5),                                           # IPS
+        (0, 5),                                              # IPRIV
+    ]
+
+    with open(path, "w") as restart_file:
+        header_line = "".join(f"{value:{width}d}" for value, width in header_fields)
+        restart_file.write(header_line + "\n")
+
+        for time_value, state_row in zip(orbit.normalized_time, orbit.state):
+            row = [repr(time_value), *(repr(value) for value in state_row)]
+            for line in _wrapped_lines(row, _REAL_VALUES_PER_LINE):
+                restart_file.write(line + "\n")
+
+        indices = [str(index) for index in orbit.tangent.active_parameters]
+        for line in _wrapped_lines(indices, _PARAMETER_INDICES_PER_LINE):
+            restart_file.write(line + "\n")
+
+        parameter_tangent = [repr(value) for value in orbit.tangent.parameters]
+        for line in _wrapped_lines(parameter_tangent, _REAL_VALUES_PER_LINE):
+            restart_file.write(line + "\n")
+
+        for state_tangent_row in orbit.tangent.state:
+            row = [repr(value) for value in state_tangent_row]
+            for line in _wrapped_lines(row, _REAL_VALUES_PER_LINE):
+                restart_file.write(line + "\n")
 
         all_parameters = [repr(value) for value in point.all_parameters]
         for line in _wrapped_lines(all_parameters, _REAL_VALUES_PER_LINE):

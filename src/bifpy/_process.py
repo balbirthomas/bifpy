@@ -39,13 +39,13 @@ _SUPPORTED_IPS_VALUES = (
     _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
 )
 
-# The problem types restart_continuation supports - a subset of
-# _SUPPORTED_IPS_VALUES above, since restarting is currently only
-# implemented for the algebraic/equilibrium family (see
-# bifpy._parsing.write_restart_record and bifpy_capi.f90's
-# bifpy_restart, both scoped to this same pair).
+# The problem types restart_continuation supports - the same three
+# problem types run_continuation supports, but split into two
+# unrelated restart-file formats (see bifpy._parsing.write_restart_record
+# and write_periodic_orbit_restart_record, and bifpy_capi.f90's
+# bifpy_restart, which dispatches on this same split).
 _RESTART_SUPPORTED_IPS_VALUES = (
-    _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM,
+    _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
 )
 
 
@@ -108,8 +108,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
     if settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
-        orbits_by_label = _parsing.parse_fort8_periodic_orbits(pathlib.Path(output_dir) / "fort.8")
-        result = _parsing.attach_periodic_orbits(result, orbits_by_label)
+        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
     elif settings["ips"] in (_capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM):
         tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"
@@ -145,24 +147,30 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
 
     settings follows the same convention as run_continuation's;
     settings["ips"] must match the problem type restart_point itself
-    belongs to (one of IPS_ALGEBRAIC_SYSTEM, IPS_EQUILIBRIUM - the
-    only two problem types restart_continuation currently supports).
-    icu is the new, typically larger, set of free parameters for this
-    restart (see the Auto-07p manual's "Free Parameters" chapter for
-    how many are needed for each kind of restart).
+    belongs to (IPS_ALGEBRAIC_SYSTEM, IPS_EQUILIBRIUM or
+    IPS_PERIODIC_ORBIT). icu is the new, typically larger, set of free
+    parameters for this restart (see the Auto-07p manual's "Free
+    Parameters" chapter for how many are needed for each kind of
+    restart - continuing a locus for the first two problem types needs
+    one more entry in icu than restart_point's own run used; a
+    periodic-orbit locus needs the model's own period parameter
+    (bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED) included explicitly
+    as a third entry, not left to be added automatically).
 
     restart_point must be a labeled bifpy.results.SolutionPoint (see
-    its is_labeled property) from a previous algebraic or equilibrium
-    continuation, with its tangent field populated - true for every
-    labeled point bifpy itself produces for these problem types, so in
-    practice this is simply a point taken from an earlier
+    its is_labeled property) from a previous algebraic, equilibrium or
+    periodic-orbit continuation, with its tangent field populated (or,
+    for a periodic orbit, its periodic_orbit.tangent field) - true for
+    every labeled point bifpy itself produces for these problem types,
+    so in practice this is simply a point taken from an earlier
     run_continuation or restart_continuation result.
 
     isw selects what kind of restart Auto-07p performs - see
     bifpy._capi.ISW_SPECIAL_POINT_LOCUS (the default, and the only
     value bifpy has verified end-to-end) for what it means.
 
-    Example: given a fold found while continuing in one parameter,
+    Example: given a fold found while continuing an algebraic system
+    in one parameter,
 
         result = run_continuation(func, stpnt, settings, icu=[1])
         fold = next(
@@ -175,10 +183,46 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             func, settings, icu=[1, 2], restart_point=fold,
         )
 
+    A PERIODIC-ORBIT-SPECIFIC WRINKLE: for IPS_ALGEBRAIC_SYSTEM and
+    IPS_EQUILIBRIUM, one call to this function, from the original
+    special point, is enough to trace the whole locus. For
+    IPS_PERIODIC_ORBIT restarting fresh from a plain, just-found
+    special point (rather than continuing an already-extended locus
+    further), Auto-07p's own extended-system setup (INITPS,
+    auto/src/periodic.f90) instead produces only a short "generating
+    starting data" sub-run - a handful of points ending in one new
+    labeled point - not the locus itself. Tracing the actual locus
+    needs a *second* call to this function, from that new point:
+
+        result = run_continuation(func, stpnt, settings, icu=[1, 11])
+        fold = next(
+            point
+            for branch in result.branches
+            for point in branch.points
+            if point.point_type == results.PointType.FOLD
+        )
+        generated = restart_continuation(
+            func, settings, icu=[1, 2, 11], restart_point=fold,
+        )
+        starting_point = next(
+            point for point in generated.branches[0].points if point.is_labeled
+        )
+        locus = restart_continuation(
+            func, settings, icu=[1, 2, 11], restart_point=starting_point,
+        )
+
+    This is not a limitation bifpy adds - it is Auto-07p's own
+    behaviour (confirmed against the real demos/plp demo, which uses
+    exactly this two-run pattern) - restart_continuation deliberately
+    does not hide it behind automatic chaining, so both of Auto-07p's
+    own runs (including the intermediate one) stay visible and
+    inspectable rather than one being silently thrown away.
+
     Raises ValueError immediately, without starting a subprocess, if
     settings["ips"] is not a problem type restart_continuation
-    currently supports, or if restart_point.tangent is None (see
-    bifpy._parsing.write_restart_record).
+    currently supports, or if restart_point is missing the tangent
+    data this needs (see bifpy._parsing.write_restart_record and
+    write_periodic_orbit_restart_record).
     Raises AutoError if the run does not complete successfully -
     including if restart_point's label cannot be found in the restart
     file this function writes, which should not normally happen, since
@@ -195,7 +239,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
     restart_file_path = pathlib.Path(output_dir) / "fort.3"
-    _parsing.write_restart_record(restart_point, settings["ips"], restart_file_path)
+    if settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
+        _parsing.write_periodic_orbit_restart_record(restart_point, settings["ips"], restart_file_path)
+    else:
+        _parsing.write_restart_record(restart_point, settings["ips"], restart_file_path)
 
     ctx = multiprocessing.get_context("fork")
     process = ctx.Process(
@@ -214,10 +261,16 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         )
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
-    tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
-        pathlib.Path(output_dir) / "fort.8"
-    )
-    result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
+    if settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
+        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
+    else:
+        tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
 
     shutil.rmtree(output_dir)
     return result

@@ -24,8 +24,9 @@
 ! Two entry points are provided: bifpy_run, a cold start (see its own
 ! docstring), and bifpy_restart, which resumes from a point a
 ! previous run already found (Auto-07p's own "IRS" restart mechanism
-! - see bifpy_restart's docstring). Restart is currently only
-! implemented for the algebraic/equilibrium family (IPS=0 and IPS=1).
+! - see bifpy_restart's docstring for which problem types this
+! supports and a periodic-orbit-specific wrinkle in how it must be
+! used).
 module bifpy_capi
 
   use, intrinsic :: iso_c_binding
@@ -164,18 +165,29 @@ contains
   ! find it in the first place (isw = 2 - see the manual's "Free
   ! Parameters" chapter, "Folds and Hopf bifurcations" section).
   !
-  ! Unlike bifpy_run, this only supports IPS_ALGEBRAIC_SYSTEM and
-  ! IPS_EQUILIBRIUM - the two problem types that share the restart
-  ! file format bifpy._parsing.write_restart_record writes (see that
-  ! function's docstring for the format itself, reverse-engineered
-  ! from WRTSP8 in auto/src/ae.f90). Auto-07p's own STPNT is never
-  ! called for a restart - the starting point is read back from that
-  ! file instead - so bifpy._worker.restart does not wire one up.
+  ! Supports IPS_ALGEBRAIC_SYSTEM, IPS_EQUILIBRIUM (which share the
+  ! restart file format bifpy._parsing.write_restart_record writes -
+  ! see that function's docstring for the format itself,
+  ! reverse-engineered from WRTSP8 in auto/src/ae.f90) and
+  ! IPS_PERIODIC_ORBIT (a different, unrelated restart file format,
+  ! written by bifpy._parsing.write_periodic_orbit_restart_record,
+  ! reverse-engineered from WRTBV8 in auto/src/bvp.f90 - see its own
+  ! docstring for a periodic-orbit-specific wrinkle: Auto-07p forces
+  ! a short "generating starting data" sub-run for a fresh restart at
+  ! a plain, just-found special point, so tracing an actual locus of
+  ! periodic-orbit special points needs bifpy._process.restart_continuation
+  ! called twice - once from the original point, then again from that
+  ! first call's own labeled output point - not once, unlike the
+  ! other two problem types). Auto-07p's own STPNT is never called for
+  ! a restart of any of these three - the starting point is read back
+  ! from the restart file instead - so bifpy._worker.restart does not
+  ! wire one up.
   !
   ! irs is the label to restart from; the caller (bifpy._process.restart_continuation)
   ! is responsible for having already written a restart file (named
   ! fort.3 in the current working directory) containing a record for
-  ! that exact label, via bifpy._parsing.write_restart_record.
+  ! that exact label, via bifpy._parsing.write_restart_record or
+  ! write_periodic_orbit_restart_record as appropriate.
   !
   ! Fails via Auto-07p's own AUTOSTOP() (see bifpy_run's docstring for
   ! what that means for bifpy's subprocess-per-run design) if no
@@ -215,15 +227,13 @@ contains
 
     call allocate_icp(ap, settings%nicu, icu, icp)
 
-    ! Restart is only implemented for the algebraic/equilibrium family
-    ! (see this subroutine's own docstring for why) - periodic orbits
-    ! (IPS_PERIODIC_ORBIT) are deliberately absent from this SELECT
-    ! CASE, unlike bifpy_run's.
     select case (settings%ips)
     case (IPS_ALGEBRAIC_SYSTEM)
        call autoaep(ap, icp, icu)
     case (IPS_EQUILIBRIUM)
        call autoeq(ap, icp, icu)
+    case (IPS_PERIODIC_ORBIT)
+       call autops(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -311,9 +321,28 @@ contains
     integer, intent(in) :: nicu
     integer(c_int), intent(in) :: icu(nicu)
     integer, allocatable, intent(out) :: icp(:)
-    integer :: nnicp
+    integer :: nnicp, extended_ndim, extended_nbc, extended_nint
 
-    nnicp = max(5*(ap%nbc + ap%nint - ap%ndim + 1) + ap%ndim + ap%nint + 3, &
+    ! For bifpy_restart continuing a periodic-orbit-family locus,
+    ! AP%NBC/NINT/NDIM here are still this run's *pre-restart* values
+    ! - INITPS (auto/src/periodic.f90), which extends them for the
+    ! larger augmented system such a continuation solves, only runs
+    ! later, inside AUTOPS/AUTOBV, after this array is already
+    ! allocated. The one extension actually exercised and confirmed
+    ! (a fold of periodic orbits, INITPS's ITP==5 branch) sets
+    ! NDIM=2*NDIM, NBC=NDIM (post-extension), NINT=3; other kinds of
+    ! periodic-orbit-family restart this module does not implement yet
+    ! (a branch point or torus bifurcation of periodic orbits) could
+    ! need more. This array is small and cheap, so size it generously
+    ! for that known case plus extra headroom, rather than requiring
+    ! every future extended system's exact size to be re-derived here
+    ! by hand - bifpy_run's own (never-extended) case is included too,
+    ! via the plain max() below, so this is safe for both callers.
+    extended_ndim = 2 * ap%ndim
+    extended_nbc = extended_ndim
+    extended_nint = 10
+    nnicp = max(5*(extended_nbc + extended_nint - extended_ndim + 1) + extended_ndim + extended_nint + 3, &
+                5*(ap%nbc + ap%nint - ap%ndim + 1) + ap%ndim + ap%nint + 3, &
                 5*nicu + ap%ndim + 3)
     allocate(icp(nnicp))
     icp(:nicu) = icu(:)
