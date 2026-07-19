@@ -401,6 +401,8 @@ class ContinuationResult:
     """
 
     branches: tuple[SolutionBranch, ...]
-    """The branches computed during this run. Currently always holds
-    exactly one branch, since bifpy does not yet support switching
-    onto a new branch at a BRANCH_POINT."""
+    """The branches computed during this run. Usually holds exactly
+    one branch, but can hold more: when Auto-07p finds a genuine
+    BRANCH_POINT, it can switch onto the newly-found branch and keep
+    going on its own, within the same run - this is Auto-07p's own
+    behaviour, not something bifpy has to ask for or implement."""

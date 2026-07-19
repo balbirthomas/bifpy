@@ -277,9 +277,15 @@ def parse_fort7(path) -> results.ContinuationResult:
     this function skips all of them, since bifpy already knows the
     settings it asked Auto-07p to use.
 
-    Returns a ContinuationResult holding a single SolutionBranch (all
-    of a run's points share one branch number, since bifpy does not
-    yet support switching onto a new branch at a branch point).
+    A single run's fort.7 can hold points from more than one branch:
+    whenever Auto-07p finds a genuine branch point, it can - on its
+    own, within the same run, not something bifpy has to ask for -
+    switch onto the newly-found branch and keep going. This function
+    groups points by the branch_number Auto-07p itself reported for
+    each one, in the order each branch number is first seen, and
+    returns one SolutionBranch per distinct branch_number - not one
+    SolutionBranch holding every point regardless of which branch it
+    actually belongs to.
     """
     with open(path) as fort7_file:
         lines = fort7_file.readlines()
@@ -288,15 +294,18 @@ def parse_fort7(path) -> results.ContinuationResult:
     state_count = _count_state_columns(header_line)
     stability_is_evaluated = _stability_is_evaluated(lines)
 
-    points = []
+    points_by_branch_number = {}
     for line in lines:
         if line.startswith(_METADATA_LINE_PREFIX) or not line.strip():
             continue
-        points.append(_parse_point_line(line, state_count, stability_is_evaluated))
+        point = _parse_point_line(line, state_count, stability_is_evaluated)
+        points_by_branch_number.setdefault(point.branch_number, []).append(point)
 
-    branch_number = points[0].branch_number if points else 0
-    branch = results.SolutionBranch(branch_number=branch_number, points=tuple(points))
-    return results.ContinuationResult(branches=(branch,))
+    branches = tuple(
+        results.SolutionBranch(branch_number=branch_number, points=tuple(points))
+        for branch_number, points in points_by_branch_number.items()
+    )
+    return results.ContinuationResult(branches=branches)
 
 
 def _read_fort8_record(lines, start_line_index):
