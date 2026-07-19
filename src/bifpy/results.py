@@ -438,7 +438,31 @@ class SolutionPoint:
     (parameters alone would not include it, and nothing else records
     it). Populated under exactly the same conditions as tangent above
     (and always alongside it, since both come from the same fort.8
-    record)."""
+    record).
+
+    Can have more entries than the model itself declares (settings
+    ["npar"] passed to run_continuation). Auto-07p reserves parameter
+    index 11 (the same slot a periodic orbit's own period occupies -
+    see PERIOD_PARAMETER_INDEX_1_BASED) for any problem type where a
+    Hopf bifurcation is possible or a period is otherwise meaningful
+    (equilibria, periodic orbits, and some general boundary value
+    problems) - this happens as a matter of policy for the whole run,
+    not only once a Hopf bifurcation is actually found (Auto-07p's
+    own INIT2, auto/src/support.f90, unconditionally raises NPAR to
+    at least 11 for these problem types before the run even starts).
+    Auto-07p then continuously tracks, at every computed point, the
+    period 2*pi/|Im(lambda)| of whichever eigenvalue pair sits closest
+    to the imaginary axis, storing the current estimate there (see
+    PVLSAE, auto/src/equilibrium.f90) - so that if and when a Hopf
+    bifurcation actually is located, an accurate period estimate for
+    the small-amplitude periodic orbit branching off it is already
+    available, ready to seed a continuation of that periodic orbit
+    (Auto-07p's own branch-switching restart mode, ISW=-1 - not one
+    bifpy implements yet, but the mechanism this reserved slot exists
+    for). For an algebraic system (IPS_ALGEBRAIC_SYSTEM), which has no
+    associated dynamics or period, this reservation never happens -
+    all_parameters there always has exactly as many entries as the
+    model declares."""
 
     @property
     def is_labeled(self) -> bool:

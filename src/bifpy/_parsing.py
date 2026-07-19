@@ -714,6 +714,19 @@ def write_restart_record(point, ips, path):
         )
 
     state_count = len(point.state)
+    # NPAR is derived from the actual length of point.all_parameters,
+    # not from the model's own declared parameter count - Auto-07p
+    # itself can, and for an equilibrium or periodic-orbit-capable
+    # problem type routinely does, extend the real number of
+    # parameter slots beyond what the model declares (it reserves
+    # index 11 for a Hopf bifurcation's estimated period as standard
+    # policy - see bifpy.results.SolutionPoint.all_parameters for the
+    # full explanation and source citations). Deriving this from the
+    # captured data itself, rather than trusting a count bifpy already
+    # knows some other way, means this function always writes exactly
+    # as many values as point.all_parameters actually has - correct
+    # regardless of whether Auto-07p extended it, without bifpy needing
+    # to duplicate Auto-07p's own reservation policy here to predict it.
     parameter_count = len(point.all_parameters)
     active_parameter_count = len(point.tangent.active_parameters)
 
