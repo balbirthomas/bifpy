@@ -33,9 +33,6 @@ DEPDIR := depends
 DEPSRC := $(wildcard $(DEPDIR)/*.f)
 DEPOBJ := $(patsubst %.f,%.o, $(DEPSRC))
 INCDIR := include
-BINDIR := bin
-BINSRC := $(wildcard $(BINDIR)/*.f90)
-BINEXE := $(patsubst %.f90,%, $(BINSRC))
 
 .SUFFIXES: .o .f90
 .PHONY: $(LIBDIR) update
@@ -78,7 +75,6 @@ clean:
 distclean: clean
 	$(RM) $(MODDIR)/*.mod
 	$(RM) -r $(LIBDIR)
-	$(RM) $(BINEXE) bin/fcon
 
 update:
 	./update

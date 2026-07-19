@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Refresh the vendored Auto-07p Fortran code in auto/src, auto/
-# include, auto/depends and bin/ from the upstream auto-07p
-# repository (https://github.com/auto-07p/auto-07p).
+# include and auto/depends from the upstream auto-07p repository
+# (https://github.com/auto-07p/auto-07p).
 #
 # For a full walkthrough of how this works and how to use it, see
 # auto/README.md. Short version:
@@ -89,10 +89,6 @@ while IFS= read -r raw_line; do
         || die "could not read $upstream_path from $SOURCE_REPO at $PINNED_COMMIT."
     file_count=$((file_count + 1))
 done < "$MANIFEST"
-
-if [ -d "$REPO_ROOT/bin" ]; then
-    chmod ugo-x "$REPO_ROOT"/bin/*.* 2>/dev/null || true
-fi
 
 log "Copied $file_count files from the manifest."
 

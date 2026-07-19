@@ -18,9 +18,6 @@ of code written specifically for this project.
 - `Makefile` - builds `lib/libbifpy.so` from the above.
 - `update`, `UPSTREAM_COMMIT`, `vendor-manifest.txt`, `patches/` - the
   vendoring mechanism described below.
-- `../bin/` (one level up, at the repository root, not inside
-  `auto/`) - Auto-07p's own CLI programs, copied by `update` for
-  historical reasons but not used by bifpy. Pending removal.
 
 ## How vendoring works
 
@@ -80,7 +77,7 @@ change.
 2. Replace the contents of `auto/UPSTREAM_COMMIT` with that
    commit's full SHA.
 3. Run `auto/update`.
-4. Read the diff: `git diff auto/ bin/`. Check in particular
+4. Read the diff: `git diff auto/`. Check in particular
    whether any patch in `auto/patches/` failed to apply - `update`
    will stop and tell you if so (see "If a patch stops applying"
    below).
