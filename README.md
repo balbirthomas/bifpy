@@ -40,4 +40,37 @@ pip install -e .
 ```
 
 compiles the vendored Fortran engine (via `auto/Makefile`) and
-installs bifpy in editable mode.
+installs bifpy in editable mode. Building requires `gfortran` (GNU
+Fortran) and **GNU Make** specifically on every platform -
+`auto/Makefile` relies on several GNU-only extensions (see its own
+header comment), so a POSIX/BSD `make` will not work. This is not an
+extra install in practice: it is Linux's own default `make`, it is
+what Xcode's Command Line Tools install as `/usr/bin/make` on macOS,
+and it is what a MinGW/MSYS2 install provides on Windows alongside
+`gfortran` itself (MSVC cannot compile Fortran, so a MinGW-family
+toolchain is required there regardless).
+
+## Platform support
+
+bifpy runs every Auto-07p continuation in a dedicated subprocess (see
+`bifpy._process`'s own module docstring for why, and for the full
+platform rationale summarised here). How that subprocess is started
+differs by platform:
+
+- **Linux** (bifpy's primary development platform): a model's
+  callbacks (`func`, `stpnt`, `pvls`, `bcnd`, `icnd`, `fopt`) may be
+  any Python callable - a plain function, a lambda, a closure, or a
+  function defined directly in a Jupyter notebook cell.
+- **macOS and Windows**: each callback must instead be a plain,
+  top-level function defined in an importable module - not a lambda,
+  not a closure, and not a function defined directly in a notebook
+  cell (define it in a separate `.py` module and import it instead).
+  Windows has no alternative here (there is no `fork()` on Windows at
+  all); macOS could use `fork()` too, but doesn't, matching Python's
+  own default start method there since 3.8.
+
+The macOS and Windows code paths have not yet been exercised on real
+macOS/Windows machines - only on Linux, by forcing the same
+"spawn"-based mechanism those platforms use (see
+`tests/test_multiprocessing_context.py`). Testing on those platforms
+directly is deferred.

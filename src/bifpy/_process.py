@@ -7,29 +7,128 @@ found - see restart_continuation's own docstring.
 
 Auto-07p can terminate its host process outright on certain
 unrecoverable errors (see auto/patches/support.f90.patch), which
-would be unacceptable if libbifpy.so were loaded directly into a
-user's own Python session: one mistake in a model definition could
-silently end their interactive session, with no Python exception to
-catch. Every continuation bifpy runs therefore happens in a
-short-lived child process instead - if Auto-07p aborts, only that
-child dies, and the caller gets an ordinary, catchable AutoError.
+would be unacceptable if the compiled Auto-07p library were loaded
+directly into a user's own Python session: one mistake in a model
+definition could silently end their interactive session, with no
+Python exception to catch. Every continuation bifpy runs therefore
+happens in a short-lived child process instead - if Auto-07p aborts,
+only that child dies, and the caller gets an ordinary, catchable
+AutoError.
 
-This relies on Python's "fork" multiprocessing start method, which
-gives the child a copy-on-write copy of the parent's entire memory
-(including any Python model functions) without pickling anything.
-"fork" is only available on Unix-like systems, which matches this
-project's target platform (Debian).
+HOW THAT CHILD PROCESS IS STARTED DIFFERS BY PLATFORM (see
+_multiprocessing_context() below) - this is the one place bifpy's own
+behaviour genuinely differs by platform, so it is documented here at
+length rather than only in scattered comments:
+
+- On Linux, "fork" (multiprocessing.get_context("fork")): the child
+  gets a copy-on-write duplicate of the parent's entire memory at the
+  moment of the call, including whatever func/stpnt/pvls/bcnd/icnd/
+  fopt already are in memory - no serialization of any kind happens.
+  This means those six callbacks may be any Python callable at all: a
+  plain top-level function, a lambda, a closure over local variables,
+  or a function defined interactively in a Jupyter notebook cell -
+  all work identically, because "fork" never has to reconstruct them
+  from anything, it just clones the process that already has them.
+
+- On macOS and Windows, "spawn" (multiprocessing.get_context("spawn")):
+  the child is a genuinely new Python interpreter process that never
+  shared memory with the parent, so the parent must instead *pickle*
+  everything the child needs - including those same six callbacks -
+  and the child unpickles it. Plain pickle can only serialize a
+  function *by reference* ("the function named X in module Y",
+  reconstructed in the child via import), not by value, so under
+  "spawn" func/stpnt/pvls/bcnd/icnd/fopt must each be a plain,
+  top-level function defined in an importable module. Lambdas and
+  closures are not picklable this way and raise a clear TypeError
+  from this module (see _run_process below) rather than a raw pickle
+  traceback. A function defined directly in a Jupyter notebook cell
+  has the same practical problem for a related but distinct reason:
+  spawn's own bootstrap re-imports the process's __main__ module in
+  the child to look the function up by name, and a notebook's own
+  __main__ is not backed by a re-importable file the way a plain
+  script's is - so on macOS/Windows, define a model's callbacks in an
+  ordinary .py module and import them, rather than defining them
+  directly in a notebook cell.
+
+  Windows has no fork() at the operating-system level at all, so
+  "spawn" is mandatory there. macOS still has a working fork(), but
+  Apple discourages using it after certain frameworks have
+  initialized in a multi-threaded process - a risk "spawn" avoids
+  entirely - and Python's own default start method on macOS has been
+  "spawn" since 3.8 for that same reason, so this module follows that
+  default rather than overriding it back to "fork" (which earlier
+  versions of this module did, unconditionally, on every platform).
+
+Building the compiled Auto-07p library (see auto/Makefile and
+setup.py) requires gfortran and GNU Make specifically (not just any
+POSIX make - see auto/Makefile's own header comment for why) on every
+platform - on Windows that in practice means a MinGW-family toolchain
+(e.g. MSYS2), since gfortran has no MSVC-based equivalent, and that
+same toolchain also provides GNU Make there. The library's own file
+extension also differs by platform (.so on Linux, .dylib on macOS,
+.dll on Windows - see bifpy._capi._library_path()); ctypes.CDLL loads
+each of these identically once the path is right.
+
+The macOS and Windows code paths above have only been exercised on
+Linux so far, by forcing "spawn" there (see
+tests/test_multiprocessing_context.py) - not yet on a real macOS or
+Windows machine. The underlying mechanisms (fork/spawn semantics,
+pickle's reference-only function serialization) are standard,
+well-documented Python behaviour, not bifpy-specific logic, but this
+is worth knowing before relying on this module outside Linux.
 """
 
 import dataclasses
 import multiprocessing
 import os
 import pathlib
+import pickle
 import shutil
 import sys
 import tempfile
 
 from bifpy import _capi, _parsing, _worker
+
+
+def _multiprocessing_context():
+    """Selects "fork" on Linux or "spawn" everywhere else - see this
+    module's own docstring for what that means for func/stpnt/pvls/
+    bcnd/icnd/fopt on each platform.
+    """
+    if sys.platform.startswith("linux"):
+        return multiprocessing.get_context("fork")
+    return multiprocessing.get_context("spawn")
+
+
+def _run_process(process, output_dir):
+    """Starts process and waits for it to finish.
+
+    Only reachable under "spawn" (see _multiprocessing_context above):
+    if one of process's own args (func/stpnt/pvls/bcnd/icnd/fopt)
+    cannot be pickled, process.start() itself raises before any child
+    process is created. That empty output_dir is cleaned up (there is
+    nothing in it worth inspecting - unlike an AutoError, this is a
+    caller programming error, not an Auto-07p failure), and a clear,
+    bifpy-specific TypeError is raised in place of pickle's own
+    lower-level one.
+    """
+    try:
+        process.start()
+    except (pickle.PicklingError, AttributeError, TypeError) as error:
+        shutil.rmtree(output_dir, ignore_errors=True)
+        raise TypeError(
+            "bifpy could not send one of func/stpnt/pvls/bcnd/icnd/fopt "
+            f"to its subprocess ({error}).\n"
+            'On this platform, bifpy starts that subprocess with Python\'s '
+            '"spawn" method (see the bifpy._process module docstring), '
+            "which requires every callback to be a plain, top-level "
+            "function defined in an importable module - not a lambda, not "
+            "a closure over local variables, and not a function defined "
+            "directly in a Jupyter notebook cell (define it in a separate "
+            ".py module and import it instead). This restriction does not "
+            "apply on Linux."
+        ) from error
+    process.join()
 
 # The problem types bifpy's Fortran shim (auto/capi/bifpy_capi.f90)
 # actually implements. Checked against settings["ips"] before ever
@@ -82,7 +181,11 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     are only meaningful for a general boundary value problem
     (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP), and fopt only
     for an optimization problem (settings["ips"] ==
-    bifpy._capi.IPS_OPTIMIZATION). settings is a dict with exactly the
+    bifpy._capi.IPS_OPTIMIZATION). On Linux these may be any callable
+    (including a lambda or a Jupyter-notebook-cell function); on
+    macOS/Windows each must be a plain, top-level function defined in
+    an importable module - see this module's own docstring for why.
+    settings is a dict with exactly the
     fields of bifpy._capi.BifpySettings (settings["ips"] selects which
     kind of problem this is - see bifpy._capi.IPS_*). icu is the list
     of 1-based parameter indices to continue in.
@@ -113,13 +216,12 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
 
-    ctx = multiprocessing.get_context("fork")
+    ctx = _multiprocessing_context()
     process = ctx.Process(
         target=_run_in_subprocess,
         args=(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, output_dir, str(stdout_path)),
     )
-    process.start()
-    process.join()
+    _run_process(process, output_dir)
 
     if process.exitcode != 0:
         message = stdout_path.read_text() if stdout_path.exists() else ""
@@ -406,13 +508,12 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     else:
         _parsing.write_restart_record(restart_point, source_ips, restart_file_path)
 
-    ctx = multiprocessing.get_context("fork")
+    ctx = _multiprocessing_context()
     process = ctx.Process(
         target=_run_restart_in_subprocess,
         args=(func, settings, icu, restart_point.label, isw, pvls, output_dir, str(stdout_path)),
     )
-    process.start()
-    process.join()
+    _run_process(process, output_dir)
 
     if process.exitcode != 0:
         message = stdout_path.read_text() if stdout_path.exists() else ""

@@ -17,13 +17,26 @@ of custom build logic, which pyproject.toml alone cannot express.
 import pathlib
 import shutil
 import subprocess
+import sys
 
 import setuptools
 from setuptools.command.build_py import build_py
 
 PROJECT_ROOT = pathlib.Path(__file__).parent.resolve()
 AUTO_DIR = PROJECT_ROOT / "auto"
-BUILT_LIBRARY = AUTO_DIR / "lib" / "libbifpy.so"
+
+# Matches auto/Makefile's own SOEXT selection - see its comment for
+# why each platform gets a different shared-library extension, and
+# why a plain (non-MinGW) Windows shell can be assumed to want .dll
+# without needing to probe anything further.
+if sys.platform == "darwin":
+    _LIBRARY_NAME = "libbifpy.dylib"
+elif sys.platform == "win32":
+    _LIBRARY_NAME = "libbifpy.dll"
+else:
+    _LIBRARY_NAME = "libbifpy.so"
+
+BUILT_LIBRARY = AUTO_DIR / "lib" / _LIBRARY_NAME
 PACKAGE_LIBRARY_DIR = PROJECT_ROOT / "src" / "bifpy" / "_lib"
 
 
@@ -37,6 +50,11 @@ class BuildFortranLibrary(build_py):
     """
 
     def run(self):
+        # Whatever "make" resolves to on PATH must be GNU Make - see
+        # auto/Makefile's own header comment for why (it uses several
+        # GNU-only extensions a POSIX/BSD make cannot parse). Not an
+        # extra requirement in practice on any of bifpy's three target
+        # platforms - see README.md's "Building" section.
         subprocess.run(["make", "shared"], cwd=AUTO_DIR, check=True)
         PACKAGE_LIBRARY_DIR.mkdir(exist_ok=True)
         shutil.copy2(BUILT_LIBRARY, PACKAGE_LIBRARY_DIR / BUILT_LIBRARY.name)

@@ -1,3 +1,14 @@
+# This Makefile requires GNU Make specifically, not just any POSIX
+# make - it relies on several GNU-only extensions throughout ($(shell
+# ...) below, "+=" appending to MAKEFLAGS, "ifeq"/"else ifeq"
+# conditionals, and "%:%.f90"-style pattern rules), none of which a
+# BSD/POSIX make understands. In practice this is not an extra
+# install step on any of bifpy's three target platforms: it is
+# Linux's own default `make`, it is what Xcode's Command Line Tools
+# put at /usr/bin/make on macOS (an old GNU Make 3.81, not BSD make),
+# and it is what a MinGW/MSYS2 install provides on Windows alongside
+# gfortran itself - see README.md's own "Building" section.
+#
 # Disables GNU Make's built-in implicit rules - in particular its
 # legacy Modula-2 rule "%.o : %.mod", which otherwise collides with
 # Fortran's own unrelated use of the .mod extension for module
@@ -11,6 +22,26 @@
 # (.f90.o, %:%.f90, %:%.f, depends/%.o) is already defined explicitly
 # below, not inherited from Make's built-in database.
 MAKEFLAGS += -r
+
+# The shared library's own file extension is platform-specific -
+# gfortran's -shared flag builds a real ELF .so on Linux, a Mach-O
+# .dylib on macOS, and (via MinGW-w64 gfortran, the toolchain
+# implied by requiring gfortran+make on Windows at all, since MSVC
+# cannot compile Fortran) a PE .dll on Windows - ctypes.CDLL loads
+# each of these correctly, but the file must exist under the name its
+# own platform expects. UNAME_S is left blank rather than probed with
+# $(shell uname -s) when uname itself is unavailable (a plain Windows
+# cmd.exe/PowerShell shell, as opposed to a MinGW/MSYS2 one, which
+# does provide uname) - SOEXT then falls back to .dll, since gfortran
+# on Windows only ever comes from a MinGW-family toolchain anyway.
+UNAME_S := $(shell uname -s 2>/dev/null)
+ifeq ($(UNAME_S),Darwin)
+  SOEXT := dylib
+else ifeq ($(UNAME_S),Linux)
+  SOEXT := so
+else
+  SOEXT := dll
+endif
 
 F77    := gfortran
 F90    := gfortran
@@ -63,7 +94,7 @@ static: $(MODOBJ) $(AUTOBJ) $(DEPOBJ) $(LIBDIR)
 	ar cr $(LIBDIR)/lib$(LIBAUT).a $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
 
 shared: $(MODOBJ) $(AUTOBJ) $(DEPOBJ) $(LIBDIR)
-	$(F90) -shared -o $(LIBDIR)/lib$(LIBAUT).so $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
+	$(F90) -shared -o $(LIBDIR)/lib$(LIBAUT).$(SOEXT) $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
 
 
 $(LIBDIR):

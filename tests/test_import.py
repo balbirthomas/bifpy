@@ -4,8 +4,8 @@ was compiled and bundled as package data where bifpy expects it.
 """
 
 import ctypes
-import pathlib
 
+from bifpy import _capi
 import bifpy
 
 
@@ -14,7 +14,7 @@ def test_package_imports():
 
 
 def test_fortran_library_is_bundled_and_loadable():
-    library_path = pathlib.Path(bifpy.__file__).parent / "_lib" / "libbifpy.so"
+    library_path = _capi._library_path()
     assert library_path.exists()
 
     library = ctypes.CDLL(str(library_path))

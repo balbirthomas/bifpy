@@ -1,5 +1,5 @@
 """Low-level ctypes bindings between bifpy and the compiled Auto-07p
-engine (libbifpy.so).
+engine (libbifpy.so/.dylib/.dll - see _library_path()).
 
 This module is deliberately a close mirror of the C/Fortran boundary:
 its structures and callback signatures match auto/capi/bifpy_capi.f90
@@ -16,6 +16,7 @@ bifpy._process.run_continuation.
 
 import ctypes
 import pathlib
+import sys
 
 # Matches PARAMETER (NPARX=36) in auto/include/auto.h: the number
 # of parameter slots Auto-07p always allocates, regardless of how many
@@ -243,10 +244,18 @@ isw=1 would suggest."""
 
 
 def _library_path():
-    """Returns the path to the compiled libbifpy.so bundled with this
-    package.
+    """Returns the path to the compiled Auto-07p shared library bundled
+    with this package - libbifpy.so on Linux, libbifpy.dylib on macOS,
+    libbifpy.dll on Windows (matching setup.py's own per-platform build
+    step, and auto/Makefile's SOEXT).
     """
-    return pathlib.Path(__file__).parent / "_lib" / "libbifpy.so"
+    if sys.platform == "darwin":
+        name = "libbifpy.dylib"
+    elif sys.platform == "win32":
+        name = "libbifpy.dll"
+    else:
+        name = "libbifpy.so"
+    return pathlib.Path(__file__).parent / "_lib" / name
 
 
 def load_library():

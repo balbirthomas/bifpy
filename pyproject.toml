@@ -27,4 +27,8 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-bifpy = ["_lib/*.so"]
+# One of these globs matches per platform (see setup.py's own
+# platform-specific BUILT_LIBRARY name, and auto/Makefile's SOEXT) -
+# listed explicitly for all three rather than a single "_lib/*" glob,
+# so an unexpected stray file in _lib/ is not silently packaged too.
+bifpy = ["_lib/*.so", "_lib/*.dylib", "_lib/*.dll"]
