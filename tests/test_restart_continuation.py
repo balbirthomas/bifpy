@@ -3,23 +3,40 @@ from-scratch (never copied) Auto-07p restart record via
 bifpy._parsing.write_restart_record, the bind(c) shim's bifpy_restart
 subroutine (auto/capi/bifpy_capi.f90) driving Auto-07p's own IRS
 restart mechanism, and bifpy._process.restart_continuation tying it
-together - continuing the *locus* of a fold in two parameters, rather
-than a plain solution branch in one.
+together - continuing the *locus* of a special point in two
+parameters, rather than a plain solution branch in one.
 
-The model is the textbook cusp normal form:
+Two models, covering both problem types restart_continuation
+supports:
 
-    mu + lambda*x - x^3 = 0
+- The textbook cusp normal form (algebraic continuation, IPS=0):
 
-For lambda > 0, this has exactly two folds (turning points in x as mu
-varies), at x = +/- sqrt(lambda/3), where the fold curve in the
-(mu, lambda) plane is known in closed form:
+      mu + lambda*x - x^3 = 0
 
-    mu = +/- (2 / (3*sqrt(3))) * lambda**1.5
+  For lambda > 0, this has exactly two folds (turning points in x as
+  mu varies), at x = +/- sqrt(lambda/3), where the fold curve in the
+  (mu, lambda) plane is known in closed form:
 
-This is a standard example in bifurcation theory (the boundary of the
-cusp catastrophe's two-solution region) and, because it has an exact
-closed-form fold curve, is a good check of bifpy's restart numerics
-rather than just a check that nothing crashes.
+      mu = +/- (2 / (3*sqrt(3))) * lambda**1.5
+
+  the boundary of the cusp catastrophe's two-solution region.
+
+- The Brusselator (equilibrium continuation, IPS=1), a classic model
+  of a chemical oscillator (Prigogine and Lefever, 1968):
+
+      x' = a - (b+1)*x + x^2*y
+      y' = b*x - x^2*y
+
+  Its only steady state is (x, y) = (a, b/a), whose Jacobian has trace
+  b - 1 - a^2 and determinant a^2 (always positive for a != 0) - so it
+  undergoes a Hopf bifurcation exactly where the trace vanishes, the
+  closed-form curve:
+
+      b = 1 + a^2
+
+Both are standard, independently-known results (not constructed just
+for this test), which is what makes them good checks of bifpy's
+restart numerics rather than just checks that nothing crashes.
 """
 
 import math
@@ -111,6 +128,93 @@ def test_restart_continuation_traces_the_cusp_fold_locus():
         # that augmented size is an Auto-07p implementation detail,
         # not something bifpy's own settings determine directly.
         assert len(point.tangent.state) >= len(point.state)
+
+
+_BRUSSELATOR_A = 1.0
+
+
+def _brusselator_func(state, parameters):
+    x, y = state[0], state[1]
+    a, b = parameters[0], parameters[1]
+    return [
+        a - (b + 1) * x + x ** 2 * y,
+        b * x - x ** 2 * y,
+    ]
+
+
+def _brusselator_stpnt(state, parameters, normalized_time):
+    parameters[0] = _BRUSSELATOR_A
+    parameters[1] = 1.0
+    state[0] = _BRUSSELATOR_A
+    state[1] = 1.0 / _BRUSSELATOR_A
+
+
+def _brusselator_settings():
+    return dict(
+        ips=_capi.IPS_EQUILIBRIUM,
+        ndim=2, nicu=1, npar=2, nmx=100,
+        ntst=20, ncol=4, iad=3,
+        ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
+        ds=0.1, dsmin=0.001, dsmax=0.3,
+        rl0=0.5, rl1=3.0, a0=-1e300, a1=1e300,
+        epsl=1e-7, epsu=1e-7, epss=1e-5,
+    )
+
+
+def _predicted_hopf_b(a):
+    return 1 + a ** 2
+
+
+def test_restart_continuation_traces_the_brusselator_hopf_locus():
+    settings = _brusselator_settings()
+    result = _process.run_continuation(_brusselator_func, _brusselator_stpnt, settings, icu=[2])
+
+    hopf = next(
+        point
+        for branch in result.branches
+        for point in branch.points
+        if point.point_type == results.PointType.HOPF_BIFURCATION
+    )
+    assert math.isclose(hopf.parameters[0], _predicted_hopf_b(_BRUSSELATOR_A), rel_tol=1e-6)
+    assert hopf.tangent is not None
+    assert hopf.all_parameters is not None
+    # Auto-07p reserves PAR(11) for the bifurcating periodic orbit's
+    # estimated period whenever it detects a Hopf point, extending
+    # all_parameters beyond the model's own two parameters (a and b) -
+    # this is real Auto-07p behaviour, not something bifpy adds, and
+    # write_restart_record must round-trip it faithfully regardless of
+    # how many entries it turns out to be.
+    assert len(hopf.all_parameters) >= _capi.PERIOD_PARAMETER_INDEX_1_BASED
+    predicted_period = 2 * math.pi / math.sqrt(_BRUSSELATOR_A ** 2)
+    reported_period = hopf.all_parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1]
+    assert math.isclose(reported_period, predicted_period, rel_tol=1e-5)
+
+    restart_settings = dict(settings)
+    restart_settings["nicu"] = 2
+    restart_settings["rl0"] = 0.1
+    restart_settings["rl1"] = 5.0
+    # icu's first entry is still b (icu[0] must be the parameter the
+    # original run continued in - see the Auto-07p manual's "Free
+    # Parameters" chapter); a is the newly-freed second parameter.
+    locus = _process.restart_continuation(
+        _brusselator_func, restart_settings, icu=[2, 1], restart_point=hopf,
+    )
+
+    assert len(locus.branches) == 1
+    branch = locus.branches[0]
+    assert len(branch.points) > 10
+
+    for point in branch.points:
+        b, a = point.parameters[0], point.parameters[1]
+        assert a > 0
+        assert math.isclose(b, _predicted_hopf_b(a), rel_tol=1e-5)
+
+    labeled_points = branch.labeled_points
+    assert labeled_points
+    for point in labeled_points:
+        assert point.tangent is not None
+        assert point.all_parameters is not None
+        assert point.tangent.active_parameters == (2, 1)
 
 
 def test_restart_continuation_rejects_unsupported_ips():
