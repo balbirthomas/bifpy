@@ -17,7 +17,8 @@
 ! - only the ones relevant to the problem types bifpy currently
 ! supports (Auto-07p's IPS=-1, fixed points of discrete dynamical
 ! systems (maps); IPS=0, algebraic systems; IPS=1, equilibria of
-! ODEs; and IPS=2, periodic orbits of ODEs) are exposed; everything
+! ODEs; IPS=2, periodic orbits of ODEs; and IPS=4, general boundary
+! value problems) are exposed; everything
 ! else uses the same defaults Auto-07p's own front end uses for a
 ! fresh (non restart) run. This will grow as bifpy adds support for
 ! more of Auto-07p's problem types.
@@ -41,6 +42,7 @@ module bifpy_capi
   use equilibrium, only: autoeq
   use periodic, only: autops
   use maps, only: autods
+  use toolboxbv, only: autobvp
   use io, only: findlb
   use support, only: autostop
 
@@ -55,16 +57,19 @@ module bifpy_capi
   integer, parameter :: IPS_ALGEBRAIC_SYSTEM = 0
   integer, parameter :: IPS_EQUILIBRIUM = 1
   integer, parameter :: IPS_PERIODIC_ORBIT = 2
+  integer, parameter :: IPS_GENERAL_BVP = 4
 
   type, bind(c) :: bifpy_settings
      integer(c_int) :: ips       ! which kind of problem this is - one of the IPS_* parameters above
      integer(c_int) :: ndim      ! number of state variables
      integer(c_int) :: nicu      ! number of entries in icu (below)
      integer(c_int) :: npar      ! number of problem parameters
+     integer(c_int) :: nbc       ! number of boundary conditions (periodic orbits and general BVPs only; 0 otherwise)
+     integer(c_int) :: nint      ! number of integral constraints (periodic orbits and general BVPs only; 0 otherwise)
      integer(c_int) :: nmx       ! max number of continuation steps
-     integer(c_int) :: ntst      ! number of mesh intervals (periodic orbits only)
-     integer(c_int) :: ncol      ! collocation points per mesh interval, 2-7 (periodic orbits only)
-     integer(c_int) :: iad       ! mesh adaption frequency, 0: fixed mesh (periodic orbits only)
+     integer(c_int) :: ntst      ! number of mesh intervals (periodic orbits and general BVPs only)
+     integer(c_int) :: ncol      ! collocation points per mesh interval, 2-7 (periodic orbits and general BVPs only)
+     integer(c_int) :: iad       ! mesh adaption frequency, 0: fixed mesh (periodic orbits and general BVPs only)
      integer(c_int) :: ilp       ! detect folds (limit points)? 1/0
      integer(c_int) :: isp       ! detect special points (branch points...)? 0,1,2
      integer(c_int) :: iads      ! step size adaption frequency (0: fixed step)
@@ -152,6 +157,8 @@ contains
        call autops(ap, icp, icu)
     case (IPS_MAP)
        call autods(ap, icp, icu)
+    case (IPS_GENERAL_BVP)
+       call autobvp(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -243,6 +250,8 @@ contains
        call autops(ap, icp, icu)
     case (IPS_MAP)
        call autods(ap, icp, icu)
+    case (IPS_GENERAL_BVP)
+       call autobvp(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -275,8 +284,8 @@ contains
     ap%isp = settings%isp
     ap%isw = isw
     ap%iplt = settings%iplt
-    ap%nbc = 0
-    ap%nint = 0
+    ap%nbc = settings%nbc
+    ap%nint = settings%nint
     ap%nmx = settings%nmx
     ap%nuzr = 0
     ap%npr = 0

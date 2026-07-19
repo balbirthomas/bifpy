@@ -30,6 +30,7 @@ IPS_MAP = -1
 IPS_ALGEBRAIC_SYSTEM = 0
 IPS_EQUILIBRIUM = 1
 IPS_PERIODIC_ORBIT = 2
+IPS_GENERAL_BVP = 4
 
 # Auto-07p's reserved parameter index for a map's iteration count (see
 # auto/src/maps.f90's STPNDS, which writes PAR(11)=1 whenever it is
@@ -126,6 +127,8 @@ class BifpySettings(ctypes.Structure):
         ("ndim", ctypes.c_int),
         ("nicu", ctypes.c_int),
         ("npar", ctypes.c_int),
+        ("nbc", ctypes.c_int),
+        ("nint", ctypes.c_int),
         ("nmx", ctypes.c_int),
         ("ntst", ctypes.c_int),
         ("ncol", ctypes.c_int),

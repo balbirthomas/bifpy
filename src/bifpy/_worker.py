@@ -38,6 +38,27 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         normalized_time); used to record derived quantities into
         unused parameter slots. Assign into parameters[:] in place.
         Defaults to doing nothing.
+
+    bcnd(state_at_left, state_at_right, parameters) -> boundary_residuals
+        Only used for a general boundary value problem
+        (bifpy._capi.IPS_GENERAL_BVP). state_at_left/state_at_right
+        are the state at the two ends of the domain (t=0 and t=1);
+        return one residual per boundary condition (settings["nbc"]
+        of them), each driven to zero the same way func's own
+        equations are. Optional - omit for a model with no boundary
+        conditions to speak of (settings["nbc"] == 0).
+
+    icnd(state, parameters) -> integrand_values
+        Only used for a general boundary value problem with integral
+        constraints (settings["nint"] > 0). Called once per point of
+        Auto-07p's own mesh, the same way func is - state is this
+        model's state at that one point, not the whole domain at
+        once. Return one value per integral constraint (settings["nint"]
+        of them); Auto-07p integrates each across the whole domain
+        itself (via its own collocation quadrature) and drives the
+        result to zero, the same way func's own equations are driven
+        to zero pointwise. Optional - omit for a model with no
+        integral constraints (settings["nint"] == 0).
 """
 
 import ctypes
@@ -84,7 +105,30 @@ def _make_pvls_trampoline(pvls):
     return _capi.PVLS_C(trampoline)
 
 
-def run(func, stpnt, settings, icu, pvls=None):
+def _make_bcnd_trampoline(bcnd):
+    def trampoline(ndim, parameters_ptr, icp_ptr, nbc, state_at_left_ptr,
+                    state_at_right_ptr, ijac, boundary_residuals_ptr, d_boundary_residuals_ptr):
+        parameters = _as_array(parameters_ptr, _capi.NPARX)
+        state_at_left = _as_array(state_at_left_ptr, ndim)
+        state_at_right = _as_array(state_at_right_ptr, ndim)
+        boundary_residuals = _as_array(boundary_residuals_ptr, nbc)
+        boundary_residuals[:] = bcnd(state_at_left, state_at_right, parameters)
+
+    return _capi.BCND_C(trampoline)
+
+
+def _make_icnd_trampoline(icnd):
+    def trampoline(ndim, parameters_ptr, icp_ptr, nint, state_ptr, state_at_previous_step_ptr,
+                    tangent_ptr, tangent_at_previous_step_ptr, ijac, integrand_values_ptr, d_integrand_values_ptr):
+        state = _as_array(state_ptr, ndim)
+        parameters = _as_array(parameters_ptr, _capi.NPARX)
+        integrand_values = _as_array(integrand_values_ptr, nint)
+        integrand_values[:] = icnd(state, parameters)
+
+    return _capi.ICND_C(trampoline)
+
+
+def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -96,6 +140,12 @@ def run(func, stpnt, settings, icu, pvls=None):
     selects which kind of problem this is - see bifpy._capi.IPS_*).
     icu is the list of 1-based parameter indices to continue in, the
     first being the active (primary) continuation parameter.
+
+    bcnd/icnd are only meaningful for a general boundary value problem
+    (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP) with
+    settings["nbc"]/settings["nint"] greater than 0 respectively - see
+    this module's own docstring for their conventions. Left as None
+    (Auto-07p never calls them) otherwise.
 
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run - in practice, this should not happen, since
@@ -111,19 +161,15 @@ def run(func, stpnt, settings, icu, pvls=None):
     func_cb = _make_func_trampoline(func)
     stpnt_cb = _make_stpnt_trampoline(stpnt)
     pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
+    bcnd_cb = _make_bcnd_trampoline(bcnd) if bcnd is not None else None
+    icnd_cb = _make_icnd_trampoline(icnd) if icnd is not None else None
 
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
     user.stpnt = ctypes.cast(stpnt_cb, ctypes.c_void_p)
     user.pvls = ctypes.cast(pvls_cb, ctypes.c_void_p)
-    # Not used by either problem type bifpy currently supports (an
-    # algebraic system, or a periodic orbit started cold - Auto-07p
-    # supplies its own periodicity/phase conditions for the latter);
-    # left as null pointers rather than trampolines until bifpy
-    # supports a problem type that needs them (general boundary value
-    # problems).
-    user.bcnd = None
-    user.icnd = None
+    user.bcnd = ctypes.cast(bcnd_cb, ctypes.c_void_p) if bcnd_cb is not None else None
+    user.icnd = ctypes.cast(icnd_cb, ctypes.c_void_p) if icnd_cb is not None else None
     user.fopt = None
     user.uses_fortran = 0
 
@@ -142,7 +188,7 @@ def run(func, stpnt, settings, icu, pvls=None):
         )
 
 
-def restart(func, settings, icu, irs, isw, pvls=None):
+def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -174,16 +220,18 @@ def restart(func, settings, icu, irs, isw, pvls=None):
 
     func_cb = _make_func_trampoline(func)
     pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
+    bcnd_cb = _make_bcnd_trampoline(bcnd) if bcnd is not None else None
+    icnd_cb = _make_icnd_trampoline(icnd) if icnd is not None else None
 
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
     # Auto-07p never calls stpnt for a restart - the starting point is
-    # read back from fort.3 instead - so, like bcnd/icnd/fopt below,
-    # this is left as a null pointer rather than a trampoline.
+    # read back from fort.3 instead - so, like fopt below, this is
+    # left as a null pointer rather than a trampoline.
     user.stpnt = None
     user.pvls = ctypes.cast(pvls_cb, ctypes.c_void_p)
-    user.bcnd = None
-    user.icnd = None
+    user.bcnd = ctypes.cast(bcnd_cb, ctypes.c_void_p) if bcnd_cb is not None else None
+    user.icnd = ctypes.cast(icnd_cb, ctypes.c_void_p) if icnd_cb is not None else None
     user.fopt = None
     user.uses_fortran = 0
 

@@ -1,0 +1,128 @@
+"""Continuing solutions of Bratu's equation, a general boundary value
+problem, with bifpy's professional Auto-07p API (bifpy.auto), and
+finding its famous fold.
+
+This is a direct port of Auto-07p's own "exp" demo (see
+examples/auto/README.md for the full demo correspondence table) - the
+first bifpy example for IPS_GENERAL_BVP, Auto-07p's problem type for
+general boundary value problems: models defined not just by an
+equation of motion (func, the same callback every other problem type
+bifpy supports also uses) but also by conditions the solution must
+satisfy at the two ends of its domain (bcnd, new to this problem
+type - see bifpy._worker's own docstring for its calling convention).
+
+The model, Bratu's equation, is a classic nonlinear boundary value
+problem:
+
+    u''(x) + lambda * exp(u(x)) = 0,  for x in [0, 1]
+    u(0) = 0, u(1) = 0
+
+written below as a first-order system (func returns u' and v', where
+v = u'):
+
+    u'(x) = v(x)
+    v'(x) = -lambda * exp(u(x))
+
+with the boundary conditions u(0) = 0 and u(1) = 0 supplied via bcnd,
+evaluated at the state at the two ends of the domain.
+
+Bratu's equation is famous for having, depending on lambda, zero, one
+or two solutions: for lambda below a critical value lambda_c, there
+are two (one "small", with a shallow bump, and one "large", peaking
+much higher); above lambda_c, physically, none (a hint that the
+underlying model - here, unrelated to bifpy, a simplified combustion
+or gravitational-equilibrium problem, depending on the field - breaks
+down); and at exactly lambda_c, the two solutions merge in a fold
+(turning point) that this example finds directly, without knowing its
+value ahead of time - only that continuing the "small" solution
+family, starting from lambda=0 (where u=0 solves the equation
+trivially), Auto-07p's own fold detection should locate it exactly
+where the well-known closed-form value predicts,
+lambda_c ~= 3.513830719.
+
+Run this example with:
+
+    source .venv/bin/activate
+    python examples/auto/bratu_equation_fold_continuation.py
+"""
+
+import math
+
+from bifpy import auto
+
+_KNOWN_CRITICAL_LAMBDA = 3.513830719
+
+
+def bratu_equation(state, parameters):
+    """Bratu's equation, written as a first-order system: the state
+    holds u (the solution) and v (its derivative); parameters holds
+    lambda.
+    """
+    u, v = state[0], state[1]
+    lam = parameters[0]
+    return [v, -lam * math.exp(u)]
+
+
+def starting_point(state, parameters, normalized_time):
+    """Sets bifpy's starting point: the trivial solution u = 0 (which
+    solves Bratu's equation exactly whenever lambda = 0), the family's
+    natural starting point before continuing lambda upward.
+    """
+    parameters[0] = 0.0
+    state[0] = 0.0
+    state[1] = 0.0
+
+
+def boundary_conditions(state_at_left, state_at_right, parameters):
+    """The two boundary conditions Bratu's equation imposes: u = 0 at
+    both ends of the domain, x = 0 (state_at_left) and x = 1
+    (state_at_right). Returns one residual per condition, each driven
+    to zero the same way bratu_equation's own equations are.
+    """
+    return [state_at_left[0], state_at_right[0]]
+
+
+def main():
+    settings = dict(
+        ips=auto.IPS_GENERAL_BVP,  # continuing solutions of a general boundary value problem
+        ndim=2,                    # two state variables: u and v = u'
+        nicu=1,                    # continuing in one parameter: lambda
+        npar=1,                    # the model has one parameter: lambda
+        nbc=2,                     # two boundary conditions: u(0) = 0 and u(1) = 0
+        nint=0,                    # no integral constraints
+        nmx=100,                   # stop after at most 100 computed points
+        ntst=10, ncol=4, iad=3,    # mesh: 10 intervals, 4 collocation points each, re-adapted every 3 steps
+        ilp=1,                     # detect folds (turning points) - this is what finds lambda_c
+        isp=1,                     # detect branch points and folds (not Hopf-style points, not meaningful for a BVP)
+        iads=1,                    # let Auto-07p adapt its step size automatically
+        itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
+        jac=0,                     # let Auto-07p compute the equations' Jacobian itself
+        ds=0.01,                   # initial step size along the branch
+        dsmin=0.001, dsmax=0.2,    # allowed range for the (adapted) step size
+        rl0=-1e300, rl1=1e300,     # no bound on lambda - rely on the fold itself, and nmx, to stop
+        a0=-1e300, a1=1e300,       # no bound on the solution measure
+        epsl=1e-7, epsu=1e-7, epss=1e-4,  # convergence tolerances
+    )
+
+    result = auto.run_continuation(
+        bratu_equation, starting_point, settings, icu=[1], bcnd=boundary_conditions,
+    )
+
+    points = result.branches[0].points
+    print(f"Computed {len(points)} points along Bratu's equation's solution family:")
+    print()
+    print(f"{'lambda':>12}  {'point type':<20}")
+    for point in points[::10]:
+        print(f"{point.parameters[0]:12.6f}  {point.point_type.name:<20}")
+
+    print()
+    fold = next(p for p in points if p.point_type.name == "FOLD")
+    print(
+        f"Fold found at lambda = {fold.parameters[0]:.9f} "
+        f"(closed-form value: {_KNOWN_CRITICAL_LAMBDA:.9f}) - "
+        f"beyond this point, Bratu's equation has no solution at all."
+    )
+
+
+if __name__ == "__main__":
+    main()

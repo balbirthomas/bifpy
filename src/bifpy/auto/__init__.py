@@ -62,6 +62,7 @@ demo, by design (see examples/auto/README.md for the correspondence).
 from bifpy._capi import (
     IPS_ALGEBRAIC_SYSTEM,
     IPS_EQUILIBRIUM,
+    IPS_GENERAL_BVP,
     IPS_MAP,
     IPS_PERIODIC_ORBIT,
     ISW_HOPF_TO_PERIODIC_ORBIT,
@@ -89,6 +90,7 @@ __all__ = [
     "IPS_EQUILIBRIUM",
     "IPS_MAP",
     "IPS_PERIODIC_ORBIT",
+    "IPS_GENERAL_BVP",
     "ISW_SPECIAL_POINT_LOCUS",
     "ISW_HOPF_TO_PERIODIC_ORBIT",
     "PERIOD_PARAMETER_INDEX_1_BASED",
