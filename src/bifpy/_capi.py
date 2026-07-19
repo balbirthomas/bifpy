@@ -41,6 +41,34 @@ IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC = 14
 IPS_PARABOLIC_TIME_EVOLUTION = 16
 IPS_PARABOLIC_STATIONARY_STATE = 17
 
+# IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS (IPS=7): identical to
+# IPS_GENERAL_BVP (same bcnd/icnd/nbc/nint conventions, same AUTOBVP
+# driver - confirmed by reading auto/src/toolboxbv.f90 directly,
+# whose own comments say "Two-Parameter Continuation for IPS=4 or
+# IPS=7" - it does not branch on IPS itself), except Auto-07p also
+# computes Floquet-multiplier-derived stability internally (used for
+# fort.7's own +/- stability sign, auto/src/bvp.f90's own IPERP/NINS
+# logic). Individual multiplier values are NOT currently exposed
+# through bifpy (unlike bifpy.results.SolutionPoint.floquet_multipliers
+# for IPS_PERIODIC_ORBIT) - confirmed by reading the source, not
+# assumed, that the fort.9 "Multiplier" block bifpy._parsing parses is
+# only ever written from auto/src/periodic.f90, reached only by AUTOPS
+# (IPS_PERIODIC_ORBIT's own driver), not AUTOBVP - see
+# bifpy._process._attach_fort9_data's own docstring. Per the manual's
+# own "Description of AUTO-Constants" PAR reservation table, IPS=7
+# shares IPS=2's own
+# advisory reservation of PAR(11) (see PERIOD_INDEX) for a period
+# value, relevant if Auto-07p's own bifurcation-detection/branch-
+# switching logic (shared code paths between IPS=2/7/12) needs
+# somewhere to read or write one - a general-BVP recast of a genuinely
+# periodic problem should therefore store its own period there rather
+# than at an arbitrary parameter index, even though (unlike
+# IPS_PERIODIC_ORBIT) nothing in AUTOBVP writes to it unconditionally,
+# so no defensive npar floor is needed here the way IPS_MAP/
+# IPS_TIME_INTEGRATION/IPS_HOMCONT/IPS_OPTIMIZATION/the parabolic
+# sub-modes need (see auto/capi/bifpy_capi.f90's build_autoparameters).
+IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
+
 # CONVENTION: icu (bifpy._process.run_continuation/restart_continuation's
 # own argument), and every *_INDEX constant below, is always a
 # 1-based index into Auto-07p's own PAR array - the same array

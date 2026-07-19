@@ -65,6 +65,7 @@ module bifpy_capi
   integer, parameter :: IPS_EQUILIBRIUM = 1
   integer, parameter :: IPS_PERIODIC_ORBIT = 2
   integer, parameter :: IPS_GENERAL_BVP = 4
+  integer, parameter :: IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
   integer, parameter :: IPS_OPTIMIZATION = 5
   integer, parameter :: IPS_HOMCONT = 9
   integer, parameter :: IPS_PARABOLIC_WAVES = 11
@@ -181,7 +182,13 @@ contains
        call autops(ap, icp, icu)
     case (IPS_MAP)
        call autods(ap, icp, icu)
-    case (IPS_GENERAL_BVP)
+    case (IPS_GENERAL_BVP, IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
+       ! AUTOBVP (auto/src/toolboxbv.f90) itself does not branch on
+       ! AP%IPS for base continuation - its own comments say "Two-
+       ! Parameter Continuation for IPS=4 or IPS=7" - Floquet
+       ! multiplier computation for IPS=7 happens deeper, in
+       ! bvp.f90/floquet.f90, keyed off AP%IPS (already set from
+       ! settings%ips by build_autoparameters below), not here.
        call autobvp(ap, icp, icu)
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
@@ -287,7 +294,13 @@ contains
        call autops(ap, icp, icu)
     case (IPS_MAP)
        call autods(ap, icp, icu)
-    case (IPS_GENERAL_BVP)
+    case (IPS_GENERAL_BVP, IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
+       ! AUTOBVP (auto/src/toolboxbv.f90) itself does not branch on
+       ! AP%IPS for base continuation - its own comments say "Two-
+       ! Parameter Continuation for IPS=4 or IPS=7" - Floquet
+       ! multiplier computation for IPS=7 happens deeper, in
+       ! bvp.f90/floquet.f90, keyed off AP%IPS (already set from
+       ! settings%ips by build_autoparameters below), not here.
        call autobvp(ap, icp, icu)
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)

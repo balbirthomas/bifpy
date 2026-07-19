@@ -137,7 +137,8 @@ def _run_process(process, output_dir):
 # failure once a subprocess is already running.
 _SUPPORTED_IPS_VALUES = (
     _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
-    _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION, _capi.IPS_HOMCONT, _capi.IPS_OPTIMIZATION,
+    _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS, _capi.IPS_TIME_INTEGRATION,
+    _capi.IPS_HOMCONT, _capi.IPS_OPTIMIZATION,
     _capi.IPS_PARABOLIC_WAVES, _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_WAVE_TRAIN,
     _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, _capi.IPS_PARABOLIC_TIME_EVOLUTION,
 )
@@ -179,8 +180,9 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     func, stpnt, pvls, bcnd, icnd and fopt are plain Python functions
     following the conventions documented in bifpy._worker - bcnd/icnd
     are only meaningful for a general boundary value problem
-    (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP), and fopt only
-    for an optimization problem (settings["ips"] ==
+    (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP or
+    bifpy._capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS), and fopt
+    only for an optimization problem (settings["ips"] ==
     bifpy._capi.IPS_OPTIMIZATION). On Linux these may be any callable
     (including a lambda or a Jupyter-notebook-cell function); on
     macOS/Windows each must be a plain, top-level function defined in
@@ -308,6 +310,21 @@ def _attach_fort9_data(result, output_dir, settings):
     "Eigenvalue" fort.9 block for all three problem types (see that
     function's own docstring for why the numbers are still correct,
     unconverted, for a map).
+
+    NOT handled here despite the manual describing it as computing
+    Floquet multipliers too: IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS
+    (IPS=7). Confirmed by grepping the vendored source that the
+    "Multiplier" fort.9 block text bifpy._parsing._MULTIPLIER_LINE_PATTERN
+    matches is only ever written from auto/src/periodic.f90, which
+    only AUTOPS (IPS_PERIODIC_ORBIT's own driver) calls - AUTOBVP
+    (IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS's own driver, shared
+    with IPS_GENERAL_BVP) does not reach it, so a run of this problem
+    type does compute Floquet-derived stability internally (used only
+    for fort.7's own +/- stability sign) but does not currently
+    surface individual multiplier values through fort.9 the way
+    IPS_PERIODIC_ORBIT does - every point's floquet_multipliers stays
+    None. Not yet resolved which AUTO-constant, if any, would expose
+    them - see docs/TODO.md.
     """
     fort9_path = pathlib.Path(output_dir) / "fort.9"
     if settings["ips"] in (_capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES):
