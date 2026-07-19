@@ -44,6 +44,9 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `saddle_homoclinic_orbit_continuation.py` | *(none, cf. `kdv`)* | Same starting technique (`istart=2`, `iequib=0`, an explicit orbit guess) as `kdv`'s own first run, different (textbook) model |
 | `sphere_optimization_continuation.py` | *(none, cf. `opt`)* | Same "maximize a linear functional over a sphere" structure as `opt`, in 2 variables rather than `opt`'s own 5, avoiding its own multi-stage restart sequence |
 | `parabolic_wave_equilibrium_continuation.py` | *(none, cf. `bru`)* | Same spatially-homogeneous-solutions/wave-ODE technique `bru`'s own analysis would start from, different (textbook, linear) reaction |
+| `bistable_front_continuation.py` | *(none)* | Introductory - a minimal stationary-state continuation (a standing front connecting two bistable states), not tied to a specific demo |
+| `pendulum_wave_train_continuation.py` | *(none)* | Introductory - a minimal wave-train continuation (the pendulum equation's own periodic libration solutions), not tied to a specific demo |
+| `heat_equation_time_evolution.py` | *(none, cf. `bru`)* | Same implicit-Euler-in-time/collocation-in-space technique `bru`'s own `IPS=16` run would use, different (textbook, linear) reaction; also demonstrates `IPS=14`'s own periodic boundary conditions |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -58,7 +61,7 @@ problem-type research first.
 **Already-supported problem types** (algebraic, equilibrium, periodic
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
 integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
-parabolic-wave equilibria - `IPS` 11):
+all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
 `ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
 above), `enz`, `fhn`, `lrz`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
 `pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
@@ -83,14 +86,11 @@ twisted orbits are not yet verified - see `docs/TODO.md`): `cir`,
 **Maps** (`IPS` -1), not yet ported (problem type now supported):
 `dd2`, `hen`
 
-**Parabolic PDEs** (`IPS` 11/12/14/16/17), not yet ported (problem
-type now supported for `IPS=11` only - continuing spatially-
-homogeneous solutions of the associated travelling-wave ODE, detecting
-bifurcations to wave trains; `IPS=12` wave-train profiles, `IPS=14/16`
-time evolution, and `IPS=17` stationary states are not yet
-implemented - each is a structurally distinct sub-mode, not a small
-extension of `IPS=11` - see `docs/TODO.md`): `bru`, `pd1`, `pd2` (also
-`wav`'s later runs)
+**Parabolic PDEs** (`IPS` 11/12/14/16/17) - problem type now fully
+supported (all five sub-modes); not yet ported as demos in their own
+right: `bru`, `pd1`, `pd2` (also `wav`'s later runs) - each likely
+needs its own reaction/parameter translation effort, not new
+problem-type work
 
 **Optimization** (`IPS` 5/15), not yet ported (problem type now
 supported for `IPS=5` - algebraic optimization, a single cold-start

@@ -277,6 +277,18 @@ class PeriodicOrbit:
     A PeriodicOrbit is not usually constructed directly - it is
     produced by parsing Auto-07p's own output (see bifpy._parsing).
 
+    Also reused, unchanged, for a periodic wave train
+    (IPS_PARABOLIC_WAVE_TRAIN) - confirmed by reading
+    auto/src/parabolic.f90's own IPS=12 dispatch, which reuses
+    periodic.f90's BCPS/ICPS/STPNPS/FNCSPS verbatim, the exact
+    machinery IPS_PERIODIC_ORBIT itself uses - since a wave train
+    genuinely is periodic (it repeats over and over, in space rather
+    than in time), unlike a homoclinic or heteroclinic orbit (see
+    HomoclinicOrbit instead, deliberately not reused here for exactly
+    that reason). For a wave train, period below means the wave
+    train's own spatial period (wavelength), and normalized_time below
+    means normalized position along it - not time at all.
+
     Example: to plot the shape of a periodic orbit in the (state[0],
     state[1]) plane,
 
@@ -287,7 +299,9 @@ class PeriodicOrbit:
 
     period: float
     """How long it takes the system to complete one full cycle of
-    this orbit, in the model's own time units."""
+    this orbit, in the model's own time units - or, for a periodic
+    wave train (IPS_PARABOLIC_WAVE_TRAIN), the wave train's own
+    spatial period (wavelength), in the model's own space units."""
 
     normalized_time: tuple[float, ...]
     """The phase of each sampled point around the cycle, as a

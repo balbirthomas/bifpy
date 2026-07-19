@@ -68,6 +68,10 @@ module bifpy_capi
   integer, parameter :: IPS_OPTIMIZATION = 5
   integer, parameter :: IPS_HOMCONT = 9
   integer, parameter :: IPS_PARABOLIC_WAVES = 11
+  integer, parameter :: IPS_PARABOLIC_WAVE_TRAIN = 12
+  integer, parameter :: IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC = 14
+  integer, parameter :: IPS_PARABOLIC_TIME_EVOLUTION = 16
+  integer, parameter :: IPS_PARABOLIC_STATIONARY_STATE = 17
 
   type, bind(c) :: bifpy_settings
      integer(c_int) :: ips       ! which kind of problem this is - one of the IPS_* parameters above
@@ -180,7 +184,12 @@ contains
        call setup_and_call_autoho(ap, icp, icu, settings)
     case (IPS_OPTIMIZATION)
        call autoop(ap, icp, icu)
-    case (IPS_PARABOLIC_WAVES)
+    case (IPS_PARABOLIC_WAVES, IPS_PARABOLIC_WAVE_TRAIN, IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, &
+          IPS_PARABOLIC_TIME_EVOLUTION, IPS_PARABOLIC_STATIONARY_STATE)
+       ! AUTOPE (auto/src/parabolic.f90) dispatches internally on
+       ! settings%ips (already copied into ap%ips by build_autoparameters
+       ! below) across all five of its own sub-modes - one call here
+       ! covers all of them.
        call autope(ap, icp, icu)
     case default
        status = 1
@@ -281,7 +290,12 @@ contains
        call setup_and_call_autoho(ap, icp, icu, settings)
     case (IPS_OPTIMIZATION)
        call autoop(ap, icp, icu)
-    case (IPS_PARABOLIC_WAVES)
+    case (IPS_PARABOLIC_WAVES, IPS_PARABOLIC_WAVE_TRAIN, IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, &
+          IPS_PARABOLIC_TIME_EVOLUTION, IPS_PARABOLIC_STATIONARY_STATE)
+       ! AUTOPE (auto/src/parabolic.f90) dispatches internally on
+       ! settings%ips (already copied into ap%ips by build_autoparameters
+       ! below) across all five of its own sub-modes - one call here
+       ! covers all of them.
        call autope(ap, icp, icu)
     case default
        status = 1
@@ -422,7 +436,22 @@ contains
     ! (u, du/dxi) travelling-wave state, so settings%ndim here is
     ! still the model's own true, undoubled dimension - the same one
     ! FNWS's own local "NDM=AP%NDM/2" recovers before indexing PAR.
-    if (settings%ips == IPS_PARABOLIC_WAVES) ap%npar = max(ap%npar, 14 + settings%ndim)
+    ! The same floor covers every other parabolic-PDE sub-mode too:
+    ! FNSP/FNPE (auto/src/parabolic.f90) read PAR(11) (the spatial
+    ! domain's own length) and the same PAR(15..14+NDIM) diffusion
+    ! range unconditionally; FNPE additionally reads PAR(12) (the
+    ! previous time step) and PAR(14) (the current time, via ICP(1),
+    ! forced by AUTOPE itself for IPS=14/16 - Auto-07p's own reserved
+    ! slot for a genuinely different purpose than
+    ! IPS_TIME_INTEGRATION's own use of it, a real footgun worth
+    ! knowing about if the two problem types were ever combined
+    ! carelessly) - all comfortably below 14+NDIM for any NDIM>=1.
+    if (settings%ips == IPS_PARABOLIC_WAVES .or. settings%ips == IPS_PARABOLIC_WAVE_TRAIN .or. &
+        settings%ips == IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC .or. &
+        settings%ips == IPS_PARABOLIC_TIME_EVOLUTION .or. &
+        settings%ips == IPS_PARABOLIC_STATIONARY_STATE) then
+       ap%npar = max(ap%npar, 14 + settings%ndim)
+    end if
     ap%nrev = 0
     ap%ibr = 0
     ap%lab = 0

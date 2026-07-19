@@ -38,7 +38,8 @@ from bifpy import _capi, _parsing, _worker
 _SUPPORTED_IPS_VALUES = (
     _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
     _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION, _capi.IPS_HOMCONT, _capi.IPS_OPTIMIZATION,
-    _capi.IPS_PARABOLIC_WAVES,
+    _capi.IPS_PARABOLIC_WAVES, _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_WAVE_TRAIN,
+    _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, _capi.IPS_PARABOLIC_TIME_EVOLUTION,
 )
 
 # The problem types restart_continuation supports - the same three
@@ -113,7 +114,15 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         )
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
-    if settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
+    if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
+        # IPS_PARABOLIC_WAVE_TRAIN reuses periodic.f90's own
+        # BCPS/ICPS/STPNPS/FNCSPS verbatim (confirmed by reading
+        # auto/src/parabolic.f90's own IPS=12 dispatch directly) - its
+        # "period" genuinely is the wave train's own spatial
+        # wavelength, not a time-domain period, but a wave train
+        # really is periodic (it repeats), unlike HomCont's own
+        # homoclinic_orbit - so PeriodicOrbit is reused as-is here,
+        # not given its own separate type.
         orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )

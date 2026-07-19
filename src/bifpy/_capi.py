@@ -35,6 +35,10 @@ IPS_GENERAL_BVP = 4
 IPS_OPTIMIZATION = 5
 IPS_HOMCONT = 9
 IPS_PARABOLIC_WAVES = 11
+IPS_PARABOLIC_WAVE_TRAIN = 12
+IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC = 14
+IPS_PARABOLIC_TIME_EVOLUTION = 16
+IPS_PARABOLIC_STATIONARY_STATE = 17
 
 # Auto-07p's reserved parameter index for a map's iteration count (see
 # auto/src/maps.f90's STPNDS, which writes PAR(11)=1 whenever it is
@@ -152,6 +156,49 @@ OBJECTIVE_FUNCTION_PARAMETER_INDEX_1_BASED = 10
 # unchanged.
 WAVE_SPEED_PARAMETER_INDEX_1_BASED = 10
 WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED = 15
+
+# Auto-07p's reserved parameter indices for the other parabolic-PDE
+# sub-modes sharing auto/src/parabolic.f90's own AUTOPE
+# (IPS_PARABOLIC_WAVE_TRAIN, IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+# IPS_PARABOLIC_TIME_EVOLUTION, IPS_PARABOLIC_STATIONARY_STATE) - see
+# FNSP/FNPE/FNWP, all of which read PAR(11) directly, though for a
+# different quantity each time (bifpy names each meaning separately
+# below, even though they share the identical PAR slot, the same
+# limited-slot-budget reuse HomCont's own truncated-orbit-length and a
+# periodic orbit's own period already share with these):
+#
+#   - PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED (FNSP,
+#     IPS_PARABOLIC_STATIONARY_STATE): the spatial domain's own
+#     length.
+#   - WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED (FNWP,
+#     IPS_PARABOLIC_WAVE_TRAIN): the periodic wave train's own
+#     spatial period (wavelength) - continued the same way a periodic
+#     orbit's own period is (see PERIOD_PARAMETER_INDEX_1_BASED),
+#     confirmed directly: auto/src/parabolic.f90's IPS=12 dispatch
+#     reuses periodic.f90's own BCPS/ICPS/STPNPS/FNCSPS verbatim -
+#     the exact same periodicity boundary condition, phase condition,
+#     starting-point convention and test-function dispatcher a
+#     periodic orbit continuation (IPS_PERIODIC_ORBIT) uses, just
+#     with FNWP (which wraps FNWS, the same wave-ODE equations
+#     IPS_PARABOLIC_WAVES already builds) in place of FUNI.
+#
+# WAVE_DIFFUSION_COEFFICIENT_START_INDEX_1_BASED above applies to
+# every parabolic-PDE sub-mode, not just IPS_PARABOLIC_WAVES.
+#
+# For IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC/IPS_PARABOLIC_TIME_EVOLUTION
+# specifically (genuine time evolution of the full PDE, via implicit
+# Euler in time combined with collocation in space), AUTOPE also
+# unconditionally sets ICP(1)=14 itself (bifpy.auto.TIME_PARAMETER_INDEX_1_BASED
+# - the identical reserved slot IPS_TIME_INTEGRATION uses, for a
+# genuinely different purpose - a real footgun if the two problem
+# types were ever combined carelessly, though nothing currently stops
+# it) for the current simulation time, and reads
+# parameters[PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED - 1]
+# (PAR(12)) for the previous time step, needed to form the implicit-
+# Euler difference quotient.
+PARABOLIC_DOMAIN_LENGTH_PARAMETER_INDEX_1_BASED = 11
+WAVE_TRAIN_WAVELENGTH_PARAMETER_INDEX_1_BASED = 11
+PARABOLIC_PREVIOUS_TIME_PARAMETER_INDEX_1_BASED = 12
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to
