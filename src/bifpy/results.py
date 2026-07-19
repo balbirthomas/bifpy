@@ -770,3 +770,16 @@ class ContinuationResult:
     BRANCH_POINT, it can switch onto the newly-found branch and keep
     going on its own, within the same run - this is Auto-07p's own
     behaviour, not something bifpy has to ask for or implement."""
+
+    output_directory: str | None = None
+    """The path to the temporary directory holding this run's raw
+    Auto-07p output files (fort.7, fort.8, fort.9, stdout.txt, and, for
+    a restart, fort.3), if it was kept - see
+    bifpy._process.run_continuation/restart_continuation's own
+    keep_output parameter. None (the default) unless the caller passed
+    keep_output=True, in which case bifpy leaves the directory in
+    place instead of deleting it once this result has been parsed, so
+    it can be inspected directly - the same directory an AutoError's
+    own message already points to when a run fails, now also
+    available on success. Not bifpy's responsibility to clean up once
+    kept; the caller owns it from that point on."""

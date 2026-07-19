@@ -12,6 +12,7 @@ p, every point Auto-07p finds should lie on that branch.
 
 import math
 import pathlib
+import shutil
 
 import pytest
 
@@ -83,7 +84,10 @@ def test_invalid_continuation_parameter_raises_autoerror_and_keeps_output():
     works: the caller gets a normal, catchable AutoError carrying
     Auto-07p's own diagnostic message, rather than the calling
     process being brought down - and the raw output is left behind
-    for inspection rather than silently discarded.
+    for inspection rather than silently discarded, its path directly
+    available as the exception's own output_directory attribute (see
+    tests/test_keep_output.py for the success-path equivalent,
+    bifpy.results.ContinuationResult.output_directory).
     """
     with pytest.raises(_process.AutoError) as raised:
         _process.run_continuation(_func, _stpnt, _default_settings(), icu=[0])
@@ -91,16 +95,8 @@ def test_invalid_continuation_parameter_raises_autoerror_and_keeps_output():
     message = str(raised.value)
     assert "Invalid parameter index" in message
 
-    output_dir = _extract_output_dir(message)
-    assert (pathlib.Path(output_dir) / "stdout.txt").exists()
-
-
-def _extract_output_dir(autoerror_message):
-    """Pulls the temporary output directory path back out of an
-    AutoError's message, to check that bifpy actually left it in
-    place - see bifpy._process.run_continuation for why.
-    """
-    marker = "output files were left in "
-    start = autoerror_message.index(marker) + len(marker)
-    end = autoerror_message.index(" for inspection")
-    return autoerror_message[start:end]
+    output_dir = raised.value.output_directory
+    try:
+        assert (pathlib.Path(output_dir) / "stdout.txt").exists()
+    finally:
+        shutil.rmtree(output_dir)

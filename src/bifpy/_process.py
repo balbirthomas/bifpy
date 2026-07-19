@@ -21,6 +21,7 @@ gives the child a copy-on-write copy of the parent's entire memory
 project's target platform (Debian).
 """
 
+import dataclasses
 import multiprocessing
 import os
 import pathlib
@@ -56,11 +57,22 @@ class AutoError(Exception):
     """Raised when an Auto-07p continuation run does not complete
     successfully. str(error) includes whatever Auto-07p printed
     before it stopped, and the path to a directory holding its raw
-    output files, left in place for inspection.
+    output files, left in place for inspection - also available
+    directly as this exception's own output_directory attribute
+    (unlike bifpy.results.ContinuationResult.output_directory, which
+    is only ever set when the caller passes keep_output=True, this is
+    always set: a failed run's own output directory is always left in
+    place, regardless of keep_output, since it is useful evidence for
+    figuring out what went wrong).
     """
 
+    def __init__(self, message, output_directory):
+        super().__init__(message)
+        self.output_directory = output_directory
 
-def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None):
+
+def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
+                      keep_output=False):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -79,10 +91,14 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     directory for the duration of the run. If the run succeeds, that
     directory is deleted once its results have been read into the
     ContinuationResult this function returns - by that point, nothing
-    of value is left in it. If the run fails, that directory is left
-    in place instead, since it (and the run's captured output) is
-    useful evidence for figuring out what went wrong; its path is
-    included in the AutoError raised.
+    of value is left in it - unless keep_output is true, in which case
+    it is left in place instead, and its path is available afterwards
+    as the returned result's own output_directory field (bifpy does
+    not delete it later either - once kept, it is the caller's own to
+    clean up). If the run fails, that directory is always left in
+    place regardless of keep_output, since it (and the run's captured
+    output) is useful evidence for figuring out what went wrong; its
+    path is included in the AutoError raised.
 
     Raises ValueError immediately, without starting a subprocess, if
     settings["ips"] is not a problem type bifpy currently implements.
@@ -110,7 +126,8 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         raise AutoError(
             f"Auto-07p exited with status {process.exitcode}.\n"
             f"Its raw output files were left in {output_dir} for inspection.\n"
-            f"{message}"
+            f"{message}",
+            output_directory=output_dir,
         )
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
@@ -151,7 +168,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
     result = _attach_fort9_data(result, output_dir, settings)
 
-    shutil.rmtree(output_dir)
+    if keep_output:
+        result = dataclasses.replace(result, output_directory=output_dir)
+    else:
+        shutil.rmtree(output_dir)
     return result
 
 
@@ -198,7 +218,7 @@ def _attach_fort9_data(result, output_dir, settings):
 
 
 def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
-                          pvls=None, source_ips=None):
+                          pvls=None, source_ips=None, keep_output=False):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -347,6 +367,9 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     own runs (including the intermediate one) stay visible and
     inspectable rather than one being silently thrown away.
 
+    keep_output follows the same convention as run_continuation's own
+    - see its docstring.
+
     Raises ValueError immediately, without starting a subprocess, if
     settings["ips"] is not a problem type restart_continuation
     currently supports, or if restart_point is missing the tangent
@@ -396,7 +419,8 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         raise AutoError(
             f"Auto-07p exited with status {process.exitcode}.\n"
             f"Its raw output files were left in {output_dir} for inspection.\n"
-            f"{message}"
+            f"{message}",
+            output_directory=output_dir,
         )
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
@@ -412,7 +436,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
     result = _attach_fort9_data(result, output_dir, settings)
 
-    shutil.rmtree(output_dir)
+    if keep_output:
+        result = dataclasses.replace(result, output_directory=output_dir)
+    else:
+        shutil.rmtree(output_dir)
     return result
 
 
