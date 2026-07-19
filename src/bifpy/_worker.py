@@ -1,6 +1,13 @@
 """The code that actually drives Auto-07p, run only inside the
-subprocess started by bifpy._process.run_continuation - never in the
-process bifpy's caller is running in (see bifpy._capi for why).
+subprocess started by bifpy._process.run_continuation or
+bifpy._process.restart_continuation - never in the process bifpy's
+caller is running in (see bifpy._capi for why).
+
+Two entry points are provided, mirroring bifpy._process's own two
+functions and bifpy_capi.f90's two bind(c) subroutines: run(), a cold
+start, and restart(), which resumes from a point a previous run
+already found (see restart()'s own docstring - in particular, no
+stpnt callback is used for this).
 
 The Python callbacks this module wires up follow plain, Scipy-like
 conventions and meaningful, spelled-out names, rather than Auto-07p's
@@ -132,4 +139,68 @@ def run(func, stpnt, settings, icu, pvls=None):
             f"without going through Auto-07p's own AUTOSTOP error path. This "
             f'most likely means settings["ips"]={settings["ips"]!r} is not a '
             "problem type bifpy's Fortran shim implements yet."
+        )
+
+
+def restart(func, settings, icu, irs, isw, pvls=None):
+    """Restarts one Auto-07p continuation in the current process and
+    current working directory from a point a previous run already
+    found (Auto-07p's own "IRS" restart mechanism), rather than
+    starting cold from a stpnt callback - see run() above for that.
+    Must only be called inside a subprocess dedicated to this one run
+    - see bifpy._process.restart_continuation, the only caller that
+    should ever need this function directly.
+
+    func is required and follows the same convention as run()'s. There
+    is no stpnt argument: for this kind of run, Auto-07p reads the
+    starting point back from a restart file (fort.3 in the current
+    working directory, which the caller must already have written -
+    see bifpy._parsing.write_restart_record) instead of calling a
+    stpnt callback at all, so bifpy does not wire one up.
+
+    settings and icu follow the same convention as run()'s. irs is the
+    label to restart from (must match a label already present in
+    fort.3). isw selects what kind of restart Auto-07p performs (see
+    bifpy._capi.ISW_SPECIAL_POINT_LOCUS for the most common case).
+
+    Raises RuntimeError if libbifpy.so itself reports that it could
+    not perform the run for a reason other than Auto-07p's own
+    AUTOSTOP error path (in practice, this should not happen, since
+    bifpy._process.restart_continuation validates settings["ips"]
+    itself before ever starting the subprocess that calls this
+    function).
+    """
+    lib = _capi.load_library()
+
+    func_cb = _make_func_trampoline(func)
+    pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
+
+    user = _capi.UserFunctionList.in_dll(lib, "user")
+    user.func = ctypes.cast(func_cb, ctypes.c_void_p)
+    # Auto-07p never calls stpnt for a restart - the starting point is
+    # read back from fort.3 instead - so, like bcnd/icnd/fopt below,
+    # this is left as a null pointer rather than a trampoline.
+    user.stpnt = None
+    user.pvls = ctypes.cast(pvls_cb, ctypes.c_void_p)
+    user.bcnd = None
+    user.icnd = None
+    user.fopt = None
+    user.uses_fortran = 0
+
+    c_settings = _capi.BifpySettings(**settings)
+    c_icu = (ctypes.c_int * len(icu))(*icu)
+    status = ctypes.c_int()
+
+    lib.bifpy_restart(
+        ctypes.byref(c_settings), c_icu,
+        ctypes.c_int(irs), ctypes.c_int(isw),
+        ctypes.byref(status),
+    )
+
+    if status.value != 0:
+        raise RuntimeError(
+            f"libbifpy.so's bifpy_restart reported failure (status={status.value}) "
+            f"without going through Auto-07p's own AUTOSTOP error path. This "
+            f'most likely means settings["ips"]={settings["ips"]!r} is not a '
+            "problem type bifpy's restart path implements yet."
         )

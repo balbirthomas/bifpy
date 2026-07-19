@@ -1,24 +1,47 @@
 """Parses Auto-07p's fort.7 and fort.8 output files into bifpy's own
-result objects (see bifpy.results).
+result objects (see bifpy.results), and writes the one file format
+bifpy needs to hand back to Auto-07p rather than just read: a restart
+record, used to resume a continuation from a point a previous run
+already found (see bifpy._process.restart_continuation).
 
 fort.7 is the text file Auto-07p writes describing the bifurcation
 diagram of a continuation run: one line per computed point, plus a
 block of lines at the top recording the settings the run used.
 parse_fort7 reads this into a bifpy.results.ContinuationResult.
 
-fort.8 is a second text file, holding the full computed shape of
-labeled points only (see bifpy.results.PeriodicOrbit for why only
-labeled points). parse_fort8 reads this into a mapping from a point's
-label to its PeriodicOrbit; attach_periodic_orbits then merges that
-mapping into a ContinuationResult already built by parse_fort7.
+fort.8 is a second text file, holding extra data for labeled points
+only, that Auto-07p itself writes in one of two unrelated formats,
+depending on the kind of problem being continued:
+
+- For a periodic orbit (IPS_PERIODIC_ORBIT), it holds the full
+  computed shape of the orbit (see bifpy.results.PeriodicOrbit for why
+  only labeled points get this). parse_fort8_periodic_orbits reads
+  this into a mapping from a point's label to its PeriodicOrbit;
+  attach_periodic_orbits then merges that mapping into a
+  ContinuationResult already built by parse_fort7.
+- For an algebraic system or an equilibrium (IPS_ALGEBRAIC_SYSTEM,
+  IPS_EQUILIBRIUM), it instead holds the point's Tangent - the
+  direction the solution curve was heading in at that point (see
+  bifpy.results.Tangent) - and every one of the model's parameter
+  values, not just the ones being continued (see
+  bifpy.results.SolutionPoint.all_parameters).
+  parse_fort8_algebraic_data/attach_algebraic_data are the equivalent
+  pair for this format.
+
+write_restart_record is the reverse operation for this second format:
+given a labeled SolutionPoint (with its tangent already populated),
+it writes a file Auto-07p's own restart mechanism (its "IRS"
+AUTO-constant) can read back in, to resume a continuation from exactly
+that point rather than starting cold - see
+bifpy._process.restart_continuation, the only caller that needs this.
 
 Nothing outside this module (and bifpy._process, which calls it)
-needs to know anything about fort.7's or fort.8's text formats.
+needs to know anything about these files' text formats.
 
 Example:
 
     result = parse_fort7("fort.7")
-    orbits_by_label = parse_fort8("fort.8")
+    orbits_by_label = parse_fort8_periodic_orbits("fort.8")
     result = attach_periodic_orbits(result, orbits_by_label)
     print(result.branches[0].points[0])
 """
@@ -113,22 +136,47 @@ def _point_type_for_code(type_code: int) -> results.PointType:
     type_code is the integer to look up - Auto-07p's fort.7 "TY"
     column value for one computed point.
 
-    Raises ValueError if type_code is not one bifpy recognises. Every
-    value Auto-07p can currently produce is present in the lookup
-    table this function uses, so this signals either a bug in that
-    table or a new point type introduced by a newer version of
-    Auto-07p that bifpy does not know about yet - either way, it is
-    treated as an error rather than silently misclassifying the
-    point.
+    LBTYPE recognises every code in _POINT_TYPE_BY_CODE directly, but
+    also a further family of codes it does not enumerate explicitly:
+    continuing the *locus* of a special point (for example, a curve of
+    folds in two parameters - see bifpy._process.restart_continuation)
+    tracks its own point types offset by a multiple of ten from the
+    codes above - an END_POINT on such a locus is reported as code 29,
+    not the ordinary 9, for instance. LBTYPE handles this by reducing
+    any code not one of a small fixed list of exceptions (already
+    present as their own entries in _POINT_TYPE_BY_CODE - for example
+    23 and 83, both FOLD_TORUS) via Fortran's MOD(type_code, 10) -
+    which, unlike Python's % operator, keeps the sign of type_code
+    itself, not of 10 - before looking it up. This function replicates
+    that fallback rather than trying to enumerate every possible
+    offset as its own table entry, since there is no fixed bound on
+    how many times a locus-of-a-locus can be continued.
+
+    Raises ValueError if type_code is not one bifpy recognises, even
+    after this reduction. Every code LBTYPE can currently produce
+    should be reachable this way, so this signals either a bug here or
+    a new point type introduced by a newer version of Auto-07p that
+    bifpy does not know about yet - either way, it is treated as an
+    error rather than silently misclassifying the point.
     """
     try:
         return _POINT_TYPE_BY_CODE[type_code]
     except KeyError:
-        raise ValueError(
-            f"Unrecognised Auto-07p point type code: {type_code}. This "
-            "may mean a newer version of Auto-07p added a point type "
-            "bifpy's parser does not know about yet."
-        ) from None
+        pass
+
+    reduced_code = type_code - 10 * int(type_code / 10)  # Fortran's MOD(type_code, 10)
+    if reduced_code != type_code:
+        try:
+            return _POINT_TYPE_BY_CODE[reduced_code]
+        except KeyError:
+            pass
+
+    raise ValueError(
+        f"Unrecognised Auto-07p point type code: {type_code} (reduced "
+        f"form: {reduced_code}). This may mean a newer version of "
+        "Auto-07p added a point type bifpy's parser does not know "
+        "about yet."
+    )
 
 
 def _find_header_line(lines: list[str]) -> str:
@@ -308,7 +356,7 @@ def parse_fort7(path) -> results.ContinuationResult:
     return results.ContinuationResult(branches=branches)
 
 
-def _read_fort8_record(lines, start_line_index):
+def _read_fort8_periodic_orbit_record(lines, start_line_index):
     """Reads and returns the single fort.8 record (one labeled point's
     full data) starting at lines[start_line_index], together with the
     index of the line the next record (if any) starts at.
@@ -371,8 +419,9 @@ def _read_fort8_record(lines, start_line_index):
     return label, orbit, next_line_index
 
 
-def parse_fort8(path):
-    """Reads an Auto-07p fort.8 file and returns a dict mapping each
+def parse_fort8_periodic_orbits(path):
+    """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
+    for periodic-orbit continuations, and returns a dict mapping each
     labeled point's label (a whole number - see
     bifpy.results.SolutionPoint.label) to the bifpy.results.PeriodicOrbit
     it describes.
@@ -382,7 +431,7 @@ def parse_fort8(path):
 
     Unlike fort.7, every line of fort.8 is meaningful data - there is
     one record per labeled point, each starting with its own header
-    line (see _read_fort8_record), with no separators between records.
+    line (see _read_fort8_periodic_orbit_record), with no separators between records.
     """
     with open(path) as fort8_file:
         lines = fort8_file.readlines()
@@ -390,7 +439,7 @@ def parse_fort8(path):
     orbits_by_label = {}
     line_index = 0
     while line_index < len(lines):
-        label, orbit, line_index = _read_fort8_record(lines, line_index)
+        label, orbit, line_index = _read_fort8_periodic_orbit_record(lines, line_index)
         orbits_by_label[label] = orbit
 
     return orbits_by_label
@@ -399,8 +448,9 @@ def parse_fort8(path):
 def attach_periodic_orbits(continuation_result, orbits_by_label):
     """Returns a new bifpy.results.ContinuationResult, equivalent to
     continuation_result but with each labeled SolutionPoint's
-    periodic_orbit field set from orbits_by_label (see parse_fort8),
-    for every label orbits_by_label actually has an orbit for.
+    periodic_orbit field set from orbits_by_label (see
+    parse_fort8_periodic_orbits), for every label orbits_by_label
+    actually has an orbit for.
 
     continuation_result and orbits_by_label are left unmodified -
     bifpy.results objects are immutable, so this builds and returns a
@@ -417,3 +467,322 @@ def attach_periodic_orbits(continuation_result, orbits_by_label):
         new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
 
     return dataclasses.replace(continuation_result, branches=tuple(new_branches))
+
+
+# Auto-07p wraps long vectors in its own fort.8 output at these widths
+# (WRTSP8's FORMAT(4X,7ES19.10E3) for real-valued vectors, and
+# FORMAT(20I5) for the one integer-valued vector, the list of active
+# parameter indices) - see write_restart_record, which reproduces this
+# wrapping exactly so the record's NROWPR header field (how many body
+# lines follow) is correct. Reading does not actually depend on this -
+# Auto-07p's own reader (READSOL, auto/src/io.f90) uses list-directed
+# reads throughout, which do not care how values are split across
+# lines - but writing a record whose NROWPR field disagrees with its
+# actual line count would corrupt Auto-07p's ability to skip over it
+# while scanning for a different label (see FINDLB, same file).
+_REAL_VALUES_PER_LINE = 7
+_PARAMETER_INDICES_PER_LINE = 20
+
+
+def _read_fort8_algebraic_record(lines, start_line_index):
+    """Reads and returns the single fort.8 record (one labeled point's
+    tangent data and full parameter vector) starting at
+    lines[start_line_index], together with the index of the line the
+    next record (if any) starts at.
+
+    This is the format Auto-07p writes for algebraic and equilibrium
+    continuations (WRTSP8 in auto/src/ae.f90) - unrelated to, and not
+    interchangeable with, the format
+    _read_fort8_periodic_orbit_record reads (WRTBV8 in
+    auto/src/bvp.f90): several header fields hold different kinds of
+    information depending on which of the two a given fort.8 file was
+    written by, in particular the field at index 9, which counts mesh
+    points for a periodic orbit but is instead a plain 0/1 flag here
+    (whether this record's tangent data was written at all).
+
+    A record is a header line (16 whitespace-separated numbers)
+    followed by exactly as many further lines as the header's 9th
+    number (NROWPR) says. The header's fields, by position, are:
+
+    0: branch number (IBR)
+    1: point number (MTOT)
+    2: this point's raw Auto-07p type code (ITP) - see
+       bifpy.results.SolutionPoint.point_type_code
+    3: this point's label (LAB)
+    4: how many parameters were free (active) when this point was
+       computed (NFPR) - see bifpy.results.Tangent.active_parameters
+    5: the ISW of the run that computed this point - unused by this
+       function
+    6: always 1 for this family (NTPL - Auto-07p's own "one mesh
+       point" convention for a non-orbit problem) - unused by this
+       function
+    7: one more than the number of state variables (NAR = NDIM+1)
+    8: how many further lines this record's body occupies (NROWPR)
+    9: 0 or 1: whether this record's tangent data (see below) was
+       written at all
+    10: always 0 for this family (a slot BVP-family records use for
+        NCOL, meaningless here) - unused by this function
+    11: how many parameter values this record ends with (NPAR)
+    12-15: further fields (NPARI, NDM, IPS, IPRIV) - unused by this
+        function
+
+    The body, in order, is: one row of NAR values (an always-zero
+    leading value Auto-07p calls "T", not meaningful for this family,
+    followed by the NDIM state values); then, only if field 9 above is
+    1: NFPR active-parameter indices, then NFPR parameter-tangent
+    values, then NDIM state-tangent values (see bifpy.results.Tangent);
+    then, always, NPAR parameter values.
+
+    Returns (label, tangent, all_parameters, next_line_index): tangent
+    is None if field 9 above was 0 (see bifpy.results.SolutionPoint.tangent);
+    all_parameters is always present (the record's trailing NPAR
+    values, unconditionally written - see
+    bifpy.results.SolutionPoint.all_parameters).
+    """
+    header_fields = lines[start_line_index].split()
+    label = int(header_fields[3])
+    active_parameter_count = int(header_fields[4])
+    state_count = int(header_fields[7]) - 1
+    body_line_count = int(header_fields[8])
+    tangent_was_written = int(header_fields[9]) != 0
+    parameter_count = int(header_fields[11])
+
+    body_lines = lines[start_line_index + 1:start_line_index + 1 + body_line_count]
+    tokens = [token for line in body_lines for token in line.split()]
+
+    position = 0
+
+    def take(count):
+        nonlocal position
+        values = tokens[position:position + count]
+        position += count
+        return values
+
+    take(1)  # the always-zero leading "T" value - not meaningful here
+    take(state_count)  # the state values - already available from parse_fort7
+
+    tangent = None
+    if tangent_was_written:
+        active_parameters = tuple(int(value) for value in take(active_parameter_count))
+        parameter_tangent = tuple(float(value) for value in take(active_parameter_count))
+        state_tangent = tuple(float(value) for value in take(state_count))
+        tangent = results.Tangent(
+            active_parameters=active_parameters,
+            parameters=parameter_tangent,
+            state=state_tangent,
+        )
+
+    # The record's PAR block holds every one of the model's parameter
+    # values (settings["npar"] of them), not just the ones being
+    # continued - unlike fort.7's parameters column, which (already
+    # parsed by parse_fort7 into SolutionPoint.parameters) only ever
+    # has one value per icu entry. This is the one place bifpy reads
+    # the value of a parameter that was held fixed throughout a run -
+    # see bifpy.results.SolutionPoint.all_parameters.
+    all_parameters = tuple(float(value) for value in take(parameter_count))
+
+    next_line_index = start_line_index + 1 + body_line_count
+    return label, tangent, all_parameters, next_line_index
+
+
+def parse_fort8_algebraic_data(path):
+    """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
+    for algebraic and equilibrium continuations, and returns a pair of
+    dicts, both keyed by a labeled point's label (a whole number - see
+    bifpy.results.SolutionPoint.label):
+
+    - tangents_by_label maps a label to the bifpy.results.Tangent its
+      record describes.
+    - all_parameters_by_label maps a label to every one of the model's
+      parameter values at that point (see
+      bifpy.results.SolutionPoint.all_parameters) - a tuple of floats,
+      one per parameter the model has, not just the ones being
+      continued.
+
+    path is the filesystem path to the fort.8 file to read (a string
+    or a pathlib.Path).
+
+    A label is absent from tangents_by_label if its record did not
+    include tangent data (see _read_fort8_algebraic_record) - in
+    practice this does not happen for a continuation bifpy itself ran,
+    since bifpy always asks Auto-07p to write it. Every label is
+    always present in all_parameters_by_label, since a record's
+    parameter values are always written regardless.
+    """
+    with open(path) as fort8_file:
+        lines = fort8_file.readlines()
+
+    tangents_by_label = {}
+    all_parameters_by_label = {}
+    line_index = 0
+    while line_index < len(lines):
+        label, tangent, all_parameters, line_index = _read_fort8_algebraic_record(lines, line_index)
+        if tangent is not None:
+            tangents_by_label[label] = tangent
+        all_parameters_by_label[label] = all_parameters
+
+    return tangents_by_label, all_parameters_by_label
+
+
+def attach_algebraic_data(continuation_result, tangents_by_label, all_parameters_by_label):
+    """Returns a new bifpy.results.ContinuationResult, equivalent to
+    continuation_result but with each labeled SolutionPoint's tangent
+    and all_parameters fields set from tangents_by_label and
+    all_parameters_by_label (see parse_fort8_algebraic_data), for
+    every label those dicts actually have data for.
+
+    continuation_result and the two dicts are left unmodified -
+    bifpy.results objects are immutable, so this builds and returns a
+    new ContinuationResult rather than changing the one passed in.
+    """
+    new_branches = []
+    for branch in continuation_result.branches:
+        new_points = []
+        for point in branch.points:
+            tangent = tangents_by_label.get(point.label)
+            all_parameters = all_parameters_by_label.get(point.label)
+            if tangent is not None or all_parameters is not None:
+                point = dataclasses.replace(
+                    point, tangent=tangent, all_parameters=all_parameters,
+                )
+            new_points.append(point)
+        new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
+
+    return dataclasses.replace(continuation_result, branches=tuple(new_branches))
+
+
+def _wrapped_lines(tokens, values_per_line):
+    """Splits tokens (a list of strings) into lines of at most
+    values_per_line whitespace-separated values each, matching how
+    Auto-07p itself wraps a long vector across several lines (see
+    _REAL_VALUES_PER_LINE/_PARAMETER_INDICES_PER_LINE). Returns an
+    empty list for an empty input - zero values need zero lines.
+    """
+    return [
+        " ".join(tokens[start:start + values_per_line])
+        for start in range(0, len(tokens), values_per_line)
+    ]
+
+
+def write_restart_record(point, ips, path):
+    """Writes one Auto-07p restart-file record for point to path, in
+    exactly the format Auto-07p's own WRTSP8 (auto/src/ae.f90) writes
+    for a labeled point of an algebraic or equilibrium continuation -
+    reverse-engineered field-for-field from that routine and from
+    FINDLB/READSOL (auto/src/io.f90), the routines that read it back
+    in, and confirmed by driving a real continuation from a
+    from-scratch (never copied) file built this way, matching Auto-07p's
+    own analytic answer for a fold-locus continuation of the cusp
+    normal form to 5 significant figures (see
+    tests/test_restart_continuation.py).
+
+    Every field this function writes is a real, meaningful value from
+    point (and ips) - none are placeholders or omitted for being
+    "unnecessary" - so a file written by this function is not just
+    sufficient for a restart, but equivalent in content to what
+    Auto-07p's own front end would have written for this exact point.
+
+    point must be a labeled point (see
+    bifpy.results.SolutionPoint.is_labeled) with its tangent and
+    all_parameters fields already populated (see bifpy.results.Tangent
+    and SolutionPoint.all_parameters) - true for every labeled point
+    bifpy itself produces for an algebraic or equilibrium
+    continuation. Raises ValueError if either is None.
+
+    ips is the Auto-07p problem type point belongs to
+    (bifpy._capi.IPS_ALGEBRAIC_SYSTEM or IPS_EQUILIBRIUM - the only
+    two problem types that share this file format).
+
+    path is the filesystem path to write to (a string or a
+    pathlib.Path) - overwritten if it already exists. See
+    bifpy._process.restart_continuation, the only caller that needs
+    this function: it always writes to a fresh temporary directory's
+    fort.3, the file Auto-07p's own restart mechanism reads from by
+    default.
+    """
+    if point.tangent is None or point.all_parameters is None:
+        raise ValueError(
+            "Cannot write a restart record for a point missing tangent "
+            "or all_parameters data (point.tangent/point.all_parameters "
+            "is None) - restarting a continuation needs both the "
+            "direction Auto-07p computed when it first found this point, "
+            "and the value of every one of the model's parameters at "
+            "that point, including ones not being continued. Every "
+            "labeled point bifpy itself produces for an algebraic or "
+            "equilibrium continuation already has both populated; this "
+            "should only happen for a point built some other way."
+        )
+
+    state_count = len(point.state)
+    parameter_count = len(point.all_parameters)
+    active_parameter_count = len(point.tangent.active_parameters)
+
+    # Matches WRTSP8's own NROWPR arithmetic exactly (see ae.f90):
+    # one block of lines for the state row, one for the parameter
+    # values, and (a labeled point bifpy itself produces always has
+    # tangent data, so this function always includes it) one block
+    # each for the active-parameter indices, the parameter-tangent
+    # values and the state-tangent values.
+    row_count = (
+        state_count // _REAL_VALUES_PER_LINE + 1
+        + (parameter_count + 6) // _REAL_VALUES_PER_LINE
+        + (active_parameter_count + 19) // _PARAMETER_INDICES_PER_LINE
+        + (active_parameter_count + 6) // _REAL_VALUES_PER_LINE
+        + (state_count + 6) // _REAL_VALUES_PER_LINE
+    )
+
+    # Field widths match WRTSP8's own FORMAT(6I6,I8,I6,I8,7I5) exactly
+    # (ae.f90) - not just any sufficiently-wide layout. Auto-07p reads
+    # this whole line into a fixed CHARACTER(100) buffer (FINDLB,
+    # io.f90) before parsing it; a wider-than-necessary rendering of
+    # the same 16 values (for example, evenly spacing them all to a
+    # generous fixed width) can silently exceed 100 characters and get
+    # truncated, discarding the trailing fields entirely - a real bug
+    # this function's own tests caught before this comment was
+    # written. Matching Auto-07p's own widths keeps the line at
+    # exactly 93 characters, safely under that limit (and also safely
+    # over the 73-character threshold, elsewhere in FINDLB, that
+    # selects the 16-field parse this function relies on rather than
+    # a legacy 12-field one).
+    header_fields = [
+        (point.branch_number, 6),      # IBR
+        (point.point_number, 6),       # MTOT
+        (point.point_type_code, 6),    # ITP
+        (point.label, 6),               # LAB
+        (active_parameter_count, 6),    # NFPR
+        (1, 6),                          # ISW - bifpy only ever produces ISW=1 runs
+        (1, 8),                           # NTPL - always 1 for this family
+        (state_count + 1, 6),              # NAR = NDIM + 1
+        (row_count, 8),                     # NROWPR
+        (1, 5),                              # tangent-data-present flag (always true here)
+        (0, 5),                               # unused BVP-family slot
+        (parameter_count, 5),                  # NPAR
+        (0, 5),                                 # NPARI
+        (state_count, 5),                        # NDIM
+        (ips, 5),                                 # IPS
+        (0, 5),                                    # IPRIV
+    ]
+
+    with open(path, "w") as restart_file:
+        header_line = "".join(f"{value:{width}d}" for value, width in header_fields)
+        restart_file.write(header_line + "\n")
+
+        state_row = ["0.0", *(repr(value) for value in point.state)]
+        for line in _wrapped_lines(state_row, _REAL_VALUES_PER_LINE):
+            restart_file.write(line + "\n")
+
+        indices = [str(index) for index in point.tangent.active_parameters]
+        for line in _wrapped_lines(indices, _PARAMETER_INDICES_PER_LINE):
+            restart_file.write(line + "\n")
+
+        parameter_tangent = [repr(value) for value in point.tangent.parameters]
+        for line in _wrapped_lines(parameter_tangent, _REAL_VALUES_PER_LINE):
+            restart_file.write(line + "\n")
+
+        state_tangent = [repr(value) for value in point.tangent.state]
+        for line in _wrapped_lines(state_tangent, _REAL_VALUES_PER_LINE):
+            restart_file.write(line + "\n")
+
+        all_parameters = [repr(value) for value in point.all_parameters]
+        for line in _wrapped_lines(all_parameters, _REAL_VALUES_PER_LINE):
+            restart_file.write(line + "\n")

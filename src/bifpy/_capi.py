@@ -38,6 +38,24 @@ IPS_PERIODIC_ORBIT = 2
 # continuation, which it does in almost every periodic-orbit run.
 PERIOD_PARAMETER_INDEX_1_BASED = 11
 
+# Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
+# AUTO-Constants", section "ISW"), relevant to
+# bifpy._process.restart_continuation. Only the value bifpy has
+# actually driven end-to-end is named here - Auto-07p's manual
+# documents other values (for example, ISW=-1 for branch switching,
+# or ISW=3 for a locus of branch points in a system with no relevant
+# symmetry) that restart_continuation's isw argument accepts as a
+# plain integer, but which bifpy has not itself exercised.
+ISW_SPECIAL_POINT_LOCUS = 2
+"""Continues the *locus* of the same kind of special point a restart
+is starting from (for example, a curve of folds in two parameters,
+rather than a plain solution branch in one) - the most common kind of
+restart, and the only one bifpy._process.restart_continuation has
+been verified against (see tests/test_restart_continuation.py).
+Requires one more free parameter in the restart's icu than was used
+to find the point being restarted from - see the Auto-07p manual's
+"Free Parameters" chapter, "Folds and Hopf bifurcations" section."""
+
 
 def _library_path():
     """Returns the path to the compiled libbifpy.so bundled with this

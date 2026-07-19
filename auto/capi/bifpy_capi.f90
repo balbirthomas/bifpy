@@ -20,6 +20,12 @@
 ! else uses the same defaults Auto-07p's own front end uses for a
 ! fresh (non restart) run. This will grow as bifpy adds support for
 ! more of Auto-07p's problem types.
+!
+! Two entry points are provided: bifpy_run, a cold start (see its own
+! docstring), and bifpy_restart, which resumes from a point a
+! previous run already found (Auto-07p's own "IRS" restart mechanism
+! - see bifpy_restart's docstring). Restart is currently only
+! implemented for the algebraic/equilibrium family (IPS=0 and IPS=1).
 module bifpy_capi
 
   use, intrinsic :: iso_c_binding
@@ -32,10 +38,12 @@ module bifpy_capi
   use toolboxae, only: autoaep
   use equilibrium, only: autoeq
   use periodic, only: autops
+  use io, only: findlb
+  use support, only: autostop
 
   implicit none
   private
-  public :: bifpy_settings, bifpy_run
+  public :: bifpy_settings, bifpy_run, bifpy_restart
 
   ! Auto-07p's own numeric code for each problem type bifpy supports
   ! (its AUTOPARAMETERS%IPS field) - see the Auto-07p manual, chapter
@@ -115,34 +123,138 @@ contains
 
     type(autoparameters) :: ap
     integer, allocatable :: icp(:)
-    integer :: nnicp, i
 
     call init_constants_module
+    call populate_ac_icu(icu)
+    ap = build_autoparameters(settings, icu, irs=0, isw=1)
+    call init1(ap)
+    call sync_constants_scalars(ap)
+    call allocate_icp(ap, settings%nicu, icu, icp)
 
-    ! Auto-07p's own front end always has a *textual* list of
-    ! continuation parameters (AUTO_CONSTANTS::ICU, one entry per
-    ! parameter, allowing either a name or a plain number) because it
-    ! also supports symbolic parameter names - and some of its
-    ! reporting code (STHD, which writes the run's header to fort.7)
-    ! reads that list directly rather than going through the plain
-    ! integer icu this subroutine takes. bifpy does not support named
-    ! parameters yet, so this just gives each entry its integer
-    ! index's decimal representation.
-    allocate(ac_icu(size(icu)))
-    do i = 1, size(icu)
-       write(ac_icu(i), '(I0)') icu(i)
-    end do
+    ! This mirrors the relevant part of the SELECT CASE in AUTOI
+    ! (bin/auto.f90) - only the three cases bifpy currently implements
+    ! are here. bifpy._process validates settings["ips"] itself before
+    ! ever starting this subprocess, so CASE DEFAULT below should be
+    ! unreachable in practice; it is a defensive fallback, not the
+    ! primary way an unsupported problem type is reported to a caller.
+    select case (settings%ips)
+    case (IPS_ALGEBRAIC_SYSTEM)
+       call autoaep(ap, icp, icu)
+    case (IPS_EQUILIBRIUM)
+       call autoeq(ap, icp, icu)
+    case (IPS_PERIODIC_ORBIT)
+       call autops(ap, icp, icu)
+    case default
+       status = 1
+       deallocate(icp)
+       return
+    end select
+
+    deallocate(icp)
+    status = 0
+
+  end subroutine bifpy_run
+
+  ! Restarts a continuation from a previously computed, labeled point
+  ! (Auto-07p's own "IRS" restart mechanism - see the manual's
+  ! "Description of AUTO-Constants" chapter, sections "IRS" and
+  ! "ISW"), instead of starting cold from the model's stpnt callback.
+  ! The most common use is continuing the *locus* of a special point
+  ! (for example, a fold) in one more free parameter than was used to
+  ! find it in the first place (isw = 2 - see the manual's "Free
+  ! Parameters" chapter, "Folds and Hopf bifurcations" section).
+  !
+  ! Unlike bifpy_run, this only supports IPS_ALGEBRAIC_SYSTEM and
+  ! IPS_EQUILIBRIUM - the two problem types that share the restart
+  ! file format bifpy._parsing.write_restart_record writes (see that
+  ! function's docstring for the format itself, reverse-engineered
+  ! from WRTSP8 in auto/src/ae.f90). Auto-07p's own STPNT is never
+  ! called for a restart - the starting point is read back from that
+  ! file instead - so bifpy._worker.restart does not wire one up.
+  !
+  ! irs is the label to restart from; the caller (bifpy._process.restart_continuation)
+  ! is responsible for having already written a restart file (named
+  ! fort.3 in the current working directory) containing a record for
+  ! that exact label, via bifpy._parsing.write_restart_record.
+  !
+  ! Fails via Auto-07p's own AUTOSTOP() (see bifpy_run's docstring for
+  ! what that means for bifpy's subprocess-per-run design) if no
+  ! record for label irs is found in fort.3.
+  subroutine bifpy_restart(settings, icu, irs, isw, status) bind(c, name="bifpy_restart")
+    type(bifpy_settings), intent(in) :: settings
+    integer(c_int), intent(in) :: icu(settings%nicu)
+    integer(c_int), intent(in), value :: irs
+    integer(c_int), intent(in), value :: isw
+    integer(c_int), intent(out) :: status
+
+    type(autoparameters) :: ap
+    integer, allocatable :: icp(:)
+    integer :: irs_found, nfpr_found, npar_found
+    logical :: found
+
+    call init_constants_module
+    call populate_ac_icu(icu)
+    ap = build_autoparameters(settings, icu, irs=irs, isw=isw)
+    call init1(ap)
+    call sync_constants_scalars(ap)
+
+    ! FINDLB (auto/src/io.f90) reads fort.3, locates the record whose
+    ! label matches irs, and - as a side effect - sets ap%itp, ap%ibr
+    ! and ap%itpst from it, which is what drives the problem-type
+    ! driver below (via INITAE, called from autoaep/autoeq) into its
+    ! restart-specific behaviour rather than a cold start. Unit 3 is
+    ! Auto-07p's own hardcoded restart-file unit for a plain (unnamed)
+    ! restart file - see FINDLB's own source.
+    irs_found = irs
+    call findlb(ap, 3, irs_found, nfpr_found, npar_found, found)
+    if (.not. found) then
+       write(6, '(A,I0,A)') &
+            'bifpy_restart: no point labeled ', irs, ' was found in fort.3.'
+       call autostop()
+    end if
+
+    call allocate_icp(ap, settings%nicu, icu, icp)
+
+    ! Restart is only implemented for the algebraic/equilibrium family
+    ! (see this subroutine's own docstring for why) - periodic orbits
+    ! (IPS_PERIODIC_ORBIT) are deliberately absent from this SELECT
+    ! CASE, unlike bifpy_run's.
+    select case (settings%ips)
+    case (IPS_ALGEBRAIC_SYSTEM)
+       call autoaep(ap, icp, icu)
+    case (IPS_EQUILIBRIUM)
+       call autoeq(ap, icp, icu)
+    case default
+       status = 1
+       deallocate(icp)
+       return
+    end select
+
+    deallocate(icp)
+    status = 0
+
+  end subroutine bifpy_restart
+
+  ! Builds the AUTOPARAMETERS value shared by bifpy_run and
+  ! bifpy_restart, differing only in irs and isw (0 and 1 - Auto-07p's
+  ! own "no restart" values - for bifpy_run; the caller's chosen
+  ! restart label and ISW mode for bifpy_restart).
+  function build_autoparameters(settings, icu, irs, isw) result(ap)
+    type(bifpy_settings), intent(in) :: settings
+    integer(c_int), intent(in) :: icu(settings%nicu)
+    integer, intent(in) :: irs, isw
+    type(autoparameters) :: ap
 
     ap%ndim = settings%ndim
     ap%ips = settings%ips
-    ap%irs = 0
+    ap%irs = irs
     ap%ilp = settings%ilp
     ap%ntst = settings%ntst
     ap%ncol = settings%ncol
     ap%iad = settings%iad
     ap%iads = settings%iads
     ap%isp = settings%isp
-    ap%isw = 1
+    ap%isw = isw
     ap%iplt = 0
     ap%nbc = 0
     ap%nint = 0
@@ -188,39 +300,42 @@ contains
     ap%hbff = 0.d0
     ap%biff = 0.d0
     ap%spbf = 0.d0
+  end function build_autoparameters
 
-    call init1(ap)
-    call sync_constants_scalars(ap)
+  ! Allocates and fills icp, the padded-with-zeros working array
+  ! AUTOAEP/AUTOEQ/AUTOPS themselves need (bigger than icu itself -
+  ! Auto-07p's own drivers use the extra room past nicp entries as
+  ! scratch space), shared by bifpy_run and bifpy_restart.
+  subroutine allocate_icp(ap, nicu, icu, icp)
+    type(autoparameters), intent(in) :: ap
+    integer, intent(in) :: nicu
+    integer(c_int), intent(in) :: icu(nicu)
+    integer, allocatable, intent(out) :: icp(:)
+    integer :: nnicp
 
     nnicp = max(5*(ap%nbc + ap%nint - ap%ndim + 1) + ap%ndim + ap%nint + 3, &
-                5*settings%nicu + ap%ndim + 3)
+                5*nicu + ap%ndim + 3)
     allocate(icp(nnicp))
-    icp(:settings%nicu) = icu(:)
-    icp(settings%nicu+1:) = 0
+    icp(:nicu) = icu(:)
+    icp(nicu+1:) = 0
+  end subroutine allocate_icp
 
-    ! This mirrors the relevant part of the SELECT CASE in AUTOI
-    ! (bin/auto.f90) - only the two cases bifpy currently implements
-    ! are here. bifpy._process validates settings["ips"] itself before
-    ! ever starting this subprocess, so CASE DEFAULT below should be
-    ! unreachable in practice; it is a defensive fallback, not the
-    ! primary way an unsupported problem type is reported to a caller.
-    select case (settings%ips)
-    case (IPS_ALGEBRAIC_SYSTEM)
-       call autoaep(ap, icp, icu)
-    case (IPS_EQUILIBRIUM)
-       call autoeq(ap, icp, icu)
-    case (IPS_PERIODIC_ORBIT)
-       call autops(ap, icp, icu)
-    case default
-       status = 1
-       deallocate(icp)
-       return
-    end select
+  ! Populates AUTO_CONSTANTS::ICU, the *textual* form of the
+  ! continuation parameter list some of Auto-07p's own reporting code
+  ! (STHD, which writes the run's header to fort.7) reads directly
+  ! rather than going through the plain integer icu argument
+  ! bifpy_run/bifpy_restart take - see bifpy_run's own original
+  ! comment on this (now shared, since both subroutines need it
+  ! identically).
+  subroutine populate_ac_icu(icu)
+    integer(c_int), intent(in) :: icu(:)
+    integer :: i
 
-    deallocate(icp)
-    status = 0
-
-  end subroutine bifpy_run
+    allocate(ac_icu(size(icu)))
+    do i = 1, size(icu)
+       write(ac_icu(i), '(I0)') icu(i)
+    end do
+  end subroutine populate_ac_icu
 
   ! Allocates and initializes the AUTO_CONSTANTS module state that
   ! Auto-07p's internals expect to already be set up, mirroring what

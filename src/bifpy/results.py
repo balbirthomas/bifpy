@@ -6,10 +6,12 @@ one of the model's parameters is varied, computing many points along
 the way. This module defines the objects bifpy uses to represent
 that: PointType classifies what kind of point Auto-07p found at each
 step (an ordinary point, or something special such as a bifurcation);
-SolutionPoint holds everything about one such point; SolutionBranch
-groups all the points from one continuous solution family; and
-ContinuationResult is everything bifpy parsed from a single
-continuation run.
+SolutionPoint holds everything about one such point, including,
+where available, its Tangent (the direction the solution curve was
+heading in there, used to restart a continuation from that point -
+see bifpy._process.restart_continuation); SolutionBranch groups all
+the points from one continuous solution family; and ContinuationResult
+is everything bifpy parsed from a single continuation run.
 
 A user of bifpy does not construct any of these directly - they are
 returned by functions that run a continuation (see
@@ -252,6 +254,59 @@ class PeriodicOrbit:
 
 
 @dataclasses.dataclass(frozen=True)
+class Tangent:
+    """The tangent vector to the solution curve at a labeled point, as
+    Auto-07p computed it during the continuation run that found this
+    point.
+
+    Auto-07p's continuation algorithm (pseudo-arclength continuation -
+    see Keller, "Numerical Solution of Bifurcation and Nonlinear
+    Eigenvalue Problems", 1977, or Kuznetsov's "Elements of Applied
+    Bifurcation Theory" for a modern textbook treatment) parametrizes
+    a solution curve by its own arclength s, and at every point
+    computes not just the solution itself but the direction the curve
+    is heading in there - its derivative with respect to s. This is
+    exactly analogous to a velocity vector along a parametrized path:
+    a SolutionPoint's own state and parameters fields give its
+    *position* on the curve; this Tangent gives the curve's
+    *direction* at that same position. Auto-07p itself calls these
+    quantities UDOT (the state's derivative) and RLDOT (the active
+    parameters' derivative).
+
+    A restart continuation (see bifpy._process.restart_continuation)
+    uses this to resume computing exactly where a previous run left
+    off - which is why every labeled point from an algebraic or
+    equilibrium continuation carries one (see SolutionPoint.tangent).
+    It is also meaningful in its own right: for example, a tangent
+    whose parameters component is close to zero is a direct sign that
+    the curve is momentarily "vertical" in parameter space there - the
+    defining feature of a FOLD.
+
+    A Tangent is not usually constructed directly - it is produced by
+    parsing Auto-07p's own output (see bifpy._parsing).
+    """
+
+    active_parameters: tuple[int, ...]
+    """Which of the model's parameters were free (being continued) in
+    the run that computed this tangent, as 1-based indices - the same
+    convention as the icu argument to bifpy._process.run_continuation.
+    parameters below has one value per entry here, in the same order.
+    This is not necessarily the same set of parameters a later
+    bifpy._process.restart_continuation call is asked to use - see its
+    icu argument."""
+
+    parameters: tuple[float, ...]
+    """The rate of change of each of active_parameters with respect to
+    the curve's arclength, in the same order as active_parameters -
+    Auto-07p's own RLDOT."""
+
+    state: tuple[float, ...]
+    """The rate of change of each state variable with respect to the
+    curve's arclength, in the same order as SolutionPoint.state -
+    Auto-07p's own UDOT."""
+
+
+@dataclasses.dataclass(frozen=True)
 class SolutionPoint:
     """One computed point along a solution branch.
 
@@ -310,10 +365,14 @@ class SolutionPoint:
     See is_labeled."""
 
     parameters: tuple[float, ...]
-    """The model's parameter values at this point, as a 0-indexed
-    tuple of numbers: parameters[0] is the value of the first
-    parameter being continued, and so on - the same order as the par
-    argument passed to the model's func and stpnt functions."""
+    """The values of the parameters actually being continued at this
+    point, as a 0-indexed tuple of numbers: parameters[0] is the value
+    of the first parameter being continued, and so on. Has one entry
+    per entry in icu (the argument to bifpy._process.run_continuation
+    or restart_continuation), not necessarily one entry per parameter
+    the model itself has - see all_parameters below for every one of
+    the model's parameter values, including ones held fixed throughout
+    this run."""
 
     state: tuple[float, ...]
     """A summary of the model's state variables at this point, as a
@@ -351,6 +410,35 @@ class SolutionPoint:
     is_labeled and PeriodicOrbit). None for every point of an
     algebraic system's branch, and for unlabeled points of a periodic
     orbit's branch, where only the summary in state is available."""
+
+    tangent: Tangent | None = None
+    """The tangent vector to the solution curve at this point, as
+    Auto-07p computed it while finding this point - see Tangent for
+    what this means and why it is useful (in particular, for
+    restarting a continuation from this exact point - see
+    bifpy._process.restart_continuation). Populated for every labeled
+    point (see is_labeled) of an algebraic or equilibrium continuation;
+    None for unlabeled points, and for every point of a periodic
+    orbit continuation (whose fort.8 format bifpy does not parse this
+    data from yet - restarting a periodic-orbit continuation is not
+    supported)."""
+
+    all_parameters: tuple[float, ...] | None = None
+    """Every one of the model's parameter values at this point (as
+    many entries as the model has, in the same order as the par
+    argument passed to the model's func and stpnt functions) - not
+    just the ones being continued (see parameters above, which only
+    has one entry per entry in icu). For example, continuing an
+    algebraic system in just one of its two parameters, this holds
+    both values, while parameters holds only the one being varied.
+
+    This is what bifpy._process.restart_continuation uses to recover
+    the value of a parameter that was held fixed throughout the run
+    that found this point, since such a value would otherwise be lost
+    (parameters alone would not include it, and nothing else records
+    it). Populated under exactly the same conditions as tangent above
+    (and always alongside it, since both come from the same fort.8
+    record)."""
 
     @property
     def is_labeled(self) -> bool:
