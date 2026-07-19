@@ -36,7 +36,7 @@ from bifpy import _capi, _parsing, _worker
 # reported immediately and clearly, rather than as a less obvious
 # failure once a subprocess is already running.
 _SUPPORTED_IPS_VALUES = (
-    _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
+    _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
 )
 
 # The problem types restart_continuation supports - the same three
@@ -112,7 +112,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
-    elif settings["ips"] in (_capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM):
+    elif settings["ips"] in (_capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM):
         tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"
         )
@@ -126,8 +126,9 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
 def _attach_fort9_data(result, output_dir, settings):
     """Parses fort.9 (Auto-07p writes one whenever settings["iid"] is
     at least 1 - see bifpy._capi.BifpySettings.iid) and attaches its
-    per-point eigenvalue or Floquet-multiplier data to result (see
-    bifpy.results.SolutionPoint.eigenvalues/.floquet_multipliers),
+    per-point eigenvalue, Floquet-multiplier or map-multiplier data to
+    result (see
+    bifpy.results.SolutionPoint.eigenvalues/.floquet_multipliers/.map_multipliers),
     returning the updated ContinuationResult. Shared by
     run_continuation and restart_continuation.
 
@@ -137,12 +138,16 @@ def _attach_fort9_data(result, output_dir, settings):
     both return {} for a missing file, so this ends up attaching
     nothing rather than raising.
 
-    Only IPS_EQUILIBRIUM produces eigenvalues, and only
-    IPS_PERIODIC_ORBIT produces Floquet multipliers (an algebraic
-    system, IPS_ALGEBRAIC_SYSTEM, has no associated dynamics or
-    stability at all - Auto-07p's own manual is explicit about this -
-    so fort.9 never contains either kind of block for one, confirmed
-    empirically rather than assumed).
+    Only IPS_EQUILIBRIUM produces eigenvalues, only IPS_PERIODIC_ORBIT
+    produces Floquet multipliers, and only IPS_MAP produces map
+    multipliers (an algebraic system, IPS_ALGEBRAIC_SYSTEM, has no
+    associated dynamics or stability at all - Auto-07p's own manual is
+    explicit about this - so fort.9 never contains any of these blocks
+    for one, confirmed empirically rather than assumed). IPS_MAP reuses
+    parse_fort9_eigenvalues, not a separate function - Auto-07p writes
+    the exact same "Eigenvalue" fort.9 block for both problem types
+    (see that function's own docstring for why the numbers are still
+    correct, unconverted, for a map).
     """
     fort9_path = pathlib.Path(output_dir) / "fort.9"
     if settings["ips"] == _capi.IPS_EQUILIBRIUM:
@@ -151,6 +156,9 @@ def _attach_fort9_data(result, output_dir, settings):
     elif settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
         floquet_multipliers_by_point = _parsing.parse_fort9_floquet_multipliers(fort9_path)
         return _parsing.attach_fort9_data(result, floquet_multipliers_by_point=floquet_multipliers_by_point)
+    elif settings["ips"] == _capi.IPS_MAP:
+        map_multipliers_by_point = _parsing.parse_fort9_eigenvalues(fort9_path)
+        return _parsing.attach_fort9_data(result, map_multipliers_by_point=map_multipliers_by_point)
     return result
 
 

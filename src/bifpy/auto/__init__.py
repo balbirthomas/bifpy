@@ -62,9 +62,11 @@ demo, by design (see examples/auto/README.md for the correspondence).
 from bifpy._capi import (
     IPS_ALGEBRAIC_SYSTEM,
     IPS_EQUILIBRIUM,
+    IPS_MAP,
     IPS_PERIODIC_ORBIT,
     ISW_HOPF_TO_PERIODIC_ORBIT,
     ISW_SPECIAL_POINT_LOCUS,
+    MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED,
     PERIOD_PARAMETER_INDEX_1_BASED,
 )
 from bifpy._process import AutoError, restart_continuation, run_continuation
@@ -85,10 +87,12 @@ __all__ = [
     "restart_continuation",
     "IPS_ALGEBRAIC_SYSTEM",
     "IPS_EQUILIBRIUM",
+    "IPS_MAP",
     "IPS_PERIODIC_ORBIT",
     "ISW_SPECIAL_POINT_LOCUS",
     "ISW_HOPF_TO_PERIODIC_ORBIT",
     "PERIOD_PARAMETER_INDEX_1_BASED",
+    "MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED",
     "PointType",
     "Stability",
     "Tangent",

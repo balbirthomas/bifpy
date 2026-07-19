@@ -594,6 +594,29 @@ class SolutionPoint:
     iid is left at its default (0) or for an algebraic or equilibrium
     continuation (see eigenvalues above instead)."""
 
+    map_multipliers: tuple[complex, ...] | None = None
+    """The multipliers of this fixed point of a discrete dynamical
+    system (map) - the eigenvalues of the Jacobian of the model's map,
+    one per state variable, as plain Python complex numbers. This is
+    the map equivalent of eigenvalues above, sharing floquet_multipliers'
+    stability convention rather than eigenvalues' own: a fixed point is
+    STABLE exactly when every multiplier here has absolute value less
+    than 1 (not negative real part - a map advances the system by one
+    discrete step rather than flowing it continuously, so its
+    linearization is tested against the unit circle, the same
+    convention floquet_multipliers above uses for a periodic orbit's
+    linearized return map - not coincidentally, since both are
+    eigenvalues of some discrete iteration's Jacobian). Also behind
+    PointType's period-doubling (a multiplier crossing -1), branch
+    point/fold (a multiplier crossing +1) and Neimark-Sacker/torus (a
+    complex pair crossing the unit circle) classifications for maps.
+
+    Populated only when settings["iid"] is at least 1, for every point
+    of a map continuation (IPS_MAP) Auto-07p reports this for (not just
+    labeled ones - see eigenvalues above for why). None whenever iid is
+    left at its default (0) or for any other problem type (see
+    eigenvalues and floquet_multipliers above instead)."""
+
     @property
     def is_labeled(self) -> bool:
         """True if Auto-07p saved this point as a labeled point (see

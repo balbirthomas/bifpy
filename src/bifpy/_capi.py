@@ -26,9 +26,24 @@ NPARX = 36
 # supports (its AUTOPARAMETERS%IPS field), matching the IPS_* constants
 # in auto/capi/bifpy_capi.f90 - use these rather than the bare
 # numbers when building a BifpySettings.
+IPS_MAP = -1
 IPS_ALGEBRAIC_SYSTEM = 0
 IPS_EQUILIBRIUM = 1
 IPS_PERIODIC_ORBIT = 2
+
+# Auto-07p's reserved parameter index for a map's iteration count (see
+# auto/src/maps.f90's STPNDS, which writes PAR(11)=1 whenever it is
+# still zero): how many times func's map is composed with itself
+# before its result is treated as the state to hold fixed - 1 for
+# plain fixed points (the default, and the only case bifpy has been
+# tested against so far), 2 for period-2 points, and so on. A map
+# model's settings dict must set settings["npar"] to at least
+# MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED even if the model itself
+# has fewer problem parameters of its own - see
+# auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
+# floor defensively regardless, since Auto-07p writes PAR(11)
+# unconditionally for this problem type.
+MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED = 11
 
 # Auto-07p's reserved parameter index for a periodic orbit's period
 # (see auto/src/periodic.f90's FNPS, which reads PAR(11)). A

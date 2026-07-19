@@ -15,7 +15,8 @@
 ! bifpy_settings mirrors a subset of Auto-07p's own "AUTO constants"
 ! (see the Auto-07p manual, chapter "Description of AUTO-Constants")
 ! - only the ones relevant to the problem types bifpy currently
-! supports (Auto-07p's IPS=0, algebraic systems; IPS=1, equilibria of
+! supports (Auto-07p's IPS=-1, fixed points of discrete dynamical
+! systems (maps); IPS=0, algebraic systems; IPS=1, equilibria of
 ! ODEs; and IPS=2, periodic orbits of ODEs) are exposed; everything
 ! else uses the same defaults Auto-07p's own front end uses for a
 ! fresh (non restart) run. This will grow as bifpy adds support for
@@ -39,6 +40,7 @@ module bifpy_capi
   use toolboxae, only: autoaep
   use equilibrium, only: autoeq
   use periodic, only: autops
+  use maps, only: autods
   use io, only: findlb
   use support, only: autostop
 
@@ -49,6 +51,7 @@ module bifpy_capi
   ! Auto-07p's own numeric code for each problem type bifpy supports
   ! (its AUTOPARAMETERS%IPS field) - see the Auto-07p manual, chapter
   ! "Description of AUTO-Constants", section "IPS".
+  integer, parameter :: IPS_MAP = -1
   integer, parameter :: IPS_ALGEBRAIC_SYSTEM = 0
   integer, parameter :: IPS_EQUILIBRIUM = 1
   integer, parameter :: IPS_PERIODIC_ORBIT = 2
@@ -147,6 +150,8 @@ contains
        call autoeq(ap, icp, icu)
     case (IPS_PERIODIC_ORBIT)
        call autops(ap, icp, icu)
+    case (IPS_MAP)
+       call autods(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -236,6 +241,8 @@ contains
        call autoeq(ap, icp, icu)
     case (IPS_PERIODIC_ORBIT)
        call autops(ap, icp, icu)
+    case (IPS_MAP)
+       call autods(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -281,6 +288,18 @@ contains
     ap%nwtn = settings%nwtn
     ap%jac = settings%jac
     ap%npar = max(maxval(abs(icu)), settings%npar)
+    ! For maps, STPNDS (auto/src/maps.f90) always writes PAR(11) (a
+    ! reserved slot counting how many times FUNC's map is composed
+    ! with itself, defaulting to a single iteration), whether or not
+    ! icu or settings%npar ever mention parameter 11 - unlike periodic
+    ! orbits, where the caller is required to include 11 in icu
+    ! themselves. The PAR array below is allocated to hold exactly
+    ! ap%npar entries (auto/src/ae.f90's ALLOCATE(PAR(MAX(AP%NPAR,NPARX)))
+    ! only pads further using NPARX, which bifpy's own reimplementation
+    ! of Auto-07p's front end never initializes, so it is always 0
+    ! here) - so, for maps only, ap%npar must be widened to at least
+    ! 11 itself, or that write would run past the end of the array.
+    if (settings%ips == IPS_MAP) ap%npar = max(ap%npar, 11)
     ap%nrev = 0
     ap%ibr = 0
     ap%lab = 0

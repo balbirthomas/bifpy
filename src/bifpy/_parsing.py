@@ -1068,9 +1068,29 @@ def _parse_fort9_blocks(path, line_pattern):
     different values). Reading every matching line in file order and
     always overwriting a point's own stored value for a given index,
     rather than only keeping the first match, means the value actually
-    kept for each index is always the *last* one written - the final,
-    accepted point - without needing to separately detect where one
-    block ends and a superseding one begins.
+    kept for each index is always the *last* one written within that
+    contiguous run of blocks - the final, accepted point - without
+    needing to separately detect where one block ends and a
+    superseding one begins.
+
+    That "last write wins" rule is deliberately scoped to a
+    *contiguous* run of blocks for the same key, not the literal last
+    matching line anywhere in the file: for a map continuation
+    (IPS_MAP) that triggers Auto-07p's own automatic branch-switching
+    (settings%mxbf > 0 in auto/capi/bifpy_capi.f90 - always the case,
+    it is not currently exposed as a setting), a (branch, point) key
+    already finalized earlier in the file can be *reopened* much later
+    by unrelated diagnostic output from exploring/confirming a special
+    point on a different, automatically-discovered branch - confirmed
+    empirically: real fort.9 output for a period-doubling point showed
+    the correct, closed-form-matching eigenvalue (-1, exactly the
+    expected multiplier at a period-doubling bifurcation) in the first
+    (contiguous) group of blocks for its key, and an unrelated, wrong
+    value in a second group for the exact same key thousands of lines
+    later. Once a key's contiguous run ends (a line for a different
+    key is seen), that key is treated as closed - a later reappearance
+    starts a fresh entry that is tracked separately and never
+    overwrites the closed value.
 
     Returns {} if path does not exist (Auto-07p does not write fort.9
     at all when settings["iid"] is left at its default, 0) or contains
@@ -1086,6 +1106,8 @@ def _parse_fort9_blocks(path, line_pattern):
         lines = fort9_file.readlines()
 
     values_by_index_by_point = {}
+    closed_point_keys = set()
+    active_point_key = None
     for line in lines:
         match = line_pattern.match(line)
         if match is None:
@@ -1096,6 +1118,14 @@ def _parse_fort9_blocks(path, line_pattern):
         real_part = float(match.group(4))
         imaginary_part = float(match.group(5))
         point_key = (branch_number, point_number)
+
+        if point_key != active_point_key:
+            if active_point_key is not None:
+                closed_point_keys.add(active_point_key)
+            active_point_key = point_key
+        if point_key in closed_point_keys:
+            continue
+
         values_by_index_by_point.setdefault(point_key, {})[index] = complex(
             real_part, imaginary_part
         )
@@ -1109,10 +1139,23 @@ def _parse_fort9_blocks(path, line_pattern):
 def parse_fort9_eigenvalues(path):
     """Reads an Auto-07p fort.9 file and returns a dict mapping each
     computed point's (branch_number, point_number) to the tuple of
-    complex eigenvalues Auto-07p reported for it there (see
-    bifpy.results.SolutionPoint.eigenvalues) - present for every
-    point of an algebraic or equilibrium continuation, not just
-    labeled ones, whenever settings["iid"] was at least 1.
+    complex eigenvalues Auto-07p reported for it there - present for
+    every point of an algebraic or equilibrium continuation (see
+    bifpy.results.SolutionPoint.eigenvalues), not just labeled ones,
+    whenever settings["iid"] was at least 1.
+
+    Auto-07p's own PRINTEIG (equilibrium.f90) writes this same
+    "Eigenvalue" block for a map continuation (IPS_MAP) too, one call
+    site shared with equilibria (maps.f90's PVLSDS calls it directly)
+    - the values there are the map's own multipliers (the eigenvalues
+    of its Jacobian, already converted back out of the log-space
+    Auto-07p internally uses to test their stability against the unit
+    circle - see maps.f90's PVLSDS, specifically EVV(:)=EXP(EV(:))
+    right before the PRINTEIG call - so no further conversion is
+    needed on bifpy's side). bifpy._process._attach_fort9_data calls
+    this same function for both problem types, attaching the result to
+    SolutionPoint.eigenvalues for equilibria and
+    SolutionPoint.map_multipliers for maps.
 
     path is the filesystem path to the fort.9 file to read (a string
     or a pathlib.Path) - see _parse_fort9_blocks for what happens if
@@ -1136,29 +1179,41 @@ def parse_fort9_floquet_multipliers(path):
     return _parse_fort9_blocks(path, _MULTIPLIER_LINE_PATTERN)
 
 
-def attach_fort9_data(continuation_result, eigenvalues_by_point=None, floquet_multipliers_by_point=None):
+def attach_fort9_data(
+    continuation_result,
+    eigenvalues_by_point=None,
+    floquet_multipliers_by_point=None,
+    map_multipliers_by_point=None,
+):
     """Returns a new bifpy.results.ContinuationResult, equivalent to
-    continuation_result but with each SolutionPoint's eigenvalues
-    and/or floquet_multipliers fields set from
-    eigenvalues_by_point/floquet_multipliers_by_point (see
-    parse_fort9_eigenvalues/parse_fort9_floquet_multipliers), keyed by
-    each point's own (branch_number, point_number) - for every point
-    those dicts have data for, not just labeled ones, unlike
+    continuation_result but with each SolutionPoint's eigenvalues,
+    floquet_multipliers and/or map_multipliers fields set from
+    eigenvalues_by_point/floquet_multipliers_by_point/map_multipliers_by_point
+    (see parse_fort9_eigenvalues/parse_fort9_floquet_multipliers, both
+    of which also supply map_multipliers_by_point - see
+    bifpy._process._attach_fort9_data, which reuses
+    parse_fort9_eigenvalues for maps since Auto-07p writes the same
+    "Eigenvalue" fort.9 blocks for both problem types), keyed by each
+    point's own (branch_number, point_number) - for every point those
+    dicts have data for, not just labeled ones, unlike
     attach_algebraic_data/attach_periodic_orbits above.
 
-    Either argument may be left as None (or {}) - a run only ever
-    populates one of the two (an algebraic/equilibrium continuation
-    never has Floquet multipliers; a periodic-orbit continuation never
-    has eigenvalues), so bifpy._process.run_continuation and
-    restart_continuation only ever pass the one that applies.
+    Any argument may be left as None (or {}) - a run only ever
+    populates one of the three (an algebraic/equilibrium continuation
+    never has Floquet or map multipliers; a periodic-orbit continuation
+    never has eigenvalues or map multipliers; a map continuation never
+    has eigenvalues or Floquet multipliers), so
+    bifpy._process.run_continuation and restart_continuation only ever
+    pass the one that applies.
 
-    continuation_result and the two dicts are left unmodified -
-    bifpy.results objects are immutable, so this builds and returns a
-    new ContinuationResult rather than changing the one passed in.
+    continuation_result and the dicts are left unmodified - bifpy.results
+    objects are immutable, so this builds and returns a new
+    ContinuationResult rather than changing the one passed in.
     """
     eigenvalues_by_point = eigenvalues_by_point or {}
     floquet_multipliers_by_point = floquet_multipliers_by_point or {}
-    if not eigenvalues_by_point and not floquet_multipliers_by_point:
+    map_multipliers_by_point = map_multipliers_by_point or {}
+    if not eigenvalues_by_point and not floquet_multipliers_by_point and not map_multipliers_by_point:
         return continuation_result
 
     new_branches = []
@@ -1168,9 +1223,13 @@ def attach_fort9_data(continuation_result, eigenvalues_by_point=None, floquet_mu
             point_key = (point.branch_number, point.point_number)
             eigenvalues = eigenvalues_by_point.get(point_key)
             floquet_multipliers = floquet_multipliers_by_point.get(point_key)
-            if eigenvalues is not None or floquet_multipliers is not None:
+            map_multipliers = map_multipliers_by_point.get(point_key)
+            if eigenvalues is not None or floquet_multipliers is not None or map_multipliers is not None:
                 point = dataclasses.replace(
-                    point, eigenvalues=eigenvalues, floquet_multipliers=floquet_multipliers,
+                    point,
+                    eigenvalues=eigenvalues,
+                    floquet_multipliers=floquet_multipliers,
+                    map_multipliers=map_multipliers,
                 )
             new_points.append(point)
         new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
