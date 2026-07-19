@@ -23,7 +23,7 @@ import math
 
 import pytest
 
-from bifpy import _capi, _process
+from bifpy import _capi, _process, results
 
 _STARTING_ANGULAR_FREQUENCY = 1.0
 
@@ -90,11 +90,27 @@ def test_periodic_orbit_continuation_follows_exact_circle():
         # Auto-07p at the end of the fort.7 line rather than
         # alongside the first one, which a previous version of
         # bifpy._parsing silently dropped entirely for exactly this
-        # reason (fixed after Balbir noticed all-"nan" periods in
-        # examples/02_periodic_orbit_continuation.py's output).
+        # reason (an all-"nan" period column was observed in
+        # examples/02_periodic_orbit_continuation.py's output, which
+        # is what led to this being fixed).
         assert len(point.parameters) == len(icu)
         period_from_parameters = point.parameters[1]
         assert math.isclose(period_from_parameters, 2 * math.pi / omega, rel_tol=1e-6)
+
+        # This orbit (x^2 + y^2 = 1 in a rotating frame with positive
+        # radial growth outside and decay inside the unit circle) is
+        # stable for every omega - see bifpy.results.SolutionPoint's
+        # note on Auto-07p's own sign convention for point_number for
+        # why this needs its own check.
+        assert point.stability == results.Stability.STABLE
+
+        # Auto-07p also writes branch_number negative, unconditionally,
+        # for every point of a periodic orbit's branch - a bookkeeping
+        # tag unrelated to stability (see the "Note on Auto-07p's own
+        # sign convention" paragraph on SolutionPoint.branch_number).
+        # bifpy must not expose that as this branch's actual number.
+        assert point.point_number > 0
+    assert branch.branch_number > 0
 
     labeled_points = branch.labeled_points
     assert len(labeled_points) >= 2

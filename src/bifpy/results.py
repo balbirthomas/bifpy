@@ -163,6 +163,45 @@ class PointType(enum.Enum):
     points (see also RESONANCE_1_1, RESONANCE_1_2, RESONANCE_1_3)."""
 
 
+class Stability(enum.Enum):
+    """Whether a computed point is dynamically stable: whether a
+    system started very close to it would stay close to it (STABLE)
+    or move away (UNSTABLE).
+
+    Auto-07p determines this from the eigenvalues of the Jacobian, for
+    an equilibrium, or the Floquet multipliers, for a periodic orbit
+    (see SolutionPoint.stability) - a point is STABLE exactly when
+    every one of these indicates stability. Not every problem type has
+    an associated notion of stability at all: an algebraic system, for
+    example, is just an equation, with no dynamics to be stable or
+    unstable - see NOT_EVALUATED.
+
+    This is deliberately a three-valued enum rather than a plain
+    True/False value. A plain boolean would need to answer some
+    question when stability was never evaluated in the first place,
+    and both plausible answers (True or False) would silently claim
+    something Auto-07p never actually determined. Because an enum
+    member is not itself boolean-shaped, code like
+    "if point.stability:" does not read as a natural thing to write
+    the way "if point.is_stable:" would - compare
+    "if point.stability == Stability.STABLE:" instead, which is
+    unambiguous by construction.
+    """
+
+    STABLE = enum.auto()
+    """Every eigenvalue/Floquet multiplier indicates stability."""
+
+    UNSTABLE = enum.auto()
+    """At least one eigenvalue/Floquet multiplier indicates
+    instability."""
+
+    NOT_EVALUATED = enum.auto()
+    """Auto-07p does not compute stability for this problem type (for
+    example, an algebraic system, which has no associated dynamics).
+    This is not the same as UNSTABLE - it means the question was never
+    asked, not that the answer was no."""
+
+
 @dataclasses.dataclass(frozen=True)
 class PeriodicOrbit:
     """The full computed shape of one periodic orbit: the values of a
@@ -227,18 +266,35 @@ class SolutionPoint:
 
     branch_number: int
     """Which solution branch this point belongs to, exactly as
-    Auto-07p numbered it. This is an identifier Auto-07p assigns, not
+    Auto-07p numbered it (always a positive whole number - see the
+    note on sign below). This is an identifier Auto-07p assigns, not
     a position in an array - see ContinuationResult for how branches
-    are grouped."""
+    are grouped.
+
+    Note on Auto-07p's own sign convention: in Auto-07p's raw output
+    files, this number is written negative for every point of a
+    periodic orbit's branch, unconditionally - a bookkeeping tag
+    identifying the branch as a periodic-orbit branch, unrelated to
+    stability (see stability below for that). bifpy always reports
+    the plain positive value here; it does not carry that tag through,
+    since it is not itself meaningful data about this point."""
 
     point_number: int
-    """This point's position within its branch, as a whole number
-    counting from 1, exactly as Auto-07p numbered it (its own "PT"
-    column). Like branch_number, this is one of Auto-07p's own
-    identifiers, not 0-indexed like parameters and state below -
-    keeping Auto-07p's own numbering here makes it possible to
-    cross-reference Auto-07p's raw output files directly, for example
-    while debugging."""
+    """This point's position within its branch, as a positive whole
+    number counting from 1, exactly as Auto-07p numbered it (its own
+    "PT" column - see the note on sign below). Like branch_number,
+    this is one of Auto-07p's own identifiers, not 0-indexed like
+    parameters and state below - keeping Auto-07p's own numbering here
+    makes it possible to cross-reference Auto-07p's raw output files
+    directly, for example while debugging.
+
+    Note on Auto-07p's own sign convention: in Auto-07p's raw output
+    files, this number is written negative to indicate that this point
+    is stable (see stability below), for problem types where Auto-07p
+    evaluates stability at all. bifpy always reports the plain
+    positive value here and surfaces the stability information itself
+    through the separate stability field, rather than asking every
+    reader to know and check this sign convention themselves."""
 
     point_type: PointType
     """What kind of point this is."""
@@ -277,6 +333,15 @@ class SolutionPoint:
     own manual calls this a "solution measure"; by default it is the
     solution's L2-norm, i.e. the square root of the sum of the
     squares of the values in state."""
+
+    stability: Stability = Stability.NOT_EVALUATED
+    """Whether this point is dynamically stable - see the Stability
+    enum for what each value means and why this is not a plain
+    True/False value. Auto-07p itself only ever reports whether every
+    eigenvalue/Floquet multiplier was stable, not the individual
+    values - see docs/TODO.md for why bifpy does not yet parse
+    Auto-07p's fort.9, which does have the individual values, for a
+    labeled point."""
 
     periodic_orbit: PeriodicOrbit | None = None
     """The full computed shape of this point's periodic orbit - its

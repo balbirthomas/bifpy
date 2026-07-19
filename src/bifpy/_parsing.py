@@ -33,6 +33,19 @@ from bifpy import _capi, results
 # prefix - see Auto-07p's manual, "Output Files" chapter.
 _METADATA_LINE_PREFIX = "   0"
 
+# The Auto-07p problem types (its IPS constant) for which Auto-07p
+# evaluates stability at all - traced directly from the source: the
+# equilibria family (ae.f90's STPLAE: ABS(IPS)==1 .OR. IPS==11) and
+# the periodic-orbit/general-BVP family (bvp.f90's STPLBV: IPS==2
+# .OR. IPS==7 .OR. IPS==12). Every other problem type - including
+# algebraic systems, IPS=0 - has no associated notion of stability at
+# all (see bifpy.results.Stability.NOT_EVALUATED). bifpy currently
+# only implements IPS 0, 1 and 2, but this set is written to match
+# Auto-07p's own rule in full, not just the subset bifpy supports
+# today, so it does not need revisiting as more problem types are
+# added.
+_STABILITY_AWARE_IPS_VALUES = frozenset({-1, 1, 2, 7, 11, 12})
+
 # Auto-07p's own function LBTYPE (fortran/src/support.f90) maps a raw
 # numeric point-type code onto one of a small set of short labels
 # (e.g. "BP", "LP"). This dictionary is bifpy's equivalent, mapping
@@ -154,13 +167,38 @@ def _count_state_columns(header_line: str) -> int:
     return len(re.findall(r"U\(\d+\)", header_line))
 
 
-def _parse_point_line(line: str, state_count: int) -> results.SolutionPoint:
+def _stability_is_evaluated(lines: list[str]) -> bool:
+    """Returns whether Auto-07p evaluates stability at all for this
+    run, by reading the problem type (IPS) out of fort.7's own
+    metadata lines and checking it against
+    _STABILITY_AWARE_IPS_VALUES.
+
+    lines is the full list of lines of a fort.7 file (metadata lines
+    included - this is exactly where the "IPS =" text this function
+    looks for lives).
+
+    Raises ValueError if no metadata line mentions IPS, which would
+    mean the file is not a fort.7 file bifpy recognises.
+    """
+    for line in lines:
+        match = re.search(r"IPS\s*=\s*(-?\d+)", line)
+        if match:
+            return int(match.group(1)) in _STABILITY_AWARE_IPS_VALUES
+    raise ValueError(
+        "Could not find fort.7's 'IPS =' metadata line; this does not "
+        "look like an Auto-07p fort.7 file."
+    )
+
+
+def _parse_point_line(line: str, state_count: int, stability_is_evaluated: bool) -> results.SolutionPoint:
     """Parses one data line of fort.7 (one computed point) into a
     SolutionPoint.
 
     line is the raw text of the line. state_count is how many state
     columns the line holds, as determined by _count_state_columns from
-    fort.7's header line.
+    fort.7's header line. stability_is_evaluated is whether this run's
+    problem type has stability at all, as determined by
+    _stability_is_evaluated.
 
     A data line's whitespace-separated fields are, in order: the
     branch number, the point number, the raw point type code, the
@@ -174,11 +212,22 @@ def _parse_point_line(line: str, state_count: int) -> results.SolutionPoint:
     label - every other one is printed at the end of the line, after
     the state columns, which is why this function does not simply
     read a single contiguous block of parameter values.
+
+    Auto-07p itself writes both the branch number and the point
+    number as signed values, using their sign for two entirely
+    different, unrelated purposes neither of which is really about
+    the *value* of either number - see the "Note on Auto-07p's own
+    sign convention" paragraphs on bifpy.results.SolutionPoint's
+    branch_number and point_number fields for what each sign means.
+    This function reads both meanings out (into the returned
+    SolutionPoint's stability field) and then discards the sign
+    itself, reporting plain positive numbers in branch_number and
+    point_number as their own docstrings promise.
     """
     fields = line.split()
 
-    branch_number = int(fields[0])
-    point_number = int(fields[1])
+    raw_branch_number = int(fields[0])
+    raw_point_number = int(fields[1])
     point_type_code = int(fields[2])
     label = int(fields[3])
 
@@ -194,15 +243,23 @@ def _parse_point_line(line: str, state_count: int) -> results.SolutionPoint:
 
     parameter_values = [first_parameter_value, *remaining_parameter_values]
 
+    if not stability_is_evaluated:
+        stability = results.Stability.NOT_EVALUATED
+    elif raw_point_number < 0:
+        stability = results.Stability.STABLE
+    else:
+        stability = results.Stability.UNSTABLE
+
     return results.SolutionPoint(
-        branch_number=branch_number,
-        point_number=point_number,
+        branch_number=abs(raw_branch_number),
+        point_number=abs(raw_point_number),
         point_type=_point_type_for_code(point_type_code),
         point_type_code=point_type_code,
         label=label,
         parameters=tuple(float(value) for value in parameter_values),
         state=tuple(float(value) for value in state_values),
         solution_measure=float(solution_measure),
+        stability=stability,
     )
 
 
@@ -229,12 +286,13 @@ def parse_fort7(path) -> results.ContinuationResult:
 
     header_line = _find_header_line(lines)
     state_count = _count_state_columns(header_line)
+    stability_is_evaluated = _stability_is_evaluated(lines)
 
     points = []
     for line in lines:
         if line.startswith(_METADATA_LINE_PREFIX) or not line.strip():
             continue
-        points.append(_parse_point_line(line, state_count))
+        points.append(_parse_point_line(line, state_count, stability_is_evaluated))
 
     branch_number = points[0].branch_number if points else 0
     branch = results.SolutionBranch(branch_number=branch_number, points=tuple(points))
