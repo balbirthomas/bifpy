@@ -30,7 +30,9 @@ from bifpy import _capi, _parsing, _worker
 # starting a subprocess, so a typo or an unimplemented problem type is
 # reported immediately and clearly, rather than as a less obvious
 # failure once a subprocess is already running.
-_SUPPORTED_IPS_VALUES = (_capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_PERIODIC_ORBIT)
+_SUPPORTED_IPS_VALUES = (
+    _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
+)
 
 
 class AutoError(Exception):

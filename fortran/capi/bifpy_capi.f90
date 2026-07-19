@@ -15,11 +15,11 @@
 ! bifpy_settings mirrors a subset of Auto-07p's own "AUTO constants"
 ! (see the Auto-07p manual, chapter "Description of AUTO-Constants")
 ! - only the ones relevant to the problem types bifpy currently
-! supports (Auto-07p's IPS=0, algebraic systems, and IPS=2, periodic
-! orbits of ODEs) are exposed; everything else uses the same defaults
-! Auto-07p's own front end uses for a fresh (non restart) run. This
-! will grow as bifpy adds support for more of Auto-07p's problem
-! types.
+! supports (Auto-07p's IPS=0, algebraic systems; IPS=1, equilibria of
+! ODEs; and IPS=2, periodic orbits of ODEs) are exposed; everything
+! else uses the same defaults Auto-07p's own front end uses for a
+! fresh (non restart) run. This will grow as bifpy adds support for
+! more of Auto-07p's problem types.
 module bifpy_capi
 
   use, intrinsic :: iso_c_binding
@@ -30,6 +30,7 @@ module bifpy_capi
        nmx, rl0, rl1, a0, a1, npr, mxbf, iis, iid, itmx, itnw, nwtn, jac, &
        epsl, epsu, epss, ds, dsmin, dsmax, iads, npar, ibr, lab
   use toolboxae, only: autoaep
+  use equilibrium, only: autoeq
   use periodic, only: autops
 
   implicit none
@@ -40,6 +41,7 @@ module bifpy_capi
   ! (its AUTOPARAMETERS%IPS field) - see the Auto-07p manual, chapter
   ! "Description of AUTO-Constants", section "IPS".
   integer, parameter :: IPS_ALGEBRAIC_SYSTEM = 0
+  integer, parameter :: IPS_EQUILIBRIUM = 1
   integer, parameter :: IPS_PERIODIC_ORBIT = 2
 
   type, bind(c) :: bifpy_settings
@@ -205,6 +207,8 @@ contains
     select case (settings%ips)
     case (IPS_ALGEBRAIC_SYSTEM)
        call autoaep(ap, icp, icu)
+    case (IPS_EQUILIBRIUM)
+       call autoeq(ap, icp, icu)
     case (IPS_PERIODIC_ORBIT)
        call autops(ap, icp, icu)
     case default

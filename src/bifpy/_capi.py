@@ -27,6 +27,7 @@ NPARX = 36
 # in fortran/capi/bifpy_capi.f90 - use these rather than the bare
 # numbers when building a BifpySettings.
 IPS_ALGEBRAIC_SYSTEM = 0
+IPS_EQUILIBRIUM = 1
 IPS_PERIODIC_ORBIT = 2
 
 # Auto-07p's reserved parameter index for a periodic orbit's period
