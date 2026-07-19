@@ -65,10 +65,12 @@ from bifpy._capi import (
     IPS_GENERAL_BVP,
     IPS_MAP,
     IPS_PERIODIC_ORBIT,
+    IPS_TIME_INTEGRATION,
     ISW_HOPF_TO_PERIODIC_ORBIT,
     ISW_SPECIAL_POINT_LOCUS,
     MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED,
     PERIOD_PARAMETER_INDEX_1_BASED,
+    TIME_PARAMETER_INDEX_1_BASED,
 )
 from bifpy._process import AutoError, restart_continuation, run_continuation
 from bifpy.results import (
@@ -91,10 +93,12 @@ __all__ = [
     "IPS_MAP",
     "IPS_PERIODIC_ORBIT",
     "IPS_GENERAL_BVP",
+    "IPS_TIME_INTEGRATION",
     "ISW_SPECIAL_POINT_LOCUS",
     "ISW_HOPF_TO_PERIODIC_ORBIT",
     "PERIOD_PARAMETER_INDEX_1_BASED",
     "MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED",
+    "TIME_PARAMETER_INDEX_1_BASED",
     "PointType",
     "Stability",
     "Tangent",

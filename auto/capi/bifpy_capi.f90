@@ -15,10 +15,10 @@
 ! bifpy_settings mirrors a subset of Auto-07p's own "AUTO constants"
 ! (see the Auto-07p manual, chapter "Description of AUTO-Constants")
 ! - only the ones relevant to the problem types bifpy currently
-! supports (Auto-07p's IPS=-1, fixed points of discrete dynamical
-! systems (maps); IPS=0, algebraic systems; IPS=1, equilibria of
-! ODEs; IPS=2, periodic orbits of ODEs; and IPS=4, general boundary
-! value problems) are exposed; everything
+! supports (Auto-07p's IPS=-2, time integration; IPS=-1, fixed points
+! of discrete dynamical systems (maps); IPS=0, algebraic systems;
+! IPS=1, equilibria of ODEs; IPS=2, periodic orbits of ODEs; and
+! IPS=4, general boundary value problems) are exposed; everything
 ! else uses the same defaults Auto-07p's own front end uses for a
 ! fresh (non restart) run. This will grow as bifpy adds support for
 ! more of Auto-07p's problem types.
@@ -43,6 +43,7 @@ module bifpy_capi
   use periodic, only: autops
   use maps, only: autods
   use toolboxbv, only: autobvp
+  use timeint, only: autoti
   use io, only: findlb
   use support, only: autostop
 
@@ -53,6 +54,7 @@ module bifpy_capi
   ! Auto-07p's own numeric code for each problem type bifpy supports
   ! (its AUTOPARAMETERS%IPS field) - see the Auto-07p manual, chapter
   ! "Description of AUTO-Constants", section "IPS".
+  integer, parameter :: IPS_TIME_INTEGRATION = -2
   integer, parameter :: IPS_MAP = -1
   integer, parameter :: IPS_ALGEBRAIC_SYSTEM = 0
   integer, parameter :: IPS_EQUILIBRIUM = 1
@@ -159,6 +161,8 @@ contains
        call autods(ap, icp, icu)
     case (IPS_GENERAL_BVP)
        call autobvp(ap, icp, icu)
+    case (IPS_TIME_INTEGRATION)
+       call autoti(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -252,6 +256,8 @@ contains
        call autods(ap, icp, icu)
     case (IPS_GENERAL_BVP)
        call autobvp(ap, icp, icu)
+    case (IPS_TIME_INTEGRATION)
+       call autoti(ap, icp, icu)
     case default
        status = 1
        deallocate(icp)
@@ -309,6 +315,15 @@ contains
     ! here) - so, for maps only, ap%npar must be widened to at least
     ! 11 itself, or that write would run past the end of the array.
     if (settings%ips == IPS_MAP) ap%npar = max(ap%npar, 11)
+    ! Same reasoning as the IPS_MAP case just above, for a different
+    ! reserved slot: AUTOTI (auto/src/timeint.f90) unconditionally
+    ! sets ICP(1)=14 itself, overwriting whatever icu the caller
+    ! passed in - Auto-07p's own reserved "integration time" parameter
+    ! for this problem type (see the manual's "Description of AUTO-
+    ! Constants", PAR reservation table, IPS=-2's own entry) - so
+    ! ap%npar must be widened to at least 14 regardless of what icu
+    ! itself contains, the same out-of-bounds-write risk maps have.
+    if (settings%ips == IPS_TIME_INTEGRATION) ap%npar = max(ap%npar, 14)
     ap%nrev = 0
     ap%ibr = 0
     ap%lab = 0

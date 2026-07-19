@@ -26,6 +26,7 @@ NPARX = 36
 # supports (its AUTOPARAMETERS%IPS field), matching the IPS_* constants
 # in auto/capi/bifpy_capi.f90 - use these rather than the bare
 # numbers when building a BifpySettings.
+IPS_TIME_INTEGRATION = -2
 IPS_MAP = -1
 IPS_ALGEBRAIC_SYSTEM = 0
 IPS_EQUILIBRIUM = 1
@@ -53,6 +54,20 @@ MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED = 11
 # include PERIOD_PARAMETER_INDEX_1_BASED for the period to vary during
 # continuation, which it does in almost every periodic-orbit run.
 PERIOD_PARAMETER_INDEX_1_BASED = 11
+
+# Auto-07p's reserved parameter index for the current integration time
+# in a time integration run (IPS_TIME_INTEGRATION) - see the manual's
+# "Description of AUTO-Constants", PAR reservation table, IPS=-2's own
+# entry ("the integration time is stored in PAR(14)"), and
+# auto/src/timeint.f90's AUTOTI, which unconditionally sets ICP(1)=14
+# itself regardless of what icu the caller passes in - so a time-
+# integration model's icu must be exactly [TIME_PARAMETER_INDEX_1_BASED],
+# and settings["npar"] must be at least this value even if the model
+# itself has fewer problem parameters of its own (see
+# auto/capi/bifpy_capi.f90's build_autoparameters, which enforces this
+# floor defensively regardless, the same protection
+# MAP_ITERATION_COUNT_PARAMETER_INDEX_1_BASED above needs).
+TIME_PARAMETER_INDEX_1_BASED = 14
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to

@@ -40,6 +40,7 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `hopf_branch_switching.py` | *(none, cf. `ab`)* | Same Hopf-to-periodic-orbit branch-switch feature as `ab`, different (textbook) model |
 | `logistic_map_period_doubling.py` | `log` | Direct port - same model and phenomenon (the period-doubling route to chaos) as the real demo |
 | `bratu_equation_fold_continuation.py` | `exp` | Direct port - same model (Bratu's equation), boundary conditions, and settings as the real demo |
+| `time_integration_stationary_solution.py` | `ivp` | Direct port - same model, parameters, and starting point as the real demo |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -52,11 +53,13 @@ listed here as tractable incremental work, not requiring new
 problem-type research first.
 
 **Already-supported problem types** (algebraic, equilibrium, periodic
-orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4):
+orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
+integration - `IPS` -2):
 `ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
 above), `enz`, `fhn`, `lrz`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
 `pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
-`lor`, `pen`, `log` (ported above), `exp` (ported above)
+`lor`, `pen`, `log` (ported above), `exp` (ported above), `ivp`
+(ported above)
 
 **General boundary value problems** (`IPS` 4/7), not yet ported
 (problem type now supported for `IPS=4` - plain BVP; `IPS=7`, BVP with
@@ -66,8 +69,13 @@ fold/branch-point-locus continuation, are not yet verified): `bvp`,
 `non`, `obv`, `ph1`, `pvl`, `r3b`, `spb`, `sspg`, `stw`, `tim`, `um2`,
 `um3`
 
-**HomCont** (`IPS` 9) - needs new problem-type support: `cir`, `fhh`,
-`fnb`, `kdv`, `kpr`, `mtn`, `rev`, `san`, `she`
+**HomCont** (`IPS` 9) - needs new problem-type support, and
+substantially more of it than the other families above (its own
+settings-injection mechanism, not just new `bifpy_settings` fields, and
+most demos need a multi-stage chained continuation to reach a genuine
+homoclinic/heteroclinic orbit - see `docs/TODO.md` for the research
+behind this): `cir`, `fhh`, `fnb`, `kdv`, `kpr`, `mtn`, `rev`, `san`,
+`she`
 
 **Maps** (`IPS` -1), not yet ported (problem type now supported):
 `dd2`, `hen`
@@ -76,9 +84,6 @@ fold/branch-point-locus continuation, are not yet verified): `bvp`,
 support: `bru`, `pd1`, `pd2` (also `wav`'s later runs)
 
 **Optimization** (`IPS` 5/15) - needs new problem-type support: `opt`
-
-**Time integration** (`IPS` -2) - needs new problem-type support:
-`ivp`
 
 `c2c`, `p2c` and `snh` have no constants file in the reference clone
 and have not been investigated yet.

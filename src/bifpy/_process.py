@@ -37,7 +37,7 @@ from bifpy import _capi, _parsing, _worker
 # failure once a subprocess is already running.
 _SUPPORTED_IPS_VALUES = (
     _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
-    _capi.IPS_GENERAL_BVP,
+    _capi.IPS_GENERAL_BVP, _capi.IPS_TIME_INTEGRATION,
 )
 
 # The problem types restart_continuation supports - the same three
