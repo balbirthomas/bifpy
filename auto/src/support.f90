@@ -922,7 +922,7 @@ CONTAINS
     ! library in a dedicated subprocess and relies on a non-zero exit
     ! status to detect that AUTOSTOP (an unrecoverable Auto-07p error)
     ! was reached, so it can be reported to the caller as an error
-    ! instead of misread as success. See fortran/patches/support.f90.patch.
+    ! instead of misread as success. See auto/patches/support.f90.patch.
     STOP 1
   END SUBROUTINE AUTOSTOP
 

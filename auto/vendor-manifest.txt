@@ -1,0 +1,66 @@
+# Vendor manifest for the auto/update script.
+#
+# Each non-blank, non-comment line lists one file to copy from the
+# upstream auto-07p repository (at the commit pinned in
+# UPSTREAM_COMMIT) into this repository:
+#
+#   <path in upstream auto-07p repo>    <path in this repo>
+#
+# Both paths are whitespace-separated. The upstream path is relative
+# to the root of the auto-07p repository. The local path is relative
+# to the root of *this* repository (not to auto/), since some
+# destinations (bin/) currently live outside auto/.
+#
+# See auto/README.md for how to add, remove or update entries.
+
+# Fortran modules compiled into libbifpy.so
+src/ae.f90                 auto/src/ae.f90
+src/auto_constants.f90     auto/src/auto_constants.f90
+src/bvp.f90                auto/src/bvp.f90
+src/equilibrium.f90        auto/src/equilibrium.f90
+src/f2003.f90               auto/src/f2003.f90
+src/floquet.f90             auto/src/floquet.f90
+src/homcont.f90             auto/src/homcont.f90
+src/interfaces.f90          auto/src/interfaces.f90
+src/io.f90                  auto/src/io.f90
+src/maps.f90                auto/src/maps.f90
+src/mesh.f90                auto/src/mesh.f90
+src/nompi.f90                auto/src/nompi.f90
+src/optimization.f90        auto/src/optimization.f90
+src/parabolic.f90           auto/src/parabolic.f90
+src/periodic.f90            auto/src/periodic.f90
+src/solvebv.f90             auto/src/solvebv.f90
+src/support.f90             auto/src/support.f90
+src/timeint.f90             auto/src/timeint.f90
+src/toolboxae.f90           auto/src/toolboxae.f90
+src/toolboxbv.f90           auto/src/toolboxbv.f90
+src/user_c.f90               auto/src/user_c.f90
+util/utility.f90            auto/src/utility.f90
+
+# Headers
+include/auto.h               auto/include/auto.h
+include/fcon.h                auto/include/fcon.h
+src/interfaces.h             auto/include/interfaces.h
+
+# Third party numerical dependencies
+src/blas.f                  auto/depends/blas.f
+src/lapack.f                 auto/depends/lapack.f
+
+# bin/ - Auto-07p's own CLI programs and file utilities. These are not
+# used by bifpy (which talks to libbifpy.so directly through ctypes)
+# and are pending removal from this repository; trim these lines when
+# that happens.
+src/main.f90                bin/auto.f90
+src/fcon.f                   bin/fcon.f
+util/autlab.f90              bin/autlab.f90
+util/deletelp.f90            bin/deletelp.f90
+util/double.f90              bin/double.f90
+util/keepbp.f90              bin/keepbp.f90
+util/keeplp.f90              bin/keeplp.f90
+util/keepsp.f90              bin/keepsp.f90
+util/keepuz.f90              bin/keepuz.f90
+util/listlabels.f90          bin/listlabels.f90
+util/reduce.f90              bin/reduce.f90
+util/relabel.f90             bin/relabel.f90
+util/triple.f90              bin/triple.f90
+util/zero.f90                bin/zero.f90

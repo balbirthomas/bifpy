@@ -1,7 +1,7 @@
 """Runs an Auto-07p continuation in a dedicated subprocess.
 
 Auto-07p can terminate its host process outright on certain
-unrecoverable errors (see fortran/patches/support.f90.patch), which
+unrecoverable errors (see auto/patches/support.f90.patch), which
 would be unacceptable if libbifpy.so were loaded directly into a
 user's own Python session: one mistake in a model definition could
 silently end their interactive session, with no Python exception to
@@ -25,7 +25,7 @@ import tempfile
 
 from bifpy import _capi, _parsing, _worker
 
-# The problem types bifpy's Fortran shim (fortran/capi/bifpy_capi.f90)
+# The problem types bifpy's Fortran shim (auto/capi/bifpy_capi.f90)
 # actually implements. Checked against settings["ips"] before ever
 # starting a subprocess, so a typo or an unimplemented problem type is
 # reported immediately and clearly, rather than as a less obvious

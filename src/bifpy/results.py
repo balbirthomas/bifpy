@@ -209,7 +209,7 @@ class PeriodicOrbit:
     cycle, together with the cycle's period.
 
     Continuing a family of periodic orbits (see bifpy._parsing and
-    fortran/capi/bifpy_capi.f90's IPS_PERIODIC_ORBIT) is unlike
+    auto/capi/bifpy_capi.f90's IPS_PERIODIC_ORBIT) is unlike
     continuing a family of algebraic solutions in one important way:
     each point along the branch is not a single value, but an entire
     periodic orbit, so Auto-07p only keeps the full shape of an orbit

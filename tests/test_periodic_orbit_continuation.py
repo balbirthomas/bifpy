@@ -2,7 +2,7 @@
 starting a periodic orbit from a user-supplied guess (rather than
 Auto-07p's other way of starting one, automatically switching onto it
 from a previously-computed Hopf bifurcation point, which bifpy does
-not support yet - see fortran/capi/bifpy_capi.f90), the mesh-based
+not support yet - see auto/capi/bifpy_capi.f90), the mesh-based
 "normalized_time" convention in the model's stpnt callback, and the
 bifpy._parsing.parse_fort8/attach_periodic_orbits path that recovers a
 labeled point's full orbit shape.
@@ -52,7 +52,7 @@ def _stpnt(state, parameters, normalized_time):
 def _default_settings():
     """A reasonable set of Auto-07p settings for this test, following
     Auto-07p's own front end's defaults wherever this test does not
-    need to override one - see fortran/capi/bifpy_capi.f90 for what
+    need to override one - see auto/capi/bifpy_capi.f90 for what
     each field means.
     """
     return dict(

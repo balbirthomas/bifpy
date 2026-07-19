@@ -1,5 +1,5 @@
 """End-to-end test of the algebraic-system continuation path: the
-bind(c) shim in fortran/capi/bifpy_capi.f90, the Python callback
+bind(c) shim in auto/capi/bifpy_capi.f90, the Python callback
 trampolines in bifpy._worker, the subprocess isolation in
 bifpy._process, and the fort.7 parser in bifpy._parsing, driving
 Auto-07p's actual continuation algorithm on a model with a known
@@ -30,7 +30,7 @@ def _stpnt(state, parameters, normalized_time):
 def _default_settings():
     """A reasonable set of Auto-07p settings for this test, following
     Auto-07p's own front end's defaults wherever this test does not
-    need to override one - see fortran/capi/bifpy_capi.f90 for what
+    need to override one - see auto/capi/bifpy_capi.f90 for what
     each field means.
     """
     return dict(

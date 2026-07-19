@@ -18,7 +18,7 @@ def test_fortran_library_is_bundled_and_loadable():
     assert library_path.exists()
 
     library = ctypes.CDLL(str(library_path))
-    # "user" is the bind(c) struct (defined in fortran/src/user_c.f90)
+    # "user" is the bind(c) struct (defined in auto/src/user_c.f90)
     # holding the model callback function pointers. bifpy sets its
     # fields to register Python functions as an Auto-07p model.
     # Looking it up here confirms this hook survived the build.

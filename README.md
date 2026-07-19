@@ -25,7 +25,7 @@ This project is under active development and not yet ready for use.
 ## Repository layout
 
 - `src/bifpy/` - the Python package.
-- `fortran/` - the vendored Auto-07p Fortran engine (`src/`, `include/`,
+- `auto/` - the vendored Auto-07p Fortran engine (`src/`, `include/`,
   `depends/`), plus `capi/`, the `bind(c)` shim written for this
   project that gives bifpy's `ctypes` layer a C-ABI-safe entry point
   into it. `update` refreshes the vendored code from an upstream
@@ -39,5 +39,5 @@ This project is under active development and not yet ready for use.
 pip install -e .
 ```
 
-compiles the vendored Fortran engine (via `fortran/Makefile`) and
+compiles the vendored Fortran engine (via `auto/Makefile`) and
 installs bifpy in editable mode.

@@ -77,7 +77,7 @@ contains
   ! Runs a continuation of the problem type named by settings%ips
   ! (one of the IPS_* parameters above) using the model callbacks
   ! already registered in user_c's `user` struct (see
-  ! fortran/src/user_c.f90), and writes its results using Auto-07p's
+  ! auto/src/user_c.f90), and writes its results using Auto-07p's
   ! normal output files (fort.7, fort.8, fort.9) in the current
   ! working directory.
   !
@@ -93,7 +93,7 @@ contains
   ! that is needed - there is no dependency on a previous run, and no
   ! restart file is read. In particular, for periodic orbits, this
   ! means the model's stpnt callback must supply an approximate guess
-  ! for the whole shape of the orbit itself (see fortran/src/user_c.f90
+  ! for the whole shape of the orbit itself (see auto/src/user_c.f90
   ! and bifpy._worker for how stpnt's "t" argument sweeps across one
   ! period for this problem type) - bifpy does not yet support
   ! Auto-07p's other way of starting a periodic orbit continuation,
@@ -104,7 +104,7 @@ contains
   ! run completed without Auto-07p reaching an unrecoverable error. On
   ! an unrecoverable error, Auto-07p calls AUTOSTOP(), which
   ! terminates the process immediately (see
-  ! fortran/patches/support.f90.patch) - bifpy always runs this
+  ! auto/patches/support.f90.patch) - bifpy always runs this
   ! library in its own subprocess so this cannot affect the caller,
   ! and treats a non-zero exit status from that subprocess as such an
   ! error.
@@ -259,11 +259,11 @@ contains
   ! sync. bifpy instead builds an AUTOPARAMETERS value directly and
   ! never touches the module-level scalars at all - discovered by
   ! finding a real, if mostly cosmetic, bug: fort.8's header line
-  ! (written by WRTBV8 in fortran/src/bvp.f90) reads NDIM and IPS from
+  ! (written by WRTBV8 in auto/src/bvp.f90) reads NDIM and IPS from
   ! these module-level scalars, which were silently left at their
   ! default of 0 rather than the actual problem being run. This
   ! subroutine keeps them in sync with ap, to avoid this whole class
-  ! of bug for every field STHD (fortran/src/io.f90) and WRTBV8 read
+  ! of bug for every field STHD (auto/src/io.f90) and WRTBV8 read
   ! this way, not just the one that happened to be noticed first.
   subroutine sync_constants_scalars(ap)
     type(autoparameters), intent(in) :: ap

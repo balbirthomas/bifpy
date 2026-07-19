@@ -2,14 +2,14 @@
 docs/TODO.md
 
 # Fortran build artifacts
-fortran/src/*.o
-fortran/src/*.mod
-fortran/depends/*.o
-fortran/capi/*.o
-fortran/lib/
+auto/src/*.o
+auto/src/*.mod
+auto/depends/*.o
+auto/capi/*.o
+auto/lib/
 
-# fortran/update's cache of the upstream auto-07p repository
-fortran/.upstream-cache/
+# auto/update's cache of the upstream auto-07p repository
+auto/.upstream-cache/
 
 # Python build/packaging artifacts
 __pycache__/

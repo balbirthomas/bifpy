@@ -46,7 +46,7 @@ _METADATA_LINE_PREFIX = "   0"
 # added.
 _STABILITY_AWARE_IPS_VALUES = frozenset({-1, 1, 2, 7, 11, 12})
 
-# Auto-07p's own function LBTYPE (fortran/src/support.f90) maps a raw
+# Auto-07p's own function LBTYPE (auto/src/support.f90) maps a raw
 # numeric point-type code onto one of a small set of short labels
 # (e.g. "BP", "LP"). This dictionary is bifpy's equivalent, mapping
 # each such code directly to a bifpy.results.PointType. It was built
@@ -108,7 +108,7 @@ _POINT_TYPE_BY_CODE = {
 def _point_type_for_code(type_code: int) -> results.PointType:
     """Returns the PointType matching Auto-07p's raw numeric point
     type code, exactly as Auto-07p's own LBTYPE function
-    (fortran/src/support.f90) would classify it.
+    (auto/src/support.f90) would classify it.
 
     type_code is the integer to look up - Auto-07p's fort.7 "TY"
     column value for one computed point.
@@ -156,7 +156,7 @@ def _count_state_columns(header_line: str) -> int:
     manual) appear in header_line, fort.7's column header line.
 
     This only works because bifpy always leaves Auto-07p's IPLT
-    constant at its default of 0 (see fortran/capi/bifpy_capi.f90) -
+    constant at its default of 0 (see auto/capi/bifpy_capi.f90) -
     under any other IPLT value, the summary column found by
     _parse_point_line below (currently always assumed to be "L2-NORM")
     could itself be named "MAX U(n)" or similar, indistinguishable
@@ -315,7 +315,7 @@ def _read_fort8_record(lines, start_line_index):
 
     A record is a header line followed by exactly as many further
     lines as the header's own "NROWPR" field says (see WRTBV8's
-    documentation comment in fortran/src/bvp.f90 for the full format -
+    documentation comment in auto/src/bvp.f90 for the full format -
     this function only reads the two parts of it bifpy currently
     needs, ignoring the rest):
 
@@ -329,7 +329,7 @@ def _read_fort8_record(lines, start_line_index):
       the mesh data (normalized time and state, repeated NTPL times).
     - Whatever comes after the mesh data and before the record's
       final NPAR numbers is restart/direction data bifpy does not use
-      yet (see fortran/capi/bifpy_capi.f90's docstring on bifpy_run
+      yet (see auto/capi/bifpy_capi.f90's docstring on bifpy_run
       for why bifpy does not support restarting from a previous run).
       This function skips over it without needing to know its exact
       layout, simply by knowing where the mesh data ends and where the

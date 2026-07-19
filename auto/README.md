@@ -1,4 +1,4 @@
-# fortran/
+# auto/
 
 This directory contains the Fortran engine bifpy talks to: the
 numerical continuation and bifurcation analysis code from
@@ -19,7 +19,7 @@ of code written specifically for this project.
 - `update`, `UPSTREAM_COMMIT`, `vendor-manifest.txt`, `patches/` - the
   vendoring mechanism described below.
 - `../bin/` (one level up, at the repository root, not inside
-  `fortran/`) - Auto-07p's own CLI programs, copied by `update` for
+  `auto/`) - Auto-07p's own CLI programs, copied by `update` for
   historical reasons but not used by bifpy. Pending removal.
 
 ## How vendoring works
@@ -29,10 +29,10 @@ of files are copied from the upstream repository into this one, and
 that copy is refreshed from time to time by running:
 
 ```
-fortran/update
+auto/update
 ```
 
-(equivalently: `make -C fortran update`)
+(equivalently: `make -C auto update`)
 
 Three things make this reliable and reviewable rather than "run a
 script and hope":
@@ -77,16 +77,16 @@ change.
 1. Decide which upstream commit to sync to (browse
    https://github.com/auto-07p/auto-07p/commits/master, or check out
    a local clone and look at `git log`).
-2. Replace the contents of `fortran/UPSTREAM_COMMIT` with that
+2. Replace the contents of `auto/UPSTREAM_COMMIT` with that
    commit's full SHA.
-3. Run `fortran/update`.
-4. Read the diff: `git diff fortran/ bin/`. Check in particular
-   whether any patch in `fortran/patches/` failed to apply - `update`
+3. Run `auto/update`.
+4. Read the diff: `git diff auto/ bin/`. Check in particular
+   whether any patch in `auto/patches/` failed to apply - `update`
    will stop and tell you if so (see "If a patch stops applying"
    below).
 5. Rebuild and test:
    ```
-   make -C fortran shared
+   make -C auto shared
    pytest tests/
    ```
 6. If everything looks right, commit the result. Use a commit message
@@ -104,20 +104,20 @@ detect that Auto-07p hit a fatal error.
 
 To make a change like this:
 
-1. Edit the vendored file directly (e.g. `fortran/src/support.f90`)
+1. Edit the vendored file directly (e.g. `auto/src/support.f90`)
    and make your change. Add a comment at the change explaining what
    it does and why, and mentioning the patch file it lives in (see
    the existing `support.f90.patch` change for the pattern to follow).
 2. Save it as a patch:
    ```
-   git diff -- fortran/src/support.f90 > fortran/patches/support.f90.patch
+   git diff -- auto/src/support.f90 > auto/patches/support.f90.patch
    ```
    (if you are adding a patch for a file that doesn't have one yet,
    use a new filename following the `<filename>.patch` convention.)
 3. Commit both the modified file and the new/updated patch file
    together.
 
-From then on, `fortran/update` reapplies this patch automatically
+From then on, `auto/update` reapplies this patch automatically
 every time it copies a fresh version of that file from upstream.
 
 ## If a patch stops applying
@@ -127,9 +127,9 @@ way that conflicts with our change. `update` will refuse to overwrite
 anything when this happens - you need to reconcile it by hand:
 
 1. Look at what the patch was trying to do:
-   `cat fortran/patches/<name>.patch`.
+   `cat auto/patches/<name>.patch`.
 2. Look at how the file has changed upstream, e.g.
-   `git -C fortran/.upstream-cache diff <old commit> <new commit> -- <upstream path>`
+   `git -C auto/.upstream-cache diff <old commit> <new commit> -- <upstream path>`
    (or browse the file on GitHub at both commits).
 3. Re-apply the same *intent* by hand to the freshly vendored file.
 4. Regenerate the patch as in step 2 of "Making a local change to
@@ -138,13 +138,13 @@ anything when this happens - you need to reconcile it by hand:
 ## Updating from a local clone instead of GitHub
 
 By default, `update` fetches from `https://github.com/auto-07p/auto-07p.git`
-into a local cache (`fortran/.upstream-cache/`, not tracked in git).
+into a local cache (`auto/.upstream-cache/`, not tracked in git).
 If you'd rather use a local clone of auto-07p instead - for example to
 work offline, or to try syncing against an unreleased branch - set
 `AUTO07P_SOURCE` to point at it:
 
 ```
-AUTO07P_SOURCE=/path/to/your/auto-07p/clone fortran/update
+AUTO07P_SOURCE=/path/to/your/auto-07p/clone auto/update
 ```
 
 `update` only ever *reads* from this clone (via `git show`, which

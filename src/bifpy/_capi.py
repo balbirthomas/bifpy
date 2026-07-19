@@ -2,13 +2,13 @@
 engine (libbifpy.so).
 
 This module is deliberately a close mirror of the C/Fortran boundary:
-its structures and callback signatures match fortran/capi/bifpy_capi.f90
-and fortran/src/user_c.f90 field for field, and are not meant to be
+its structures and callback signatures match auto/capi/bifpy_capi.f90
+and auto/src/user_c.f90 field for field, and are not meant to be
 used directly by end users of bifpy - see bifpy.problem (once it
 exists) for the Pythonic API built on top of this.
 
 Because Auto-07p can terminate its whole process on certain
-unrecoverable errors (see fortran/patches/support.f90.patch), nothing
+unrecoverable errors (see auto/patches/support.f90.patch), nothing
 in this module should ever be used in the process bifpy's caller is
 running in - only inside the dedicated subprocess started by
 bifpy._process.run_continuation.
@@ -17,21 +17,21 @@ bifpy._process.run_continuation.
 import ctypes
 import pathlib
 
-# Matches PARAMETER (NPARX=36) in fortran/include/auto.h: the number
+# Matches PARAMETER (NPARX=36) in auto/include/auto.h: the number
 # of parameter slots Auto-07p always allocates, regardless of how many
 # a given model actually uses.
 NPARX = 36
 
 # Auto-07p's own numeric codes for the problem types bifpy currently
 # supports (its AUTOPARAMETERS%IPS field), matching the IPS_* constants
-# in fortran/capi/bifpy_capi.f90 - use these rather than the bare
+# in auto/capi/bifpy_capi.f90 - use these rather than the bare
 # numbers when building a BifpySettings.
 IPS_ALGEBRAIC_SYSTEM = 0
 IPS_EQUILIBRIUM = 1
 IPS_PERIODIC_ORBIT = 2
 
 # Auto-07p's reserved parameter index for a periodic orbit's period
-# (see fortran/src/periodic.f90's FNPS, which reads PAR(11)). A
+# (see auto/src/periodic.f90's FNPS, which reads PAR(11)). A
 # periodic-orbit model's stpnt callback must set parameters[PERIOD_PARAMETER_INDEX]
 # (0-indexed, so parameters[10]) to its guessed period, and icu must
 # include PERIOD_PARAMETER_INDEX_1_BASED for the period to vary during
@@ -61,7 +61,7 @@ def load_library():
 
 class BifpySettings(ctypes.Structure):
     """Mirrors the bind(c) derived type `bifpy_settings` in
-    fortran/capi/bifpy_capi.f90. Field names, order and types must
+    auto/capi/bifpy_capi.f90. Field names, order and types must
     match that definition exactly - see it for what each field means.
     """
 
@@ -96,7 +96,7 @@ class BifpySettings(ctypes.Structure):
 
 class UserFunctionList(ctypes.Structure):
     """Mirrors the bind(c) derived type `user_function_list` in
-    fortran/src/user_c.f90: the struct Auto-07p reads its model
+    auto/src/user_c.f90: the struct Auto-07p reads its model
     callbacks from. bifpy points its fields at the trampoline
     functions built by bifpy._worker for the current run.
     """
@@ -113,7 +113,7 @@ class UserFunctionList(ctypes.Structure):
 
 
 # Callback signatures, matching the abstract interfaces in
-# fortran/src/user_c.f90 argument for argument. The first argument to
+# auto/src/user_c.f90 argument for argument. The first argument to
 # CFUNCTYPE is the return type; None means "returns nothing", matching
 # a Fortran SUBROUTINE. Scalar arguments declared with the Fortran
 # VALUE attribute upstream (ndim, ijac, t, nbc, nint) are passed by

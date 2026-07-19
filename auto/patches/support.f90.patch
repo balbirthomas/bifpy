@@ -1,7 +1,7 @@
-diff --git a/fortran/src/support.f90 b/fortran/src/support.f90
+diff --git a/auto/src/support.f90 b/auto/src/support.f90
 index 885dac5..871c781 100644
---- a/fortran/src/support.f90
-+++ b/fortran/src/support.f90
+--- a/auto/src/support.f90
++++ b/auto/src/support.f90
 @@ -917,7 +917,13 @@ CONTAINS
    SUBROUTINE AUTOSTOP()
      USE AUTOMPI, ONLY: MPIEND
@@ -12,7 +12,7 @@ index 885dac5..871c781 100644
 +    ! library in a dedicated subprocess and relies on a non-zero exit
 +    ! status to detect that AUTOSTOP (an unrecoverable Auto-07p error)
 +    ! was reached, so it can be reported to the caller as an error
-+    ! instead of misread as success. See fortran/patches/support.f90.patch.
++    ! instead of misread as success. See auto/patches/support.f90.patch.
 +    STOP 1
    END SUBROUTINE AUTOSTOP
  

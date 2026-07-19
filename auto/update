@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# Refresh the vendored Auto-07p Fortran code in fortran/src, fortran/
-# include, fortran/depends and bin/ from the upstream auto-07p
+# Refresh the vendored Auto-07p Fortran code in auto/src, auto/
+# include, auto/depends and bin/ from the upstream auto-07p
 # repository (https://github.com/auto-07p/auto-07p).
 #
 # For a full walkthrough of how this works and how to use it, see
-# fortran/README.md. Short version:
+# auto/README.md. Short version:
 #
 #   ./update
 #
-# copies every file listed in fortran/vendor-manifest.txt from the
-# commit recorded in fortran/UPSTREAM_COMMIT, then reapplies every
-# patch in fortran/patches/. Run it from anywhere; it finds its own
+# copies every file listed in auto/vendor-manifest.txt from the
+# commit recorded in auto/UPSTREAM_COMMIT, then reapplies every
+# patch in auto/patches/. Run it from anywhere; it finds its own
 # location and works out the rest.
 #
 # To update from a local clone of auto-07p instead of fetching from
@@ -31,13 +31,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-FORTRAN_DIR="$SCRIPT_DIR"
+AUTO_DIR="$SCRIPT_DIR"
 
 UPSTREAM_URL="https://github.com/auto-07p/auto-07p.git"
-PINNED_COMMIT="$(tr -d '[:space:]' < "$FORTRAN_DIR/UPSTREAM_COMMIT")"
-MANIFEST="$FORTRAN_DIR/vendor-manifest.txt"
-CACHE_DIR="$FORTRAN_DIR/.upstream-cache"
-PATCH_DIR="$FORTRAN_DIR/patches"
+PINNED_COMMIT="$(tr -d '[:space:]' < "$AUTO_DIR/UPSTREAM_COMMIT")"
+MANIFEST="$AUTO_DIR/vendor-manifest.txt"
+CACHE_DIR="$AUTO_DIR/.upstream-cache"
+PATCH_DIR="$AUTO_DIR/patches"
 
 log() { printf '%s\n' "$1"; }
 die() { printf 'update: error: %s\n' "$1" >&2; exit 1; }
@@ -111,9 +111,9 @@ for patch in "${patches[@]}"; do
         die "$(basename "$patch") no longer applies cleanly - upstream likely changed the code it patches.
 Regenerate it: revert the file(s) it touches, make the same edit again by hand against the new upstream code, then run:
   git diff -- <file> > $patch
-See fortran/README.md for the full procedure."
+See auto/README.md for the full procedure."
     fi
     git apply "$patch"
 done
 
-log "Done. Run 'git status' / 'git diff' to review changes, then rebuild ('make -C fortran shared') and run the test suite."
+log "Done. Run 'git status' / 'git diff' to review changes, then rebuild ('make -C auto shared') and run the test suite."
