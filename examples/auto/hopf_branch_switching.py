@@ -1,19 +1,29 @@
 """Branch-switching from a Hopf bifurcation directly onto the family
-of periodic orbits that bifurcate from it, with bifpy.
+of periodic orbits that bifurcate from it, with bifpy's professional
+Auto-07p API (bifpy.auto).
 
-This is a different use of restart continuation from examples 04-06
-(which all continue the *locus* of a special point in two parameters -
-see those for that idea). Here, instead, a single equilibrium
-continuation finds a Hopf bifurcation - the point where a steady
-state's stability changes and a family of small periodic oscillations
-branches off from it (see example 03) - and bifpy restarts directly
-onto that family of periodic orbits, rather than requiring a
-separately-guessed starting orbit shape the way example 02's cold
+This demonstrates the same feature as Auto-07p's own "ab" demo
+(continuing an equilibrium, then restarting directly onto the periodic
+orbits bifurcating from a Hopf point it finds), but with a different,
+simpler textbook model chosen for its exact closed-form answer - see
+examples/auto/README.md for the full demo correspondence table and
+where a literal port of "ab" itself will live.
+
+This is a different use of restart continuation from
+cusp_fold_locus_continuation.py/brusselator_hopf_locus_continuation.py/
+bautin_fold_of_orbits_continuation.py (which all continue the *locus*
+of a special point in two parameters - see those for that idea). Here,
+instead, a single equilibrium continuation finds a Hopf bifurcation -
+the point where a steady state's stability changes and a family of
+small periodic oscillations branches off from it (see
+equilibrium_continuation.py) - and bifpy restarts directly onto that
+family of periodic orbits, rather than requiring a separately-guessed
+starting orbit shape the way periodic_orbit_continuation.py's cold
 start does.
 
 The model is the textbook supercritical Hopf normal form (the same
-model example 03 uses for the equilibrium side of this same
-bifurcation):
+model equilibrium_continuation.py uses for the equilibrium side of
+this same bifurcation):
 
     x' = p*x - y - x*(x^2 + y^2)
     y' = x + p*y - y*(x^2 + y^2)
@@ -27,22 +37,15 @@ closed form numerically, starting only from the single Hopf point
 found during the equilibrium run, is a genuine check that the branch
 switch is working correctly.
 
-NOTE ON API MATURITY: bifpy does not yet have its intended, polished
-public API (a "Model"/"Problem" style interface - see docs/TODO.md if
-you are following bifpy's development for what is planned). This
-example therefore calls bifpy's current internal interface (the
-underscore-prefixed bifpy._process and bifpy._capi modules) directly.
-It will be rewritten to use the public API once that exists.
-
 Run this example with:
 
     source .venv/bin/activate
-    python examples/07_hopf_branch_switching.py
+    python examples/auto/hopf_branch_switching.py
 """
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def equation(state, parameters):
@@ -70,7 +73,7 @@ def starting_point(state, parameters, normalized_time):
 
 def main():
     equilibrium_settings = dict(
-        ips=_capi.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
+        ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=2,                    # two state variables: x and y
         nicu=1,                    # continuing in one parameter: p
         npar=1,                    # the model has one parameter: p
@@ -89,24 +92,24 @@ def main():
     )
 
     print("Continuing the equilibrium in p to find a Hopf bifurcation...")
-    result = _process.run_continuation(equation, starting_point, equilibrium_settings, icu=[1])
+    result = auto.run_continuation(equation, starting_point, equilibrium_settings, icu=[1])
 
     hopf = next(
         point
         for branch in result.branches
         for point in branch.points
-        if point.point_type == results.PointType.HOPF_BIFURCATION
+        if point.point_type == auto.PointType.HOPF_BIFURCATION
     )
     print(f"Found a Hopf bifurcation at p = {hopf.parameters[0]:.6f}\n")
 
     print("Branch-switching onto the periodic orbits bifurcating from it...")
     periodic_orbit_settings = dict(equilibrium_settings)
-    periodic_orbit_settings["ips"] = _capi.IPS_PERIODIC_ORBIT
+    periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
     periodic_orbit_settings["nicu"] = 2  # p and the period are now both free
-    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
-    orbits = _process.restart_continuation(
+    icu = [1, auto.PERIOD_PARAMETER_INDEX_1_BASED]
+    orbits = auto.restart_continuation(
         equation, periodic_orbit_settings, icu=icu,
-        restart_point=hopf, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
+        restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
     )
 
     points = orbits.branches[0].points

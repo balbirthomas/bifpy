@@ -69,6 +69,8 @@ module bifpy_capi
      integer(c_int) :: itnw      ! max Newton/Chord iterations per step
      integer(c_int) :: nwtn      ! Newton steps before switching to chord
      integer(c_int) :: jac       ! 1 if the model supplies its own Jacobian, 0 to difference it
+     integer(c_int) :: iid       ! diagnostic detail written to fort.9: 0 none, 1 minimal, 2 regular (recommended), 3-5 increasingly verbose solver debug output
+     integer(c_int) :: iplt      ! redefines the principal solution measure; 0 uses the default (L2-norm) - see the manual's IPLT section
      real(c_double) :: ds        ! initial arclength step size
      real(c_double) :: dsmin     ! minimum arclength step size
      real(c_double) :: dsmax     ! maximum arclength step size
@@ -265,7 +267,7 @@ contains
     ap%iads = settings%iads
     ap%isp = settings%isp
     ap%isw = isw
-    ap%iplt = 0
+    ap%iplt = settings%iplt
     ap%nbc = 0
     ap%nint = 0
     ap%nmx = settings%nmx
@@ -273,7 +275,7 @@ contains
     ap%npr = 0
     ap%mxbf = 10
     ap%iis = 3
-    ap%iid = 2
+    ap%iid = settings%iid
     ap%itmx = settings%itmx
     ap%itnw = settings%itnw
     ap%nwtn = settings%nwtn

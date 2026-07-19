@@ -1,13 +1,16 @@
-"""Continuing a simple algebraic equation with bifpy.
+"""Continuing a simple algebraic equation with bifpy's professional
+Auto-07p API (bifpy.auto).
 
-This example demonstrates bifpy's most basic capability: following how
-the solution to an algebraic equation changes as one of its parameters
-varies. This is the same kind of question as "solve for u in terms of
-p" - except done incrementally and numerically rather than
-symbolically, which is also what lets Auto-07p notice and report
+This is a supplementary, introductory example - not a port of a
+specific Auto-07p demo (see examples/auto/README.md for the full demo
+correspondence table) - demonstrating bifpy's most basic capability:
+following how the solution to an algebraic equation changes as one of
+its parameters varies. This is the same kind of question as "solve for
+u in terms of p" - except done incrementally and numerically rather
+than symbolically, which is also what lets Auto-07p notice and report
 anything qualitatively interesting that happens along the way (this
-particular example has nothing interesting happen; a future example
-will show one that does).
+particular example has nothing interesting happen; see
+cusp_fold_locus_continuation.py for one that does).
 
 The equation used here is:
 
@@ -19,20 +22,13 @@ equation itself - so recovering this curve numerically, point by
 point, is a genuine (if simple) check that the whole system is working
 correctly.
 
-NOTE ON API MATURITY: bifpy does not yet have its intended, polished
-public API (a "Model"/"Problem" style interface - see docs/TODO.md if
-you are following bifpy's development for what is planned). This
-example therefore calls bifpy's current internal interface (the
-underscore-prefixed bifpy._process module) directly. It will be
-rewritten to use the public API once that exists.
-
 Run this example with:
 
     source .venv/bin/activate
-    python examples/01_algebraic_continuation.py
+    python examples/auto/algebraic_continuation.py
 """
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 def equation(state, parameters):
@@ -56,7 +52,7 @@ def starting_point(state, parameters, normalized_time):
     normalized_time is not meaningful for an algebraic system like
     this one (there is no notion of time) - it is only ever 0 here,
     and this example does not use it. It matters for a periodic
-    orbit's starting point instead - see a future example.
+    orbit's starting point instead - see periodic_orbit_continuation.py.
     """
     state[0] = 1.0
     parameters[0] = 1.0
@@ -64,7 +60,7 @@ def starting_point(state, parameters, normalized_time):
 
 def main():
     settings = dict(
-        ips=_capi.IPS_ALGEBRAIC_SYSTEM,  # continuing solutions of an algebraic equation
+        ips=auto.IPS_ALGEBRAIC_SYSTEM,  # continuing solutions of an algebraic equation
         ndim=1,                    # one state variable: u
         nicu=1,                    # continuing in one parameter: p
         npar=1,                    # the model has one parameter: p
@@ -82,7 +78,7 @@ def main():
         epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
     )
 
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         equation, starting_point, settings, icu=[1]
     )
 

@@ -1,12 +1,16 @@
-"""Continuing a periodic orbit (a stable limit cycle) with bifpy.
+"""Continuing a periodic orbit (a stable limit cycle) with bifpy's
+professional Auto-07p API (bifpy.auto).
 
-This example follows a family of periodic orbits - closed loops the
-system's state travels around forever - as one of the model's
-parameters varies, using a "cold start": bifpy is given a rough guess
-of the orbit's shape and period, rather than being handed one that
-Auto-07p already found automatically at a Hopf bifurcation (a
-different way of starting a periodic orbit continuation that bifpy
-does not support yet).
+This is a supplementary example - not a port of a specific Auto-07p
+demo (see examples/auto/README.md for the full demo correspondence
+table), though it demonstrates the same cold-start technique as
+Auto-07p's own frc and lor demos - following a family of periodic
+orbits - closed loops the system's state travels around forever - as
+one of the model's parameters varies, using a "cold start": bifpy is
+given a rough guess of the orbit's shape and period, rather than being
+handed one that Auto-07p already found automatically at a Hopf
+bifurcation (see hopf_branch_switching.py for that other way of
+starting a periodic orbit continuation).
 
 The model, written in a rotating frame, is a standard textbook example
 of a stable limit cycle:
@@ -20,24 +24,18 @@ once every 2*pi/omega time units. bifpy is never told this formula -
 it only ever sees the equations above - so recovering the exact circle
 and the exact period formula numerically, orbit by orbit, is a
 genuine check that the whole system is working correctly, the same
-role example 01's u = sqrt(p) played for a single algebraic equation.
-
-NOTE ON API MATURITY: bifpy does not yet have its intended, polished
-public API (a "Model"/"Problem" style interface - see docs/TODO.md if
-you are following bifpy's development for what is planned). This
-example therefore calls bifpy's current internal interface (the
-underscore-prefixed bifpy._process and bifpy._capi modules) directly.
-It will be rewritten to use the public API once that exists.
+role algebraic_continuation.py's u = sqrt(p) played for a single
+algebraic equation.
 
 Run this example with:
 
     source .venv/bin/activate
-    python examples/02_periodic_orbit_continuation.py
+    python examples/auto/periodic_orbit_continuation.py
 """
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 _STARTING_ANGULAR_FREQUENCY = 1.0
 
@@ -68,7 +66,7 @@ def starting_point(state, parameters, normalized_time):
     shape for Auto-07p's own solver to refine it into the true orbit.
     """
     parameters[0] = _STARTING_ANGULAR_FREQUENCY
-    parameters[_capi.PERIOD_PARAMETER_INDEX_1_BASED - 1] = (
+    parameters[auto.PERIOD_PARAMETER_INDEX_1_BASED - 1] = (
         2 * math.pi / _STARTING_ANGULAR_FREQUENCY
     )
     state[0] = math.cos(2 * math.pi * normalized_time)
@@ -77,7 +75,7 @@ def starting_point(state, parameters, normalized_time):
 
 def main():
     settings = dict(
-        ips=_capi.IPS_PERIODIC_ORBIT,  # continuing a family of periodic orbits
+        ips=auto.IPS_PERIODIC_ORBIT,  # continuing a family of periodic orbits
         ndim=2,                    # two state variables: x and y
         nicu=2,                    # continuing in two parameters: omega and the period
         npar=1,                    # the model has one parameter of its own: omega
@@ -93,32 +91,39 @@ def main():
         rl0=0.1, rl1=5.0,          # stop once omega leaves the range [0.1, 5.0]
         a0=-1e300, a1=1e300,       # no bound on the solution measure
         epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
+        iid=2,                     # write regular diagnostic output to fort.9 - this is what populates point.floquet_multipliers below
+        iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
     )
 
     # Continue in omega (parameter 1) and in the orbit's own period
     # (Auto-07p's reserved parameter 11 - see
-    # bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED) together, which is
+    # bifpy.auto.PERIOD_PARAMETER_INDEX_1_BASED) together, which is
     # how Auto-07p lets a periodic orbit's period vary along the
     # branch rather than holding it fixed.
-    icu = [1, _capi.PERIOD_PARAMETER_INDEX_1_BASED]
+    icu = [1, auto.PERIOD_PARAMETER_INDEX_1_BASED]
 
-    result = _process.run_continuation(equation, starting_point, settings, icu=icu)
+    result = auto.run_continuation(equation, starting_point, settings, icu=icu)
 
     points = result.branches[0].points
     print(f"Computed {len(points)} orbits along the branch:")
     print()
-    print(f"{'omega':>10}  {'period (bifpy)':>15}  {'2*pi/omega (exact)':>19}  {'labeled?':<9}")
+    print(f"{'omega':>10}  {'period (bifpy)':>15}  {'2*pi/omega (exact)':>19}  {'Floquet multipliers':<28}")
     for point in points:
         omega = point.parameters[0]
         # The period is being continued alongside omega (icu includes
-        # bifpy._capi.PERIOD_PARAMETER_INDEX_1_BASED), so it is one of
+        # bifpy.auto.PERIOD_PARAMETER_INDEX_1_BASED), so it is one of
         # this point's tracked parameters, available for every point,
         # not just labeled ones - unlike the orbit's full shape (see
         # below), which is only ever available where
         # point.periodic_orbit is not None.
         period = point.parameters[1]
         exact_period = 2 * math.pi / omega
-        print(f"{omega:10.6f}  {period:15.6f}  {exact_period:19.6f}  {str(point.is_labeled):<9}")
+        # every periodic orbit has a trivial Floquet multiplier of
+        # exactly 1, along its own flow direction - the other
+        # multiplier here is well inside the unit circle, since this
+        # orbit is stable
+        multipliers = ", ".join(f"{v.real:+.4f}{v.imag:+.4f}j" for v in point.floquet_multipliers)
+        print(f"{omega:10.6f}  {period:15.6f}  {exact_period:19.6f}  {multipliers:<28}")
 
     print()
     labeled_point = next(p for p in points if p.periodic_orbit is not None)

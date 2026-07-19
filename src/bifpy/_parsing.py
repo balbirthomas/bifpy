@@ -50,6 +50,7 @@ Example:
 """
 
 import dataclasses
+import os
 import re
 
 from bifpy import _capi, results
@@ -182,40 +183,57 @@ def _point_type_for_code(type_code: int) -> results.PointType:
     )
 
 
-def _find_header_line(lines: list[str]) -> str:
-    """Returns the one line of fort.7 that names its columns (the
-    line containing "PT", "TY" and "LAB"), out of the full list of
-    lines in a fort.7 file.
+def _state_dimension(lines: list[str]) -> int:
+    """Returns how many state-variable columns a data line of this
+    fort.7 file holds, by reading the model's own state dimension
+    (Auto-07p's "NDIM") directly out of fort.7's own metadata lines,
+    rather than by inspecting the header line's column names.
 
-    Raises ValueError if no such line is found, which would mean the
-    file is not a fort.7 file bifpy recognises.
+    lines is the full list of lines of a fort.7 file (metadata lines
+    included - this is exactly where the "NDIM=" text this function
+    looks for lives, in the same metadata line as "IPS =").
+
+    This deliberately does not try to count "U(n)"-looking column
+    names in the header line, the way an earlier version of this
+    function did: Auto-07p's IPLT setting (see
+    bifpy._capi.BifpySettings.iplt) can make the *solution measure*
+    column - a single extra column, not a state column at all - be
+    named "MAX U(n)" or similar, indistinguishable from a genuine
+    state column by name alone, whenever IPLT selects one of the
+    "report this particular state component" modes. Reading NDIM
+    directly sidesteps this entirely, since it does not depend on any
+    column's name - the position of the state columns in a data line
+    (right after the solution measure column - see _parse_point_line)
+    is fixed regardless of what IPLT is set to; only their number,
+    from NDIM, and what the measure column happens to be named change.
+
+    For a restart run, "NDIM=" actually appears twice: once for the
+    (possibly larger) *extended* system Auto-07p solves internally
+    (for example, continuing a locus augments the original system with
+    extra unknowns - see bifpy.results.Tangent's own docstring on this)
+    and, only when that extended value actually differs from what the
+    model itself declares, a second time in an explicit correction
+    Auto-07p prints itself ("User-specified constants, where different
+    from above:"). The *last* occurrence is always the correct,
+    user-facing value - for a cold start, where the two never differ
+    and only one "NDIM=" line is printed at all, this is also simply
+    the only occurrence, so using the last match is correct uniformly
+    for both cases rather than needing to detect which case applies.
+
+    Raises ValueError if no metadata line mentions NDIM, which would
+    mean the file is not a fort.7 file bifpy recognises.
     """
+    state_dimension = None
     for line in lines:
-        if "PT" in line and "TY" in line and "LAB" in line:
-            return line
-    raise ValueError(
-        "Could not find fort.7's column header line (expected a line "
-        "containing 'PT', 'TY' and 'LAB'); this does not look like an "
-        "Auto-07p fort.7 file."
-    )
-
-
-def _count_state_columns(header_line: str) -> int:
-    """Returns how many state-variable columns (for example "U(1)",
-    or "MAX U(1)" - Auto-07p prefixes these with MAX or MIN depending
-    on settings bifpy does not yet expose, see IPLT in Auto-07p's
-    manual) appear in header_line, fort.7's column header line.
-
-    This only works because bifpy always leaves Auto-07p's IPLT
-    constant at its default of 0 (see auto/capi/bifpy_capi.f90) -
-    under any other IPLT value, the summary column found by
-    _parse_point_line below (currently always assumed to be "L2-NORM")
-    could itself be named "MAX U(n)" or similar, indistinguishable
-    from a genuine state column by name alone, and this function's
-    count would be wrong. Revisit this the day IPLT becomes a real
-    bifpy setting.
-    """
-    return len(re.findall(r"U\(\d+\)", header_line))
+        match = re.search(r"NDIM\s*=\s*(\d+)", line)
+        if match:
+            state_dimension = int(match.group(1))
+    if state_dimension is None:
+        raise ValueError(
+            "Could not find fort.7's 'NDIM=' metadata line; this does "
+            "not look like an Auto-07p fort.7 file."
+        )
+    return state_dimension
 
 
 def _stability_is_evaluated(lines: list[str]) -> bool:
@@ -246,8 +264,8 @@ def _parse_point_line(line: str, state_count: int, stability_is_evaluated: bool)
     SolutionPoint.
 
     line is the raw text of the line. state_count is how many state
-    columns the line holds, as determined by _count_state_columns from
-    fort.7's header line. stability_is_evaluated is whether this run's
+    columns the line holds, as determined by _state_dimension from
+    fort.7's own metadata. stability_is_evaluated is whether this run's
     problem type has stability at all, as determined by
     _stability_is_evaluated.
 
@@ -341,8 +359,7 @@ def parse_fort7(path) -> results.ContinuationResult:
     with open(path) as fort7_file:
         lines = fort7_file.readlines()
 
-    header_line = _find_header_line(lines)
-    state_count = _count_state_columns(header_line)
+    state_count = _state_dimension(lines)
     stability_is_evaluated = _stability_is_evaluated(lines)
 
     points_by_branch_number = {}
@@ -994,3 +1011,168 @@ def write_periodic_orbit_restart_record(point, ips, path):
         all_parameters = [repr(value) for value in point.all_parameters]
         for line in _wrapped_lines(all_parameters, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
+
+
+# fort.9's per-point eigenvalue block, written by PRINTEIG
+# (auto/src/equilibrium.f90) for every point of an algebraic or
+# equilibrium continuation, looks like (real output, reformatted here
+# only for line length):
+#
+#    1     1         Eigenvalues  :   Stable:   2
+#    1     1         Eigenvalue  1:  -1.00000E+00  -1.00000E+00
+#    1     1         Eigenvalue  2:  -1.00000E+00   1.00000E+00
+#
+# and fort.9's per-point Floquet-multiplier block, written by PVSPBV
+# (auto/src/periodic.f90) for every point of a periodic-orbit
+# continuation, looks the same way but without a colon after the
+# index and with a trailing "Abs. Val." field:
+#
+#    1     1         Multipliers:     Stable:   2
+#    1     1         Multiplier  1  -1.00000E+00  -1.00000E+00  Abs. Val. 1.41421E+00
+#
+# Both are written unconditionally (as soon as settings["iid"] >= 1),
+# for *every* computed point, not just labeled ones - this is real
+# per-step diagnostic output Auto-07p produces as a side effect of
+# testing for a bifurcation there, not a summary saved only for
+# labeled points the way fort.8's data is. The leading two numbers on
+# every line (branch number, point number) match fort.7's own BR/PT
+# columns exactly - confirmed empirically against fort.7's own
+# reported values for several real points, not assumed from the
+# source's variable names alone.
+_EIGENVALUE_LINE_PATTERN = re.compile(
+    r"^\s*(\d+)\s+(\d+)\s+Eigenvalue\s*(\d+):\s*(\S+)\s+(\S+)"
+)
+_MULTIPLIER_LINE_PATTERN = re.compile(
+    r"^\s*(\d+)\s+(\d+)\s+Multiplier\s*(\d+)\s+(\S+)\s+(\S+)\s+Abs\. Val\."
+)
+
+
+def _parse_fort9_blocks(path, line_pattern):
+    """Reads an Auto-07p fort.9 file and returns a dict mapping each
+    computed point's (branch_number, point_number) - the same
+    identifiers as bifpy.results.SolutionPoint's own fields of those
+    names - to a tuple of complex numbers, one per distinct index
+    line_pattern matched for that point, in the order Auto-07p itself
+    numbered them (its own "Eigenvalue i"/"Multiplier i" index).
+
+    line_pattern is _EIGENVALUE_LINE_PATTERN or
+    _MULTIPLIER_LINE_PATTERN; both capture (branch number, point
+    number, index, real part, imaginary part) from one line.
+
+    A single computed point can appear more than once in a real
+    fort.9 file - Auto-07p prints this diagnostic block for every
+    Newton/step attempt at a given point number, not only the one that
+    is ultimately accepted (confirmed empirically: a rejected
+    intermediate attempt's block can share the same (branch, point)
+    key as the real, final point fort.7 goes on to report, with
+    different values). Reading every matching line in file order and
+    always overwriting a point's own stored value for a given index,
+    rather than only keeping the first match, means the value actually
+    kept for each index is always the *last* one written - the final,
+    accepted point - without needing to separately detect where one
+    block ends and a superseding one begins.
+
+    Returns {} if path does not exist (Auto-07p does not write fort.9
+    at all when settings["iid"] is left at its default, 0) or contains
+    no matching lines (settings["iid"] set, but this run's problem
+    type does not produce this particular kind of diagnostic block -
+    for example, fort.9 never contains "Multiplier" lines for an
+    algebraic or equilibrium continuation).
+    """
+    if not os.path.exists(path):
+        return {}
+
+    with open(path) as fort9_file:
+        lines = fort9_file.readlines()
+
+    values_by_index_by_point = {}
+    for line in lines:
+        match = line_pattern.match(line)
+        if match is None:
+            continue
+        branch_number = int(match.group(1))
+        point_number = int(match.group(2))
+        index = int(match.group(3))
+        real_part = float(match.group(4))
+        imaginary_part = float(match.group(5))
+        point_key = (branch_number, point_number)
+        values_by_index_by_point.setdefault(point_key, {})[index] = complex(
+            real_part, imaginary_part
+        )
+
+    return {
+        point_key: tuple(values_by_index[index] for index in sorted(values_by_index))
+        for point_key, values_by_index in values_by_index_by_point.items()
+    }
+
+
+def parse_fort9_eigenvalues(path):
+    """Reads an Auto-07p fort.9 file and returns a dict mapping each
+    computed point's (branch_number, point_number) to the tuple of
+    complex eigenvalues Auto-07p reported for it there (see
+    bifpy.results.SolutionPoint.eigenvalues) - present for every
+    point of an algebraic or equilibrium continuation, not just
+    labeled ones, whenever settings["iid"] was at least 1.
+
+    path is the filesystem path to the fort.9 file to read (a string
+    or a pathlib.Path) - see _parse_fort9_blocks for what happens if
+    it does not exist or holds no matching data.
+    """
+    return _parse_fort9_blocks(path, _EIGENVALUE_LINE_PATTERN)
+
+
+def parse_fort9_floquet_multipliers(path):
+    """Reads an Auto-07p fort.9 file and returns a dict mapping each
+    computed point's (branch_number, point_number) to the tuple of
+    complex Floquet multipliers Auto-07p reported for it there (see
+    bifpy.results.SolutionPoint.floquet_multipliers) - present for
+    every point of a periodic-orbit continuation, not just labeled
+    ones, whenever settings["iid"] was at least 1.
+
+    path is the filesystem path to the fort.9 file to read (a string
+    or a pathlib.Path) - see _parse_fort9_blocks for what happens if
+    it does not exist or holds no matching data.
+    """
+    return _parse_fort9_blocks(path, _MULTIPLIER_LINE_PATTERN)
+
+
+def attach_fort9_data(continuation_result, eigenvalues_by_point=None, floquet_multipliers_by_point=None):
+    """Returns a new bifpy.results.ContinuationResult, equivalent to
+    continuation_result but with each SolutionPoint's eigenvalues
+    and/or floquet_multipliers fields set from
+    eigenvalues_by_point/floquet_multipliers_by_point (see
+    parse_fort9_eigenvalues/parse_fort9_floquet_multipliers), keyed by
+    each point's own (branch_number, point_number) - for every point
+    those dicts have data for, not just labeled ones, unlike
+    attach_algebraic_data/attach_periodic_orbits above.
+
+    Either argument may be left as None (or {}) - a run only ever
+    populates one of the two (an algebraic/equilibrium continuation
+    never has Floquet multipliers; a periodic-orbit continuation never
+    has eigenvalues), so bifpy._process.run_continuation and
+    restart_continuation only ever pass the one that applies.
+
+    continuation_result and the two dicts are left unmodified -
+    bifpy.results objects are immutable, so this builds and returns a
+    new ContinuationResult rather than changing the one passed in.
+    """
+    eigenvalues_by_point = eigenvalues_by_point or {}
+    floquet_multipliers_by_point = floquet_multipliers_by_point or {}
+    if not eigenvalues_by_point and not floquet_multipliers_by_point:
+        return continuation_result
+
+    new_branches = []
+    for branch in continuation_result.branches:
+        new_points = []
+        for point in branch.points:
+            point_key = (point.branch_number, point.point_number)
+            eigenvalues = eigenvalues_by_point.get(point_key)
+            floquet_multipliers = floquet_multipliers_by_point.get(point_key)
+            if eigenvalues is not None or floquet_multipliers is not None:
+                point = dataclasses.replace(
+                    point, eigenvalues=eigenvalues, floquet_multipliers=floquet_multipliers,
+                )
+            new_points.append(point)
+        new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
+
+    return dataclasses.replace(continuation_result, branches=tuple(new_branches))

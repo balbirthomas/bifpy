@@ -552,6 +552,48 @@ class SolutionPoint:
     happens - all_parameters there always has exactly as many entries
     as the model declares."""
 
+    eigenvalues: tuple[complex, ...] | None = None
+    """The eigenvalues of the Jacobian of the model's equations at
+    this point, one per state variable, as plain Python complex
+    numbers - real eigenvalues come back with a zero imaginary part,
+    not as a separate case to handle. This is the actual data behind
+    stability above (a point is STABLE exactly when every eigenvalue
+    here has a negative real part) and behind several of PointType's
+    codimension-2 classifications (for example, a BOGDANOV_TAKENS
+    point is exactly where a real eigenvalue here reaches zero at the
+    same time as a Hopf pair does) - Auto-07p itself only reports
+    those classifications, not the numbers underneath them; this field
+    is what lets you see, and independently verify, the numbers
+    yourself.
+
+    Populated only when settings["iid"] (see bifpy._process.run_continuation)
+    is at least 1, for every point of an algebraic or equilibrium
+    continuation Auto-07p reports this for (see
+    bifpy._capi.BifpySettings.iid) - not just labeled ones, unlike
+    tangent/periodic_orbit/all_parameters above: Auto-07p computes and
+    writes this at every step, since it needs the eigenvalues anyway
+    to test for a bifurcation there, not only when saving a labeled
+    point's full data. None whenever iid is left at its default (0,
+    matching Auto-07p's own "no diagnostic output" default) or for a
+    periodic orbit (see floquet_multipliers below instead)."""
+
+    floquet_multipliers: tuple[complex, ...] | None = None
+    """The Floquet multipliers of this periodic orbit - the
+    eigenvalues of its linearized return (Poincare) map, one per state
+    variable - as plain Python complex numbers. This is the periodic-
+    orbit equivalent of eigenvalues above: the actual data behind
+    stability (a periodic orbit is STABLE exactly when every multiplier
+    here has absolute value less than 1) and behind PointType's
+    period-doubling (a multiplier crossing -1), fold-of-cycles (a
+    multiplier crossing +1) and torus (a complex pair crossing the
+    unit circle) classifications.
+
+    Populated only when settings["iid"] is at least 1, for every point
+    of a periodic-orbit continuation Auto-07p reports this for (not
+    just labeled ones - see eigenvalues above for why). None whenever
+    iid is left at its default (0) or for an algebraic or equilibrium
+    continuation (see eigenvalues above instead)."""
+
     @property
     def is_labeled(self) -> bool:
         """True if Auto-07p saved this point as a labeled point (see

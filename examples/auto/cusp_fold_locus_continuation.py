@@ -1,0 +1,122 @@
+"""Continuing the locus of a fold in two parameters, by restarting
+from a fold found while continuing in one, with bifpy's professional
+Auto-07p API (bifpy.auto).
+
+This is bifpy's port of Auto-07p's own "cusp" demo (see
+examples/auto/README.md for the full demo correspondence table) - the
+model, parameter names and ordering, and continuation settings below
+follow that demo's own c.cusp/cusp.f90 exactly, so this example's
+output can be checked directly against Auto-07p's own.
+
+Given a fold (a point where the solution curve turns back on itself,
+also called a limit point or a saddle-node bifurcation) found while
+continuing in one parameter, how does that fold's own location move as
+a *second* parameter is also allowed to vary? Tracing this out is a
+genuinely different, higher-dimensional object than the original
+solution curve: not a curve of solutions, but a curve of folds. bifpy
+computes this by restarting a continuation from the fold's own exact
+location, rather than starting over from a fresh guess.
+
+The model is the "cusp normal form":
+
+    mu + lambda*x - x^3 = 0
+
+matching Auto-07p's own demo, this is driven as an equilibrium
+continuation (IPS_EQUILIBRIUM), continuing in mu (PAR(2)) first, with
+lambda (PAR(1)) fixed at 1. For lambda > 0, this equation has three
+real solutions for x over some range of mu, and one outside it - the
+boundary between the two is exactly two folds, whose location is known
+in closed form:
+
+    mu = +/- (2 / (3*sqrt(3))) * lambda**1.5
+
+This is the classic "cusp catastrophe" curve: plotting it in the
+(lambda, mu) plane traces out the cusp shape the whole family of
+models is named after. bifpy is never told this formula - it only ever
+sees the equation above - so recovering it numerically is a genuine
+check that restarting a continuation is working correctly, not just
+that nothing crashes.
+
+Run this example with:
+
+    source .venv/bin/activate
+    python examples/auto/cusp_fold_locus_continuation.py
+"""
+
+from bifpy import auto
+
+
+def equation(state, parameters):
+    """The right-hand side of the cusp normal form, evaluated at the
+    given state (containing x) and parameters (containing lambda and
+    mu, in that order - matching Auto-07p's own cusp demo, where
+    PAR(1) is lambda and PAR(2) is mu).
+    """
+    x = state[0]
+    lam, mu = parameters[0], parameters[1]
+    return [mu + lam * x - x ** 3]
+
+
+def starting_point(state, parameters, normalized_time):
+    """Sets bifpy's starting point for the first, single-parameter
+    run: the origin, at mu = 0, with lambda fixed at 1 (not itself
+    continued in this first run - see main() for where it becomes a
+    second free parameter) - exactly Auto-07p's own cusp demo's own
+    STPNT. normalized_time is not meaningful for an equilibrium with a
+    single, time-independent state - this example does not use it.
+    """
+    parameters[0] = 1.0
+    parameters[1] = 0.0
+    state[0] = 0.0
+
+
+def main():
+    settings = dict(
+        ips=auto.IPS_EQUILIBRIUM,  # matches the real demo's own IPS=1, even though this model has no real dynamics
+        ndim=1,                    # one state variable: x
+        nicu=1,                    # continuing in one parameter for now: mu
+        npar=2,                    # the model has two parameters: lambda and mu
+        nmx=200,                   # stop after at most 200 computed points
+        ntst=5, ncol=4, iad=3,     # unused for this model; Auto-07p's own demo defaults
+        ilp=1,                     # detect folds (essential - this is the point being restarted from)
+        isp=2,                     # detect every kind of special point Auto-07p knows about
+        iads=1,                    # let Auto-07p adapt its step size automatically
+        itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
+        jac=0,                     # let Auto-07p compute the equation's Jacobian itself
+        ds=0.01,                   # initial step size along the branch
+        dsmin=0.005, dsmax=0.1,    # allowed range for the (adapted) step size
+        rl0=-2.0, rl1=2.0,         # stop once mu leaves the range [-2, 2]
+        a0=-1e300, a1=1e300,       # no bound on the solution measure
+        epsl=1e-6, epsu=1e-6, epss=1e-4,  # convergence tolerances
+    )
+
+    print("Continuing in mu (lambda fixed at 1) to find a fold...")
+    result = auto.run_continuation(equation, starting_point, settings, icu=[2])
+
+    fold = next(
+        point
+        for branch in result.branches
+        for point in branch.points
+        if point.point_type == auto.PointType.FOLD
+    )
+    print(f"Found a fold at mu = {fold.parameters[0]:.6f}, x = {fold.state[0]:.6f}\n")
+
+    print("Restarting from that fold with lambda also freed, to trace the fold locus...")
+    locus_settings = dict(settings)
+    locus_settings["nicu"] = 2       # now continuing in two parameters: mu and lambda
+    locus_settings["rl0"] = -100.0   # bounds on the *principal* continuation parameter
+    locus_settings["rl1"] = 100.0    # (mu, still icu[0] - see below) for this second run
+    locus = auto.restart_continuation(
+        equation, locus_settings, icu=[2, 1], restart_point=fold,
+    )
+
+    points = locus.branches[0].points
+    print(f"Computed {len(points)} points along the fold locus:\n")
+    print(f"{'mu':>12}  {'lambda':>12}  {'x':>12}")
+    for point in points[::10]:
+        mu, lam = point.parameters[0], point.parameters[1]
+        print(f"{mu:12.6f}  {lam:12.6f}  {point.state[0]:12.6f}")
+
+
+if __name__ == "__main__":
+    main()

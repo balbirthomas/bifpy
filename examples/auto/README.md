@@ -1,0 +1,79 @@
+# bifpy.auto examples
+
+Every script in this directory uses bifpy's professional Auto-07p API
+(`bifpy.auto`) directly - see `bifpy/auto/__init__.py`'s own module
+docstring for what that API is and how it relates to the simpler
+Model/Problem API bifpy also intends to provide.
+
+The goal for this directory is a working, richly-documented Python
+example for **every demo Auto-07p itself ships** (in the reference
+clone's `demos/` directory), so this directory can also serve as a
+concrete demonstration of bifpy's feature completeness relative to
+Auto-07p itself. Unlike Auto-07p's own demo names (short, often
+abbreviated directory names such as `ab`, `plp`, `bru`), bifpy's
+example file names are always full, descriptive, non-abbreviated
+names - the table below is what maps one to the other.
+
+Run any example with:
+
+```
+source .venv/bin/activate
+python examples/auto/<file>.py
+```
+
+## Status
+
+This is a genuinely large undertaking (Auto-07p ships over 65 demos,
+spanning problem types bifpy does not support yet) and is being built
+incrementally. See `docs/TODO.md` for the current priority order.
+
+## Demo correspondence
+
+| Python example | Auto-07p demo | Notes |
+|---|---|---|
+| `cusp_fold_locus_continuation.py` | `cusp` | Direct port - same model, parameter names/order, and settings as the real demo |
+| `algebraic_continuation.py` | *(none)* | Introductory - a minimal algebraic continuation, not tied to a specific demo |
+| `equilibrium_continuation.py` | *(none)* | Introductory - a minimal equilibrium continuation with Hopf detection |
+| `periodic_orbit_continuation.py` | *(none, cf. `frc`, `lor`)* | Same cold-start technique as `frc`/`lor`, different (textbook) model |
+| `brusselator_hopf_locus_continuation.py` | *(none, cf. `bru`)* | Same reaction as `bru`, but the plain ODE (equilibrium) case only - `bru` itself is the spatially-extended parabolic PDE version, a different problem type bifpy does not support yet |
+| `bautin_fold_of_orbits_continuation.py` | *(none, cf. `plp`)* | Same fold-of-periodic-orbits restart technique as `plp`, different (textbook) model |
+| `hopf_branch_switching.py` | *(none, cf. `ab`)* | Same Hopf-to-periodic-orbit branch-switch feature as `ab`, different (textbook) model |
+
+## Remaining Auto-07p demos, not yet ported
+
+Categorized by problem type (see `docs/TODO.md`'s "Demo inventory"
+note for how this was derived - each demo's *first* constants file's
+`IPS` value; several demos touch more than one `IPS` across their own
+multiple runs). A demo in the "already-supported problem types" list
+does not yet have a bifpy port unless named in the table above -
+listed here as tractable incremental work, not requiring new
+problem-type research first.
+
+**Already-supported problem types** (algebraic, equilibrium, periodic
+orbit - `IPS` 0/1/2):
+`ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
+above), `enz`, `fhn`, `lrz`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
+`pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
+`lor`, `pen`
+
+**General boundary value problems** (`IPS` 4/7) - needs new
+problem-type support: `bvp`, `exp`, `ext`, `ezp`, `fnc`, `fsh`, `int`,
+`kar`, `lin`, `man`, `nag`, `nep`, `non`, `obv`, `ph1`, `pvl`, `r3b`,
+`spb`, `sspg`, `stw`, `tim`, `um2`, `um3`
+
+**HomCont** (`IPS` 9) - needs new problem-type support: `cir`, `fhh`,
+`fnb`, `kdv`, `kpr`, `mtn`, `rev`, `san`, `she`
+
+**Maps** (`IPS` -1) - needs new problem-type support: `dd2`, `hen`,
+`log`
+
+**Parabolic PDEs** (`IPS` 11/12/14/16) - needs new problem-type
+support: `bru`, `pd1`, `pd2` (also `wav`'s later runs)
+
+**Optimization** (`IPS` 5/15) - needs new problem-type support: `opt`
+
+**Time integration** (`IPS` -2) - needs new problem-type support:
+`ivp`
+
+`c2c`, `p2c` and `snh` have no constants file in the reference clone
+and have not been investigated yet.

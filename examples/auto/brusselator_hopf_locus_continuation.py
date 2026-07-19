@@ -1,16 +1,25 @@
 """Continuing the locus of a Hopf bifurcation in two parameters, by
 restarting from a Hopf point found while continuing an equilibrium in
-one, with bifpy.
+one, with bifpy's professional Auto-07p API (bifpy.auto).
 
-This follows the same restart continuation approach as example 04 (see
-that example for the general idea), applied to a system of ODEs rather
-than a plain algebraic equation: given a Hopf bifurcation - a point
-where a steady state's stability changes and a family of periodic
-oscillations branches off from it - found while continuing an
-equilibrium in one parameter, how does that Hopf point's own location
-move as a *second* parameter is also allowed to vary? The result is a
-curve of Hopf bifurcations, the boundary in parameter space between
-"steady" and "oscillating" behaviour.
+This is a supplementary example, not a literal port of a specific
+Auto-07p demo (see examples/auto/README.md for the full demo
+correspondence table): the model is the same reaction used in
+Auto-07p's own "bru" demo, but "bru" itself is about the spatially-
+extended (parabolic PDE) Brusselator, a different and considerably
+more complex problem type bifpy does not support yet - this example is
+the plain ODE (equilibrium/Hopf) version only.
+
+Follows the same restart continuation approach as
+cusp_fold_locus_continuation.py (see that example for the general
+idea), applied to a system of ODEs rather than a plain algebraic
+equation: given a Hopf bifurcation - a point where a steady state's
+stability changes and a family of periodic oscillations branches off
+from it - found while continuing an equilibrium in one parameter, how
+does that Hopf point's own location move as a *second* parameter is
+also allowed to vary? The result is a curve of Hopf bifurcations, the
+boundary in parameter space between "steady" and "oscillating"
+behaviour.
 
 The model is the Brusselator, a classic model of a chemical
 oscillator (Prigogine and Lefever, 1968):
@@ -29,22 +38,15 @@ bifpy is never told this - it only ever sees the two equations above -
 so recovering this curve numerically, by restarting from a single
 found Hopf point, is a genuine check that restart continuation works
 correctly for a system of ODEs, not just for a plain algebraic
-equation (example 04).
-
-NOTE ON API MATURITY: bifpy does not yet have its intended, polished
-public API (a "Model"/"Problem" style interface - see docs/TODO.md if
-you are following bifpy's development for what is planned). This
-example therefore calls bifpy's current internal interface (the
-underscore-prefixed bifpy._process and bifpy._capi modules) directly.
-It will be rewritten to use the public API once that exists.
+equation.
 
 Run this example with:
 
     source .venv/bin/activate
-    python examples/05_restart_continuation_equilibrium.py
+    python examples/auto/brusselator_hopf_locus_continuation.py
 """
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 _A = 1.0  # fixed value of a for the first, single-parameter run
 
@@ -77,7 +79,7 @@ def starting_point(state, parameters, normalized_time):
 
 def main():
     settings = dict(
-        ips=_capi.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
+        ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=2,                    # two state variables: x and y
         nicu=1,                    # continuing in one parameter for now: b
         npar=2,                    # the model has two parameters: a and b
@@ -96,13 +98,13 @@ def main():
     )
 
     print(f"Continuing in b (a fixed at {_A}) to find a Hopf bifurcation...")
-    result = _process.run_continuation(equation, starting_point, settings, icu=[2])
+    result = auto.run_continuation(equation, starting_point, settings, icu=[2])
 
     hopf = next(
         point
         for branch in result.branches
         for point in branch.points
-        if point.point_type == results.PointType.HOPF_BIFURCATION
+        if point.point_type == auto.PointType.HOPF_BIFURCATION
     )
     print(f"Found a Hopf bifurcation at b = {hopf.parameters[0]:.6f}\n")
 
@@ -111,7 +113,7 @@ def main():
     locus_settings["nicu"] = 2      # now continuing in two parameters: b and a
     locus_settings["rl0"] = 0.1     # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 5.0     # (b, still icu[0] - see below) for this second run
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         equation, locus_settings, icu=[2, 1], restart_point=hopf,
     )
 

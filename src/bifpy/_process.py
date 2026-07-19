@@ -117,8 +117,40 @@ def run_continuation(func, stpnt, settings, icu, pvls=None):
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
+    result = _attach_fort9_data(result, output_dir, settings)
 
     shutil.rmtree(output_dir)
+    return result
+
+
+def _attach_fort9_data(result, output_dir, settings):
+    """Parses fort.9 (Auto-07p writes one whenever settings["iid"] is
+    at least 1 - see bifpy._capi.BifpySettings.iid) and attaches its
+    per-point eigenvalue or Floquet-multiplier data to result (see
+    bifpy.results.SolutionPoint.eigenvalues/.floquet_multipliers),
+    returning the updated ContinuationResult. Shared by
+    run_continuation and restart_continuation.
+
+    Harmless, not just a fast path, when settings["iid"] was left at
+    its default (0): fort.9 will not exist, and
+    bifpy._parsing.parse_fort9_eigenvalues/parse_fort9_floquet_multipliers
+    both return {} for a missing file, so this ends up attaching
+    nothing rather than raising.
+
+    Only IPS_EQUILIBRIUM produces eigenvalues, and only
+    IPS_PERIODIC_ORBIT produces Floquet multipliers (an algebraic
+    system, IPS_ALGEBRAIC_SYSTEM, has no associated dynamics or
+    stability at all - Auto-07p's own manual is explicit about this -
+    so fort.9 never contains either kind of block for one, confirmed
+    empirically rather than assumed).
+    """
+    fort9_path = pathlib.Path(output_dir) / "fort.9"
+    if settings["ips"] == _capi.IPS_EQUILIBRIUM:
+        eigenvalues_by_point = _parsing.parse_fort9_eigenvalues(fort9_path)
+        return _parsing.attach_fort9_data(result, eigenvalues_by_point=eigenvalues_by_point)
+    elif settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
+        floquet_multipliers_by_point = _parsing.parse_fort9_floquet_multipliers(fort9_path)
+        return _parsing.attach_fort9_data(result, floquet_multipliers_by_point=floquet_multipliers_by_point)
     return result
 
 
@@ -335,6 +367,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
+    result = _attach_fort9_data(result, output_dir, settings)
 
     shutil.rmtree(output_dir)
     return result

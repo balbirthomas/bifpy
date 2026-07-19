@@ -1,0 +1,100 @@
+"""bifpy's professional Auto-07p API: full access to Auto-07p's
+continuation and bifurcation analysis capabilities from Python,
+intended for a user who already knows Auto-07p (or wants to) and
+wants direct, unabridged access to what it can do.
+
+This is deliberately not the simplified, Scipy-flavoured "Model"/
+"Problem" API bifpy also intends to provide (see docs/TODO.md for that
+plan) - this namespace mirrors Auto-07p's own settings, conventions
+and terminology closely (its docstrings cross-reference Auto-07p's own
+manual throughout), trading some beginner-friendliness for completeness
+and precision. If you are looking for a gentler starting point, that
+other API is what you want once it exists; if you already think in
+terms of Auto-07p's own AUTO-constants (`NDIM`, `ICP`, `ISW`, ...),
+this is it.
+
+Two entry points drive every continuation:
+
+    run_continuation(func, stpnt, settings, icu, pvls=None)
+        A cold start: continues a family of solutions starting from a
+        user-supplied initial guess (stpnt).
+
+    restart_continuation(func, settings, icu, restart_point, isw=..., pvls=None, source_ips=None)
+        Resumes from a point a previous run already found (Auto-07p's
+        own "IRS" restart mechanism) - for example, continuing the
+        *locus* of a fold in two parameters, or branch-switching from
+        a Hopf bifurcation onto the periodic orbits bifurcating from
+        it.
+
+Both return a ContinuationResult: a tuple of SolutionBranch objects,
+each holding the SolutionPoints Auto-07p computed. See each class's
+own docstring for the full data model.
+
+Example: continuing the algebraic equation f(u, p) = u**2 - p = 0 in p,
+
+    from bifpy import auto
+
+    def equation(state, parameters):
+        return [state[0] ** 2 - parameters[0]]
+
+    def starting_point(state, parameters, normalized_time):
+        state[0] = 1.0
+        parameters[0] = 1.0
+
+    settings = dict(
+        ips=auto.IPS_ALGEBRAIC_SYSTEM,
+        ndim=1, nicu=1, npar=1, nmx=100,
+        ntst=20, ncol=4, iad=3,
+        ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
+        ds=0.1, dsmin=0.001, dsmax=0.5,
+        rl0=0.0, rl1=10.0, a0=-1e300, a1=1e300,
+        epsl=1e-7, epsu=1e-7, epss=1e-5,
+    )
+    result = auto.run_continuation(equation, starting_point, settings, icu=[1])
+    for point in result.branches[0].points:
+        print(point.parameters[0], point.state[0])
+
+See examples/auto/ for a complete, richly-documented example for every
+kind of continuation bifpy supports - one Python example per Auto-07p
+demo, by design (see examples/auto/README.md for the correspondence).
+"""
+
+from bifpy._capi import (
+    IPS_ALGEBRAIC_SYSTEM,
+    IPS_EQUILIBRIUM,
+    IPS_PERIODIC_ORBIT,
+    ISW_HOPF_TO_PERIODIC_ORBIT,
+    ISW_SPECIAL_POINT_LOCUS,
+    PERIOD_PARAMETER_INDEX_1_BASED,
+)
+from bifpy._process import AutoError, restart_continuation, run_continuation
+from bifpy.results import (
+    ContinuationResult,
+    PeriodicOrbit,
+    PeriodicOrbitTangent,
+    PointType,
+    SolutionBranch,
+    SolutionPoint,
+    Stability,
+    Tangent,
+)
+
+__all__ = [
+    "AutoError",
+    "run_continuation",
+    "restart_continuation",
+    "IPS_ALGEBRAIC_SYSTEM",
+    "IPS_EQUILIBRIUM",
+    "IPS_PERIODIC_ORBIT",
+    "ISW_SPECIAL_POINT_LOCUS",
+    "ISW_HOPF_TO_PERIODIC_ORBIT",
+    "PERIOD_PARAMETER_INDEX_1_BASED",
+    "PointType",
+    "Stability",
+    "Tangent",
+    "PeriodicOrbitTangent",
+    "PeriodicOrbit",
+    "SolutionPoint",
+    "SolutionBranch",
+    "ContinuationResult",
+]

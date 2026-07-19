@@ -122,6 +122,8 @@ class BifpySettings(ctypes.Structure):
         ("itnw", ctypes.c_int),
         ("nwtn", ctypes.c_int),
         ("jac", ctypes.c_int),
+        ("iid", ctypes.c_int),
+        ("iplt", ctypes.c_int),
         ("ds", ctypes.c_double),
         ("dsmin", ctypes.c_double),
         ("dsmax", ctypes.c_double),
