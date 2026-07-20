@@ -365,8 +365,8 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
         )
 
 
-def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-            ifixed=None, ipsi=None):
+def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
+            uzr=None, ifixed=None, ipsi=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -375,12 +375,39 @@ def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt
     - see bifpy._process.restart_continuation, the only caller that
     should ever need this function directly.
 
-    func is required and follows the same convention as run()'s. There
-    is no stpnt argument: for this kind of run, Auto-07p reads the
-    starting point back from a restart file (fort.3 in the current
-    working directory, which the caller must already have written -
-    see bifpy._parsing.write_restart_record) instead of calling a
-    stpnt callback at all, so bifpy does not wire one up.
+    func is required and follows the same convention as run()'s.
+
+    stpnt is optional and, for most restarts, genuinely never called:
+    Auto-07p reads the starting point back from a restart file (fort.3
+    in the current working directory, which the caller must already
+    have written - see bifpy._parsing.write_restart_record) instead.
+    But there is one real exception, found via a gdb backtrace through
+    a SIGSEGV on a NULL stpnt pointer (auto/src/io.f90's own READLB:
+    "IF(NDM>NDMRD) THEN ! system is extended; call STPNT for
+    extension"): when a restart's own target system has a genuinely
+    larger state dimension than the point being restarted from (for
+    example, IPS_PARABOLIC_WAVE_TRAIN's own doubled (u, du/dxi) wave-
+    ODE state, restarting from an IPS_PARABOLIC_WAVES equilibrium's
+    plain, undoubled one via ISW_HOPF_TO_PERIODIC_ORBIT), Auto-07p
+    calls STPNT itself to fill in exactly the new, extra state
+    components - confirmed directly from READLB's own source, not
+    assumed: it zero-fills the extension first (UX(NDMRD+1:NDM)=0.d0),
+    calls STPNT(NDM, UX, P, 0d0), then keeps only
+    U(NDMRD+1:NDM)=UX(NDMRD+1:NDM) - any changes STPNT makes to
+    parameters (P) are silently discarded (P is a local copy,
+    deallocated right after, never copied back into the real PAR
+    array), and even components of U that STPNT is passed are only
+    read back for the newly-extended range. This means an ordinary
+    cold-start stpnt callback (the exact same one run() uses,
+    including whatever it sets for state/parameters as a whole, not
+    written with restart-extension in mind at all) is always safe to
+    pass here too - real Auto-07p's own convention already protects
+    the restart's own genuine data from being clobbered, the same way
+    a real demo's own STPNT routine (e.g. auto-07p's own "wav" demo)
+    needs no special-casing for this. Omit when not needed (every
+    restart this project has used before this one) - a NULL pointer
+    is safe as long as Auto-07p's own dispatch genuinely never calls
+    it, which READLB's own condition above determines, not bifpy.
 
     settings and icu follow the same convention as run()'s. irs is the
     label to restart from (must match a label already present in
@@ -411,12 +438,14 @@ def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt
     icnd_cb = _make_icnd_trampoline(icnd) if icnd is not None else None
     fopt_cb = _make_fopt_trampoline(fopt) if fopt is not None else None
 
+    stpnt_cb = _make_stpnt_trampoline(stpnt) if stpnt is not None else None
+
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
-    # Auto-07p never calls stpnt for a restart - the starting point is
-    # read back from fort.3 instead - so this is left as a null
-    # pointer rather than a trampoline.
-    user.stpnt = None
+    # See this function's own docstring: null unless the caller passed
+    # one, needed only for a restart whose own target system extends
+    # the state dimension beyond what's in the restart file.
+    user.stpnt = ctypes.cast(stpnt_cb, ctypes.c_void_p) if stpnt_cb is not None else None
     user.pvls = ctypes.cast(pvls_cb, ctypes.c_void_p)
     user.bcnd = ctypes.cast(bcnd_cb, ctypes.c_void_p) if bcnd_cb is not None else None
     user.icnd = ctypes.cast(icnd_cb, ctypes.c_void_p) if icnd_cb is not None else None

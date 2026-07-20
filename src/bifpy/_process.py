@@ -403,8 +403,8 @@ def _attach_fort9_data(result, output_dir, settings):
 
 
 def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
-                          pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None, ifixed=None,
-                          ipsi=None, source_ips=None, keep_output=False):
+                          stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
+                          ifixed=None, ipsi=None, source_ips=None, keep_output=False):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -423,9 +423,20 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     itself.
 
     func follows the same convention as run_continuation's. Unlike
-    run_continuation, there is no stpnt argument: Auto-07p reads the
-    starting point back from restart_point directly and never calls a
-    stpnt callback for this kind of run (see bifpy._worker.restart).
+    run_continuation, stpnt is optional and, for most restarts,
+    genuinely never called: Auto-07p reads the starting point back
+    from restart_point directly instead. The one real exception - a
+    restart whose own target problem type has a genuinely larger state
+    dimension than restart_point's own (for example, branch-switching
+    from an IPS_PARABOLIC_WAVES equilibrium onto the doubled wave-ODE
+    state IPS_PARABOLIC_WAVE_TRAIN needs) - does call it, to fill in
+    exactly the new, extra state components; any changes it makes to
+    parameters are silently discarded by Auto-07p itself. See
+    bifpy._worker.restart's own docstring for the full explanation
+    (found via a gdb backtrace through a SIGSEGV on a NULL stpnt
+    pointer, not assumed) - passing the model's own ordinary stpnt
+    (the same one run_continuation would use) here is always safe,
+    even where Auto-07p never calls it.
 
     settings follows the same convention as run_continuation's, and
     settings["ips"] selects the problem type of *this* restart run -
@@ -624,8 +635,8 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     process = ctx.Process(
         target=_run_restart_in_subprocess,
         args=(
-            func, settings, icu, restart_point.label, isw, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
-            output_dir, str(stdout_path),
+            func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
+            ifixed, ipsi, output_dir, str(stdout_path),
         ),
     )
     _run_process(process, output_dir)
@@ -733,8 +744,8 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
         )
 
 
-def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
-                                output_dir, stdout_path):
+def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
+                                ifixed, ipsi, output_dir, stdout_path):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy._worker.restart instead of bifpy._worker.run.
     sys.stdout.flush()
@@ -744,6 +755,6 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, bcnd, icnd, 
         os.dup2(captured.fileno(), 2)
         os.chdir(output_dir)
         _worker.restart(
-            func, settings, icu, irs, isw, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
-            ifixed=ifixed, ipsi=ipsi,
+            func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
+            uzr=uzr, ifixed=ifixed, ipsi=ipsi,
         )
