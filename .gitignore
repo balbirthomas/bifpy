@@ -1,5 +1,6 @@
 # Working notes for Claude/Balbir collaboration - never committed.
 docs/TODO.md
+docs/TODO_HISTORY.md
 
 # Fortran build artifacts
 auto/src/*.o
