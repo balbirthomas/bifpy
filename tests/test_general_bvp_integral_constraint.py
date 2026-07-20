@@ -87,7 +87,7 @@ def _bcnd(state_at_left, state_at_right, parameters):
     return [state_at_left[0], state_at_right[0]]
 
 
-def _icnd(state, parameters):
+def _icnd(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters):
     return [state[0] ** 2 - parameters[1]]
 
 

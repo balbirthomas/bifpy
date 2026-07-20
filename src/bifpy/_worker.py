@@ -56,7 +56,8 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         equations are. Optional - omit for a model with no boundary
         conditions to speak of (settings["nbc"] == 0).
 
-    icnd(state, parameters) -> integrand_values
+    icnd(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters)
+            -> integrand_values
         Only used for a general boundary value problem with integral
         constraints (settings["nint"] > 0). Called once per point of
         Auto-07p's own mesh, the same way func is - state is this
@@ -67,6 +68,28 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         result to zero, the same way func's own equations are driven
         to zero pointwise. Optional - omit for a model with no
         integral constraints (settings["nint"] == 0).
+
+        state_at_previous_step/tangent/tangent_at_previous_step (all
+        arrays the same length as state - Auto-07p's own UOLD/UDOT/
+        UPOLD) exist specifically to let a model build a genuine
+        integral phase condition, the way Auto-07p's own native
+        IPS_PERIODIC_ORBIT does internally for an autonomous periodic
+        orbit (translation invariance in time otherwise makes a
+        general-BVP recast's own linearization singular - see
+        tests/test_general_bvp_floquet.py's own docstring, which
+        worked around this with a boundary-only phase anchor instead,
+        before this signature exposed what a genuine one needs):
+        integral of (state - state_at_previous_step) . tangent_at_previous_step,
+        summed over state's own components and integrated over the
+        whole domain by Auto-07p itself, the same way any other icnd
+        return value is - state_at_previous_step and
+        tangent_at_previous_step are Auto-07p's own reference orbit and
+        its own rate of change from the previous point on the branch,
+        updated automatically as the continuation proceeds (nothing
+        bifpy itself needs to track). tangent (this point's own, not
+        the previous point's, rate of change) is exposed for
+        symmetry/completeness - Auto-07p's own native phase condition
+        does not use it, only tangent_at_previous_step.
 
     fopt(state, parameters) -> objective_value
         Only used for an optimization problem (bifpy._capi.IPS_OPTIMIZATION).
@@ -146,9 +169,14 @@ def _make_icnd_trampoline(icnd):
     def trampoline(ndim, parameters_ptr, icp_ptr, nint, state_ptr, state_at_previous_step_ptr,
                     tangent_ptr, tangent_at_previous_step_ptr, ijac, integrand_values_ptr, d_integrand_values_ptr):
         state = _as_array(state_ptr, ndim)
+        state_at_previous_step = _as_array(state_at_previous_step_ptr, ndim)
+        tangent = _as_array(tangent_ptr, ndim)
+        tangent_at_previous_step = _as_array(tangent_at_previous_step_ptr, ndim)
         parameters = _as_array(parameters_ptr, _capi.NPARX)
         integrand_values = _as_array(integrand_values_ptr, nint)
-        integrand_values[:] = icnd(state, parameters)
+        integrand_values[:] = icnd(
+            state, state_at_previous_step, tangent, tangent_at_previous_step, parameters,
+        )
 
     return _capi.ICND_C(trampoline)
 
