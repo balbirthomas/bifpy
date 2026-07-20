@@ -552,12 +552,25 @@ class SolutionPoint:
     order as the u argument passed to the model's func and stpnt
     functions. For an algebraic system, this is the actual solution:
     state[0] is the exact value of the first state variable, and so
-    on. For a periodic orbit, an entire cycle's worth of values exists
-    at every point on the branch, not just one - state instead holds
-    the largest value each state variable reaches around that cycle
-    (state[0] is the first state variable's maximum, and so on), a
-    summary suited to an overview plot. The full shape of the cycle is
-    only available where periodic_orbit below is not None."""
+    on. For anything with a whole mesh's worth of values at every
+    point on the branch rather than a single one - a periodic orbit,
+    but also a general boundary value problem
+    (bifpy._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
+    or a stationary parabolic-PDE profile
+    (bifpy._capi.IPS_PARABOLIC_STATIONARY_STATE) - state instead holds
+    the largest value each state variable reaches anywhere on that
+    mesh (state[0] is the first state variable's own maximum, and so
+    on; fort.7's own "MAX U(i)" columns - confirmed directly for
+    general BVP in tests/test_general_bvp_integral_constraint.py,
+    since this was left unresolved when general BVP first landed), a
+    summary suited to an overview plot, NOT the value at any single
+    physical point (e.g. not state at t=0, and not the same maximum
+    location for different state components in general - each
+    component's own maximum can occur at a different point on the
+    mesh). The full mesh profile itself is only available for a
+    periodic orbit (via periodic_orbit below) - general BVP and
+    IPS_PARABOLIC_STATIONARY_STATE results do not currently get an
+    equivalent full-profile attachment (see docs/TODO.md)."""
 
     solution_measure: float
     """A single summary number for this point's solution. Auto-07p's
