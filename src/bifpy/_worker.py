@@ -86,6 +86,7 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
 """
 
 import ctypes
+import gc
 
 import numpy as np
 
@@ -196,6 +197,26 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None):
     bifpy._process.run_continuation validates settings["ips"] before
     ever starting the subprocess that calls this function.
     """
+    # Confirmed via gdb (not guessed): Auto-07p's own general boundary
+    # value problem machinery can call a Python callback (func, via
+    # FUNI's own jac=0 finite-difference fallback) extremely deeply
+    # nested and extremely often - branch-point-of-BVP locus
+    # continuation (auto/src/toolboxbv.f90's FIBBP/ICBBP, Dercole's own
+    # BPCONT algorithm) is the first problem type in this project that
+    # calls it often enough to trigger a real CPython bug: its own
+    # cyclic garbage collector, invoked opportunistically mid-bytecode
+    # (_Py_HandlePending) while a ctypes callback is executing many
+    # stack frames deep inside Fortran, corrupts the Python heap and
+    # crashes (SIGSEGV, inside the GC's own object graph traversal,
+    # confirmed via a live gdb backtrace - not an Auto-07p or bifpy
+    # numerical bug). Disabling the GC for this process's own lifetime
+    # is a safe fix, not a workaround with a downside: this function is
+    # only ever called inside a short-lived subprocess dedicated to
+    # exactly one Auto-07p run (see this module's own docstring) -
+    # whatever circular references would have been collected are freed
+    # when that process exits regardless.
+    gc.disable()
+
     lib = _capi.load_library()
 
     # These trampolines must stay alive (referenced by a live Python
@@ -261,6 +282,13 @@ def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt
     itself before ever starting the subprocess that calls this
     function).
     """
+    # See run()'s own identical call for why - confirmed via gdb to
+    # fix a real CPython GC-reentrancy crash triggered by branch-
+    # point-of-BVP locus continuation's own very high callback volume,
+    # safe here for the same reason (a short-lived, single-run
+    # subprocess).
+    gc.disable()
+
     lib = _capi.load_library()
 
     func_cb = _make_func_trampoline(func)

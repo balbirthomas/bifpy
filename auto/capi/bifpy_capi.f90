@@ -583,9 +583,27 @@ contains
     extended_ndim = 2 * ap%ndim
     extended_nbc = extended_ndim
     extended_nint = 10
+    ! General BVP's own branch-point-of-BVP locus continuation
+    ! (auto/src/toolboxbv.f90's INITBVP, ITP==6 - Dercole's own BPCONT
+    ! algorithm) needs far more headroom than the fold-locus case
+    ! above: its own auto-appended ICP indices (ICP(NXP+I+2), ICP(2*NXP+
+    ! NDIM+I+1), etc. - confirmed by reading INITBVP directly) can
+    ! reach roughly 3-5x AP%NPAR for a *restart* of an already-once-
+    ! extended locus (confirmed empirically: a small 2-state model
+    ! needed AP%NPAR>=29 and crashed - SIGSEGV, an out-of-bounds ICP
+    ! write, not an Auto-07p-reported error - with only the fold-
+    ! locus-sized headroom above). AP%NPAR itself is already sized by
+    ! the caller to fit whatever a given run's own auto-appended
+    ! parameters need (Auto-07p's own AUTOSTOP reports the exact
+    ! minimum required, same as every other reserved-parameter-range
+    ! problem type in this module), so it is a reliable, already-
+    ! available proxy for how large ICP might need to be too - unlike
+    ! extended_ndim/extended_nbc/extended_nint above, which assume the
+    ! much smaller fold-locus-style doubling.
     nnicp = max(5*(extended_nbc + extended_nint - extended_ndim + 1) + extended_ndim + extended_nint + 3, &
                 5*(ap%nbc + ap%nint - ap%ndim + 1) + ap%ndim + ap%nint + 3, &
-                5*nicu + ap%ndim + 3)
+                5*nicu + ap%ndim + 3, &
+                5*ap%npar + ap%ndim + 20)
     allocate(icp(nnicp))
     icp(:nicu) = icu(:)
     icp(nicu+1:) = 0
