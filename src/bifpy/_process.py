@@ -358,13 +358,15 @@ def _attach_fort9_data(result, output_dir, settings):
     unconverted, for a map).
 
     IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS reuses
-    parse_fort9_floquet_multipliers too, not because AUTOBVP (its own
-    driver, shared with IPS_GENERAL_BVP) reaches periodic.f90's own
-    fort.9-writing code - it does not, confirmed by reading the
-    source - but because auto/src/toolboxbv.f90's own PVSPBV7 (a
-    bifpy-local addition - see auto/patches/toolboxbv.f90.patch)
-    writes the exact same "Multiplier" block format by design, so
-    bifpy's own parser needs no changes to read it.
+    parse_fort9_floquet_multipliers too, for the most direct reason
+    possible: for ordinary continuation, Auto-07p dispatches IPS=7
+    through AUTOPS (auto/src/periodic.f90), the exact same driver
+    IPS_PERIODIC_ORBIT uses, not AUTOBVP - see
+    auto/capi/bifpy_capi.f90's own dispatch and docs/TODO.md for the
+    full investigation (an earlier local patch to AUTOBVP's own driver
+    reached the same fort.9 format by reimplementing it there, based
+    on a wrong assumption about which driver IPS=7 reaches; reverted
+    once the actual dispatch was traced).
     """
     fort9_path = pathlib.Path(output_dir) / "fort.9"
     if settings["ips"] in (_capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES):

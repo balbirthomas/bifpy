@@ -183,14 +183,28 @@ contains
        call autops(ap, icp, icu)
     case (IPS_MAP)
        call autods(ap, icp, icu)
-    case (IPS_GENERAL_BVP, IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
-       ! AUTOBVP (auto/src/toolboxbv.f90) itself does not branch on
-       ! AP%IPS for base continuation - its own comments say "Two-
-       ! Parameter Continuation for IPS=4 or IPS=7" - Floquet
-       ! multiplier computation for IPS=7 happens deeper, in
-       ! bvp.f90/floquet.f90, keyed off AP%IPS (already set from
-       ! settings%ips by build_autoparameters below), not here.
+    case (IPS_GENERAL_BVP)
        call autobvp(ap, icp, icu)
+    case (IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
+       ! Mirrors upstream Auto-07p's own top-level dispatch exactly
+       ! (auto/src/main.f90: "IF(IPS==2.OR.(IPS==7.AND.ABS(ISW)<=1))
+       ! THEN CALL AUTOPS(...) ELSE CALL AUTOBVP(...)") - for the
+       ! ordinary case (ABS(ISW)<=1; bifpy_run always has isw=1, so
+       ! this branch is always taken here), IPS=7 is driven by AUTOPS
+       ! (auto/src/periodic.f90), the *same* driver IPS=2 uses - not
+       ! AUTOBVP. periodic.f90 already has full, correct
+       ! Floquet-multiplier handling for IPS=7 (its own "IF(IPS/=7)"
+       ! branches throughout) - confirmed by reading the source, and
+       ! independently by cross-checking against the real installed
+       ! Auto-07p (auto-07p Debian package), which reproduces this
+       ! exact behaviour byte-for-byte. A previous local patch
+       ! (auto/patches/toolboxbv.f90.patch, since reverted) added a
+       ! new subroutine to AUTOBVP's own driver to compute these
+       ! independently - unnecessary, since Auto-07p's own real
+       ! dispatch never reaches AUTOBVP for this case at all; this
+       ! call to AUTOPS is the correct fix, not a change to any
+       ! vendored Auto-07p algorithm. See docs/TODO.md.
+       call autops(ap, icp, icu)
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
@@ -300,14 +314,26 @@ contains
        call autops(ap, icp, icu)
     case (IPS_MAP)
        call autods(ap, icp, icu)
-    case (IPS_GENERAL_BVP, IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
-       ! AUTOBVP (auto/src/toolboxbv.f90) itself does not branch on
-       ! AP%IPS for base continuation - its own comments say "Two-
-       ! Parameter Continuation for IPS=4 or IPS=7" - Floquet
-       ! multiplier computation for IPS=7 happens deeper, in
-       ! bvp.f90/floquet.f90, keyed off AP%IPS (already set from
-       ! settings%ips by build_autoparameters below), not here.
+    case (IPS_GENERAL_BVP)
        call autobvp(ap, icp, icu)
+    case (IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
+       ! Mirrors upstream Auto-07p's own top-level dispatch exactly
+       ! (auto/src/main.f90: "IF(IPS==2.OR.(IPS==7.AND.ABS(ISW)<=1))
+       ! THEN CALL AUTOPS(...) ELSE CALL AUTOBVP(...)") - see
+       ! bifpy_run's own identical branch above for the full
+       ! explanation. Here, unlike bifpy_run, isw is a genuine
+       ! caller-supplied value (a restart can use isw=2 - Auto-07p's
+       ! own ISW_SPECIAL_POINT_LOCUS - to continue the *locus* of a
+       ! special point in one more parameter), so both branches are
+       ! reachable: ABS(isw)<=1 still goes through AUTOPS, matching
+       ! ordinary Auto-07p behaviour; a genuine locus restart
+       ! (ABS(isw)>1) goes through AUTOBVP, same as IPS_GENERAL_BVP's
+       ! own restart already does.
+       if (abs(isw) <= 1) then
+          call autops(ap, icp, icu)
+       else
+          call autobvp(ap, icp, icu)
+       end if
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)

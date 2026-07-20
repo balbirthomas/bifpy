@@ -41,39 +41,41 @@ IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC = 14
 IPS_PARABOLIC_TIME_EVOLUTION = 16
 IPS_PARABOLIC_STATIONARY_STATE = 17
 
-# IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS (IPS=7): identical to
-# IPS_GENERAL_BVP (same bcnd/icnd/nbc/nint conventions, same AUTOBVP
-# driver - confirmed by reading auto/src/toolboxbv.f90 directly,
-# whose own comments say "Two-Parameter Continuation for IPS=4 or
-# IPS=7" - it does not branch on IPS itself), except Auto-07p also
-# computes and reports Floquet multipliers (see
+# IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS (IPS=7): a boundary value
+# problem (same bcnd/icnd/nbc/nint conventions as IPS_GENERAL_BVP) for
+# which Auto-07p also computes and reports Floquet multipliers (see
 # bifpy.results.SolutionPoint.floquet_multipliers, populated the same
-# way as for IPS_PERIODIC_ORBIT). This did not work out of the box -
-# AUTOBVP's own dispatcher (FNCSBV, auto/src/toolboxbv.f90) never
-# called into the Floquet-computing code periodic.f90's own dispatcher
-# (FNCSPS) uses for IPS=2, even though the same shared collocation BVP
-# solver (auto/src/solvebv.f90's SOLVBV) already computes the same
-# boundary-sensitivity matrices (P0/P1) regardless of problem type -
-# confirmed by reading the source, not assumed. Fixed with a small,
-# local addition, auto/src/toolboxbv.f90's own PVSPBV7 (see
-# auto/patches/toolboxbv.f90.patch and docs/TODO.md for the full
-# investigation and why this is safe to reuse for a general BVP - the
-# short version: P0V/P1V are populated identically for any BVP-family
-# problem type, and Auto-07p's own bvp.f90 already gated allocating
-# them on IPS=7 exactly like IPS=2, so PVSPBV7 is the one remaining
-# step Auto-07p's own architecture already intended but never wired
-# up). Per the manual's own "Description of AUTO-Constants" PAR
-# reservation table, IPS=7 shares IPS=2's own
-# advisory reservation of PAR(11) (see PERIOD_INDEX) for a period
-# value, relevant if Auto-07p's own bifurcation-detection/branch-
-# switching logic (shared code paths between IPS=2/7/12) needs
-# somewhere to read or write one - a general-BVP recast of a genuinely
-# periodic problem should therefore store its own period there rather
-# than at an arbitrary parameter index, even though (unlike
-# IPS_PERIODIC_ORBIT) nothing in AUTOBVP writes to it unconditionally,
-# so no defensive npar floor is needed here the way IPS_MAP/
-# IPS_TIME_INTEGRATION/IPS_HOMCONT/IPS_OPTIMIZATION/the parabolic
-# sub-modes need (see auto/capi/bifpy_capi.f90's build_autoparameters).
+# way as for IPS_PERIODIC_ORBIT). Despite outward appearances (its own
+# manual entry sits right next to IPS_GENERAL_BVP's, and
+# auto/src/toolboxbv.f90's AUTOBVP driver comments even say "Two-
+# Parameter Continuation for IPS=4 or IPS=7"), IPS=7 is NOT driven by
+# AUTOBVP for ordinary continuation - confirmed directly from
+# auto/src/main.f90's own top-level dispatch: "IF(IPS==2.OR.
+# (IPS==7.AND.ABS(ISW)<=1)) THEN CALL AUTOPS(...) ELSE CALL
+# AUTOBVP(...)". For the ordinary case (ABS(ISW)<=1), IPS=7 is driven
+# by AUTOPS (auto/src/periodic.f90) - the *same* driver IPS_PERIODIC_ORBIT
+# uses - which already has full, correct Floquet-multiplier handling
+# for IPS=7 built in (its own "IF(IPS/=7)" branches throughout).
+# AUTOBVP is only reached for a genuine locus-of-a-special-point
+# restart (ABS(ISW)>1) - see auto/capi/bifpy_capi.f90's own dispatch,
+# which mirrors main.f90's condition exactly. An earlier local patch
+# (auto/patches/toolboxbv.f90.patch, since reverted - see docs/TODO.md)
+# mistakenly added a new subroutine to AUTOBVP's own driver to compute
+# these independently, based on the wrong assumption that AUTOBVP was
+# the only driver IPS=7 ever reaches; the real fix was routing
+# dispatch to AUTOPS, with zero changes to any vendored Auto-07p
+# source. Per the manual's own "Description of AUTO-Constants" PAR
+# reservation table, IPS=7 shares IPS=2's own advisory reservation of
+# PAR(11) (see PERIOD_INDEX) for a period value, relevant if Auto-07p's
+# own bifurcation-detection/branch-switching logic (shared code paths
+# between IPS=2/7/12) needs somewhere to read or write one - a
+# general-BVP recast of a genuinely periodic problem should therefore
+# store its own period there rather than at an arbitrary parameter
+# index, even though (unlike IPS_PERIODIC_ORBIT) nothing writes to it
+# unconditionally, so no defensive npar floor is needed here the way
+# IPS_MAP/IPS_TIME_INTEGRATION/IPS_HOMCONT/IPS_OPTIMIZATION/the
+# parabolic sub-modes need (see auto/capi/bifpy_capi.f90's
+# build_autoparameters).
 IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 
 # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS (IPS=15): "Optimization of

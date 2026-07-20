@@ -3,26 +3,28 @@
 Floquet multipliers", per the Auto-07p manual's own "Description of
 AUTO-Constants" section 10.8.12.
 
-This did not work out of the box: AUTOBVP (IPS=7's own driver, shared
-with IPS_GENERAL_BVP) never called into the Floquet-computing code
-periodic.f90's own driver (AUTOPS, IPS_PERIODIC_ORBIT) uses, even
-though both ultimately run through the same shared collocation BVP
-solver (auto/src/solvebv.f90's SOLVBV), which already computes the
-same boundary-sensitivity matrices (P0/P1, aliased via
-auto/src/support.f90's P0V/P1V) regardless of problem type - confirmed
-by reading the source, not assumed, and by a raw fort.9 dump showing
-no "Multiplier" block and every point reporting UNSTABLE regardless of
-the model's own true stability. Fixed with a small, local addition -
-auto/src/toolboxbv.f90's own PVSPBV7, added via
-auto/patches/toolboxbv.f90.patch - which computes Floquet multipliers
-from the same P0/P1/EV Auto-07p's own bvp.f90 already populates for
-IPS=7 (its own IPERP/NINS gating already treated IPS=7 identically to
-IPS=2 for allocating them, confirmed by reading auto/src/bvp.f90 - this
-was the one remaining step, not new math), sets AP%NINS from them
-(fixing the stability sign), and writes the exact same fort.9
-"Multiplier" block format periodic.f90's own PVSPBV does, so
-bifpy._parsing needed no changes to read it. See docs/TODO.md for the
-full investigation.
+This did not work out of the box, and the first fix attempted was
+wrong: it looked like AUTOBVP (auto/src/toolboxbv.f90, IPS_GENERAL_BVP's
+own driver) never called into the Floquet-computing code periodic.f90's
+own driver (AUTOPS) uses, and a local patch (auto/patches/toolboxbv.f90.patch)
+added a new subroutine there to compute them independently. That patch
+has been reverted. The actual cause, found by tracing Auto-07p's own
+real dispatch (auto/src/main.f90) rather than continuing to reason
+from AUTOBVP alone: for ordinary continuation, real Auto-07p never
+reaches AUTOBVP for IPS=7 at all - "IF(IPS==2.OR.(IPS==7.AND.ABS(ISW)<=1))
+THEN CALL AUTOPS(...) ELSE CALL AUTOBVP(...)" routes IPS=7 through
+AUTOPS, the exact same driver IPS_PERIODIC_ORBIT uses, which already
+has full, correct Floquet-multiplier handling built in for IPS=7 (its
+own "IF(IPS/=7)" branches throughout periodic.f90). bifpy's own
+dispatch layer (auto/capi/bifpy_capi.f90) simply never called AUTOPS
+for IPS=7 - a bifpy dispatch bug, not an Auto-07p gap. Fixed by
+correcting that dispatch to mirror main.f90 exactly, with zero changes
+to any vendored Auto-07p source - confirmed both by reading the
+source and by cross-checking against the real installed Auto-07p
+(the auto-07p Debian package), which reproduces the exact same
+Floquet-multiplier values for an equivalent minimal demo, run
+completely independently of bifpy. See docs/TODO.md for the full
+investigation, including the earlier, wrong diagnosis.
 
 The model is the same rotating-frame limit cycle already used and
 independently verified in tests/test_diagnostic_data.py and
@@ -70,11 +72,11 @@ giving the same NFPR = nbc+nint-ndim+1 = 2 free parameters
 IPS_PERIODIC_ORBIT's own icu=[omega, PERIOD_INDEX] already needs for
 this identical orbit. This boundary-anchor workaround was originally
 suspected of causing a stability-sign discrepancy, but that turned out
-to be the missing PVSPBV7 wiring instead - this workaround is
-confirmed correct (both stability and the individual multiplier values
-now match the closed form below), just still not a general substitute
-for a genuine integral phase condition a less symmetric model might
-need.
+to be the wrong-driver dispatch bug described above instead - this
+workaround is confirmed correct (both stability and the individual
+multiplier values now match the closed form below), just still not a
+general substitute for a genuine integral phase condition a less
+symmetric model might need.
 """
 
 import math
