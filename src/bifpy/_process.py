@@ -223,8 +223,50 @@ def _write_dat_input(dat, output_dir):
         _parsing.write_dat_file(times, states, destination)
 
 
+def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_required):
+    """Raises ValueError if settings["jac"] (Auto-07p's own JAC
+    AUTO-constant) is 1 or -1 while one of jac/bcnd_jac/icnd_jac/fopt_jac
+    is missing for a routine the problem type actually uses - see
+    bifpy._worker's own module docstring for why each is only needed in
+    that case (Auto-07p's own FUNI/BCNI/ICNI/FOPI only ever call the
+    corresponding user routine with a nonzero IJAC, expecting analytic
+    derivatives back, when JAC != 0). fopt_required is passed by the
+    caller rather than computed here, since run_continuation and
+    restart_continuation each check a different settings["ips"] value
+    for it (IPS_OPTIMIZATION vs. IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
+    - see restart_continuation's own docstring for why they differ).
+
+    Does nothing when settings["jac"] == 0 - jac/bcnd_jac/icnd_jac/fopt_jac
+    are never called in that case regardless of whether they were given,
+    so there is nothing to check.
+    """
+    if settings["jac"] == 0:
+        return
+    missing = []
+    if jac is None:
+        missing.append("jac")
+    # .get, not settings[...]: nbc/nint are commonly left out of a
+    # settings dict entirely for a problem type that never uses them,
+    # relying on BifpySettings's own ctypes-struct default of 0 for any
+    # field a caller omits - matching that same default here.
+    if settings.get("nbc", 0) > 0 and bcnd_jac is None:
+        missing.append("bcnd_jac")
+    if settings.get("nint", 0) > 0 and icnd_jac is None:
+        missing.append("icnd_jac")
+    if fopt_required and fopt_jac is None:
+        missing.append("fopt_jac")
+    if missing:
+        raise ValueError(
+            f'settings["jac"]={settings["jac"]!r} (Auto-07p\'s own JAC AUTO-constant) requires '
+            f"analytic derivatives from every user routine this problem type actually uses, but "
+            f"{', '.join(missing)} {'was' if len(missing) == 1 else 'were'} not supplied. See "
+            "bifpy._worker's own module docstring for each callback's convention."
+        )
+
+
 def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
-                      uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False):
+                      uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False,
+                      jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -302,6 +344,18 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
       ndim-by-len(t), the opposite orientation from bifpy's own
       convention).
 
+    jac/bcnd_jac/icnd_jac/fopt_jac supply analytic derivatives for
+    func/bcnd/icnd/fopt respectively - see bifpy._worker's own module
+    docstring for the full callback conventions. Only meaningful when
+    settings["jac"] (Auto-07p's own JAC AUTO-constant) is 1 or -1;
+    settings["jac"]=0, the default, uses finite differencing throughout
+    and never calls any of the four, exactly as before these parameters
+    existed. When settings["jac"] is 1 or -1, jac itself is always
+    required (func is always used); bcnd_jac/icnd_jac are additionally
+    required whenever settings["nbc"]/settings["nint"] are positive, and
+    fopt_jac whenever settings["ips"] == bifpy._capi.IPS_OPTIMIZATION -
+    see the ValueError this function raises for a missing one.
+
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
     directory is deleted once its results have been read into the
@@ -316,7 +370,9 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     path is included in the AutoError raised.
 
     Raises ValueError immediately, without starting a subprocess, if
-    settings["ips"] is not a problem type bifpy currently implements.
+    settings["ips"] is not a problem type bifpy currently implements,
+    or if settings["jac"] is 1 or -1 while jac/bcnd_jac/icnd_jac/fopt_jac
+    are missing wherever Auto-07p would actually need them (see above).
     Raises AutoError if the run does not complete successfully.
     """
     if settings["ips"] not in _SUPPORTED_IPS_VALUES:
@@ -324,6 +380,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
             f'settings["ips"]={settings["ips"]!r} is not a problem type '
             f"bifpy currently implements (one of {_SUPPORTED_IPS_VALUES})."
         )
+    _check_jac_callbacks(
+        settings, jac, bcnd_jac, icnd_jac, fopt_jac,
+        fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION,
+    )
 
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
@@ -337,6 +397,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         args=(
             func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
             dat is not None, output_dir, str(stdout_path),
+            jac, bcnd_jac, icnd_jac, fopt_jac,
         ),
     )
     _run_process(process, output_dir)
@@ -475,7 +536,8 @@ def _attach_fort9_data(result, output_dir, settings):
 
 def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
                           stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-                          ifixed=None, ipsi=None, source_ips=None, keep_output=False):
+                          ifixed=None, ipsi=None, source_ips=None, keep_output=False,
+                          jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -655,14 +717,24 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     itself never can (see that constant's own docstring for why a
     cold start is impossible for it).
 
+    jac/bcnd_jac/icnd_jac follow the same convention as
+    run_continuation's own. fopt_jac also follows the same convention,
+    but is required (when settings["jac"] is 1 or -1) whenever
+    settings["ips"] == bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
+    - the problem type fopt itself is required for here (see fopt's own
+    docstring above for why that differs from run_continuation's own
+    IPS_OPTIMIZATION check).
+
     keep_output follows the same convention as run_continuation's own
     - see its docstring.
 
     Raises ValueError immediately, without starting a subprocess, if
     settings["ips"] is not a problem type restart_continuation
-    currently supports, or if restart_point is missing the tangent
+    currently supports, if restart_point is missing the tangent
     data this needs (see bifpy._parsing.write_restart_record and
-    write_periodic_orbit_restart_record).
+    write_periodic_orbit_restart_record), or if settings["jac"] is 1 or
+    -1 while jac/bcnd_jac/icnd_jac/fopt_jac are missing wherever
+    Auto-07p would actually need them (see above).
     Raises AutoError if the run does not complete successfully -
     including if restart_point's label cannot be found in the restart
     file this function writes, which should not normally happen, since
@@ -675,6 +747,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             f"restart_continuation currently supports (one of "
             f"{_RESTART_SUPPORTED_IPS_VALUES})."
         )
+    _check_jac_callbacks(
+        settings, jac, bcnd_jac, icnd_jac, fopt_jac,
+        fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
+    )
     if source_ips is None:
         source_ips = settings["ips"]
 
@@ -708,6 +784,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         args=(
             func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
             ifixed, ipsi, output_dir, str(stdout_path),
+            jac, bcnd_jac, icnd_jac, fopt_jac,
         ),
     )
     _run_process(process, output_dir)
@@ -796,7 +873,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
 
 
 def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
-                        use_dat, output_dir, stdout_path):
+                        use_dat, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -812,11 +889,12 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
         _worker.run(
             func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
             ifixed=ifixed, ipsi=ipsi, use_dat=use_dat,
+            jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
         )
 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
-                                ifixed, ipsi, output_dir, stdout_path):
+                                ifixed, ipsi, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy._worker.restart instead of bifpy._worker.run.
     sys.stdout.flush()
@@ -828,4 +906,5 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
         _worker.restart(
             func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
             uzr=uzr, ifixed=ifixed, ipsi=ipsi,
+            jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
         )

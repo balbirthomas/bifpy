@@ -106,6 +106,83 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         Lagrange-multiplier-style internal quantity) - stpnt does not
         need to set that extra entry itself; whatever it leaves there
         is simply discarded.
+
+Four further callbacks, one per routine above that can produce
+equations/residuals/integrands/an objective value, let a model supply
+Auto-07p's own analytic derivatives directly instead of relying on its
+default finite-differencing - Auto-07p's own JAC AUTO-constant
+(settings["jac"]), 0 by default, meaning none of these are ever called.
+Setting settings["jac"] to 1 (or -1 - see each callback's own docstring
+for how they differ) makes Auto-07p call FUNC/BCND/ICND/FOPT with a
+nonzero IJAC value whenever it actually wants derivatives for that
+call - each callback below is only ever invoked when that happens
+(confirmed directly from auto/src/interfaces.f90's own FUNI/BCNI/ICNI
+and auto/src/optimization.f90's own FOPI, not assumed), never on every
+plain equations/residuals/integrand/objective call. Kept as separate
+callbacks (mirroring scipy.integrate.solve_ivp's own fun=/jac= split)
+rather than an extra return value from func/bcnd/icnd/fopt themselves,
+so those four keep returning exactly one type of thing each, always -
+see docs/TODO.md's "Task #86" discussion for the reasoning.
+
+Each derivative callback only ever needs to supply parameter
+derivatives for the parameters actually being continued in (icu, in
+the same order run()/restart() were themselves given it) - confirmed
+by tracing every real call site that reads DFDP/DBC/DINT's own
+parameter-derivative columns back out (auto/src/solvebv.f90's SBVFUN,
+BCNI, ICNI; auto/src/optimization.f90's FOPI): none of them ever read
+any other parameter's column, even though the underlying Fortran
+buffer is sized for every parameter up to settings["npar"]. This is
+also why, unlike every other callback in this module, these compute
+derivatives with respect to a handful of *chosen* parameters rather
+than always seeing every one of them:
+
+    jac(state, parameters) -> (d_equations_d_state, d_equations_d_icu)
+        Pairs with func. d_equations_d_state is (or is any nested
+        sequence convertible to) an (ndim, ndim) array - row i, column
+        j is the partial derivative of equation i with respect to
+        state variable j. d_equations_d_icu is an (ndim, len(icu))
+        array - column k is the partial derivative of every equation
+        with respect to parameter icu[k].
+
+    bcnd_jac(state_at_left, state_at_right, parameters)
+            -> (d_residuals_d_state_at_left, d_residuals_d_state_at_right, d_residuals_d_icu)
+        Pairs with bcnd. Each of the first two is an (nbc, ndim) array
+        (row i, column j is the partial derivative of boundary residual
+        i with respect to state_at_left[j]/state_at_right[j]
+        respectively); d_residuals_d_icu is (nbc, len(icu)), the same
+        convention as jac's own d_equations_d_icu.
+
+    icnd_jac(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters)
+            -> (d_integrand_d_state, d_integrand_d_icu)
+        Pairs with icnd. Only state is ever differentiated against -
+        state_at_previous_step/tangent/tangent_at_previous_step are
+        Auto-07p's own fixed reference data for that call, the same way
+        icnd's own docstring already explains for the plain integrand
+        value. d_integrand_d_state is (nint, ndim); d_integrand_d_icu is
+        (nint, len(icu)), the same convention as above.
+
+    fopt_jac(state, parameters) -> (d_objective_d_state, d_objective_d_icu)
+        Pairs with fopt. Unlike the three above, both outputs are plain
+        vectors, not matrices (fopt itself only ever returns one
+        number, not one per equation/residual/integrand): d_objective_d_state
+        is ndim long, d_objective_d_icu is len(icu) long.
+
+settings["jac"]=1 requires every one of these that its problem type
+actually uses (jac always; bcnd_jac/icnd_jac/fopt_jac only when
+settings["nbc"]/settings["nint"] are positive, or the problem type is
+IPS_OPTIMIZATION, respectively) - bifpy._process.run_continuation and
+restart_continuation check this before ever starting a subprocess (see
+their own docstrings), so a missing one is reported immediately and
+clearly rather than as uninitialized derivative data silently reaching
+Auto-07p's own Newton corrector. settings["jac"]=-1 relaxes this:
+Auto-07p finite-differences the parameter-derivative part itself in
+that case, so d_equations_d_icu (and bcnd_jac/icnd_jac/fopt_jac's own
+equivalents) may be anything at all - even so, still supply jac/etc.
+themselves whenever the state-derivative part is needed, since
+Auto-07p only skips *parameter* differencing under JAC=-1, not state
+differencing (confirmed from FUNI's own IJC=1 branch when JAC=-1 -
+see the manual's own JAC section, "parameter derivatives may be
+omitted in FUNC").
 """
 
 import ctypes
@@ -124,13 +201,34 @@ def _as_array(pointer, length):
     return np.ctypeslib.as_array(pointer, shape=(length,))
 
 
-def _make_func_trampoline(func):
+def _as_fortran_matrix(pointer, nrows, ncols):
+    """Wraps a raw ctypes pointer to nrows*ncols doubles as a numpy
+    (nrows, ncols) array backed by that same memory (no copy), laid out
+    the way Fortran itself lays out a DOUBLE PRECISION X(nrows,ncols)
+    array (column-major: element (i,j) at flat offset (j-1)*nrows+(i-1))
+    - so X[i, j] here reads/writes the exact same memory the Fortran
+    side means by X(i+1,j+1). Reshaping a 1-D view this way is always a
+    view, never a copy (a 1-D array is trivially contiguous in either
+    order), so writes remain immediately visible to the Fortran caller,
+    the same guarantee _as_array's own plain-vector view gives.
+    """
+    return np.ctypeslib.as_array(pointer, shape=(nrows * ncols,)).reshape((nrows, ncols), order="F")
+
+
+def _make_func_trampoline(func, icu, npar, jac=None):
+    icu_columns = [index - 1 for index in icu]
+
     def trampoline(ndim, state_ptr, icp_ptr, parameters_ptr, ijac, equations_ptr,
                     d_equations_d_state_ptr, d_equations_d_parameters_ptr):
         state = _as_array(state_ptr, ndim)
         parameters = _as_array(parameters_ptr, _capi.NPARX)
         equations = _as_array(equations_ptr, ndim)
         equations[:] = func(state, parameters)
+
+        if ijac != 0:
+            d_equations_d_state, d_equations_d_icu = jac(state, parameters)
+            _as_fortran_matrix(d_equations_d_state_ptr, ndim, ndim)[:, :] = d_equations_d_state
+            _as_fortran_matrix(d_equations_d_parameters_ptr, ndim, npar)[:, icu_columns] = d_equations_d_icu
 
     return _capi.FUNC_C(trampoline)
 
@@ -153,7 +251,9 @@ def _make_pvls_trampoline(pvls):
     return _capi.PVLS_C(trampoline)
 
 
-def _make_bcnd_trampoline(bcnd):
+def _make_bcnd_trampoline(bcnd, icu, npar, bcnd_jac=None):
+    icu_columns = [index - 1 for index in icu]
+
     def trampoline(ndim, parameters_ptr, icp_ptr, nbc, state_at_left_ptr,
                     state_at_right_ptr, ijac, boundary_residuals_ptr, d_boundary_residuals_ptr):
         parameters = _as_array(parameters_ptr, _capi.NPARX)
@@ -162,10 +262,19 @@ def _make_bcnd_trampoline(bcnd):
         boundary_residuals = _as_array(boundary_residuals_ptr, nbc)
         boundary_residuals[:] = bcnd(state_at_left, state_at_right, parameters)
 
+        if ijac != 0:
+            d_state_at_left, d_state_at_right, d_icu = bcnd_jac(state_at_left, state_at_right, parameters)
+            d_boundary_residuals = _as_fortran_matrix(d_boundary_residuals_ptr, nbc, 2 * ndim + npar)
+            d_boundary_residuals[:, :ndim] = d_state_at_left
+            d_boundary_residuals[:, ndim:2 * ndim] = d_state_at_right
+            d_boundary_residuals[:, [2 * ndim + column for column in icu_columns]] = d_icu
+
     return _capi.BCND_C(trampoline)
 
 
-def _make_icnd_trampoline(icnd):
+def _make_icnd_trampoline(icnd, icu, npar, icnd_jac=None):
+    icu_columns = [index - 1 for index in icu]
+
     def trampoline(ndim, parameters_ptr, icp_ptr, nint, state_ptr, state_at_previous_step_ptr,
                     tangent_ptr, tangent_at_previous_step_ptr, ijac, integrand_values_ptr, d_integrand_values_ptr):
         state = _as_array(state_ptr, ndim)
@@ -178,16 +287,31 @@ def _make_icnd_trampoline(icnd):
             state, state_at_previous_step, tangent, tangent_at_previous_step, parameters,
         )
 
+        if ijac != 0:
+            d_state, d_icu = icnd_jac(
+                state, state_at_previous_step, tangent, tangent_at_previous_step, parameters,
+            )
+            d_integrand_values = _as_fortran_matrix(d_integrand_values_ptr, nint, ndim + npar)
+            d_integrand_values[:, :ndim] = d_state
+            d_integrand_values[:, [ndim + column for column in icu_columns]] = d_icu
+
     return _capi.ICND_C(trampoline)
 
 
-def _make_fopt_trampoline(fopt):
+def _make_fopt_trampoline(fopt, icu, npar, fopt_jac=None):
+    icu_columns = [index - 1 for index in icu]
+
     def trampoline(ndim, state_ptr, icp_ptr, parameters_ptr, ijac, objective_ptr,
                     d_objective_d_state_ptr, d_objective_d_parameters_ptr):
         state = _as_array(state_ptr, ndim)
         parameters = _as_array(parameters_ptr, _capi.NPARX)
         objective = _as_array(objective_ptr, 1)
         objective[0] = fopt(state, parameters)
+
+        if ijac != 0:
+            d_objective_d_state, d_objective_d_icu = fopt_jac(state, parameters)
+            _as_array(d_objective_d_state_ptr, ndim)[:] = d_objective_d_state
+            _as_array(d_objective_d_parameters_ptr, npar)[icu_columns] = d_objective_d_icu
 
     return _capi.FOPT_C(trampoline)
 
@@ -241,7 +365,7 @@ def _flatten_int_list(values):
 
 
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-        ifixed=None, ipsi=None, use_dat=False):
+        ifixed=None, ipsi=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -294,6 +418,15 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     neither is used, matching Auto-07p's own IFIXED=[]/IPSI=[]
     defaults.
 
+    jac/bcnd_jac/icnd_jac/fopt_jac supply analytic derivatives for
+    func/bcnd/icnd/fopt respectively, following the conventions
+    documented in this module's own docstring - only meaningful (and
+    only ever called) when settings["jac"] is 1 or -1, matching
+    Auto-07p's own JAC AUTO-constant (0, the default, uses finite
+    differencing throughout, as every run before this parameter existed
+    did). None (the default, for all four) means no analytic
+    derivatives are available, matching settings["jac"]=0.
+
     use_dat is only meaningful for IPS_GENERAL_BVP or IPS_HOMCONT (the
     only two problem types whose own cold-start routine reads Auto-07p's
     "dat" AUTO-constant - confirmed by reading every driver's own
@@ -342,12 +475,12 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     # variable) for as long as Fortran might call them, i.e. for the
     # duration of the lib.bifpy_run() call below - a garbage collected
     # CFUNCTYPE instance leaves a dangling function pointer behind.
-    func_cb = _make_func_trampoline(func)
+    func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
     stpnt_cb = _make_stpnt_trampoline(stpnt)
     pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
-    bcnd_cb = _make_bcnd_trampoline(bcnd) if bcnd is not None else None
-    icnd_cb = _make_icnd_trampoline(icnd) if icnd is not None else None
-    fopt_cb = _make_fopt_trampoline(fopt) if fopt is not None else None
+    bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
+    icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
+    fopt_cb = _make_fopt_trampoline(fopt, icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
 
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
@@ -383,7 +516,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
-            uzr=None, ifixed=None, ipsi=None):
+            uzr=None, ifixed=None, ipsi=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -433,6 +566,9 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     uzr/ifixed/ipsi follow the same conventions as run()'s own.
 
+    jac/bcnd_jac/icnd_jac/fopt_jac follow the same convention as run()'s
+    own.
+
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run for a reason other than Auto-07p's own
     AUTOSTOP error path (in practice, this should not happen, since
@@ -449,11 +585,11 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     lib = _capi.load_library()
 
-    func_cb = _make_func_trampoline(func)
+    func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
     pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
-    bcnd_cb = _make_bcnd_trampoline(bcnd) if bcnd is not None else None
-    icnd_cb = _make_icnd_trampoline(icnd) if icnd is not None else None
-    fopt_cb = _make_fopt_trampoline(fopt) if fopt is not None else None
+    bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
+    icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
+    fopt_cb = _make_fopt_trampoline(fopt, icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
 
     stpnt_cb = _make_stpnt_trampoline(stpnt) if stpnt is not None else None
 
