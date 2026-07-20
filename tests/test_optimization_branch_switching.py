@@ -63,6 +63,25 @@ otherwise Auto-07p reports ABNORMAL_TERMINATION rather than a clean
 END_POINT. This is a tuning difference, not a correctness one: the
 same qualitative signature (PAR(12) growing monotonically from zero)
 is what is actually checked below, not any specific numeric endpoint.
+
+A SECOND real wrinkle, found while verifying that the resulting locus
+can be continued further (the manual's own Run 5, "a 2-parameter
+branch of 1-parameter extrema"): naively restarting again with the
+*same* icu used for the branch-switch (Run 4) does not work - Auto-07p
+reports a clean run, but the adjoint norm snaps back to exactly zero
+immediately, as if landing back on the trivial branch. This is not a
+bifpy bug: reading the real demo's own `ops.auto` script line by line
+shows Run 5 does not reuse Run 4's own icu at all - it genuinely
+reconfigures which parameters are free (`icp[1:3]=[2,11]`, dropping
+the adjoint norm PAR(12) as an explicitly continued parameter and
+adding a genuine second model parameter, p2, in its place - "a
+2-parameter branch", not "the same 1-parameter branch continued").
+Once the icu is corrected to match (`[3, 2, PERIOD_INDEX, 22, -22,
+-23, -31]`, exactly `ops.auto`'s own `icp[1:3]=[2,11]` transformation),
+the exact same restart_continuation machinery traces the further
+locus correctly - genuinely varying both p2 and p3, matching the real
+demo's own qualitative behavior (both grow together, moving away from
+the branch point) - with no further code changes needed anywhere.
 """
 
 from bifpy import _capi, _process, results
@@ -181,25 +200,32 @@ def test_branch_point_has_zero_adjoint_norm():
     assert branch_point.parameters[2] == 0.0
 
 
+def _switched_settings():
+    settings = dict(_optimization_settings())
+    settings["isp"] = 0
+    settings["nmx"] = 5
+    settings["itnw"] = 15
+    settings["itmx"] = 15
+    settings["epsl"] = 1e-5
+    settings["epsu"] = 1e-5
+    settings["dsmax"] = 0.05
+    settings["ds"] = 0.005
+    return settings
+
+
+def _switch_branches(branch_point):
+    result = _process.restart_continuation(
+        _ops_func, _switched_settings(), icu=_ICU_OPTIMIZATION, restart_point=branch_point,
+        source_ips=_capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=-1, fopt=_fopt,
+    )
+    return result.branches[0].points
+
+
 def test_branch_switching_generates_a_genuinely_nonzero_adjoint():
     branch_point = _locate_branch_point()
     objective_parameter_at_branch_point = branch_point.parameters[0]
 
-    switched_settings = dict(_optimization_settings())
-    switched_settings["isp"] = 0
-    switched_settings["nmx"] = 5
-    switched_settings["itnw"] = 15
-    switched_settings["itmx"] = 15
-    switched_settings["epsl"] = 1e-5
-    switched_settings["epsu"] = 1e-5
-    switched_settings["dsmax"] = 0.05
-    switched_settings["ds"] = 0.005
-
-    switched_result = _process.restart_continuation(
-        _ops_func, switched_settings, icu=_ICU_OPTIMIZATION, restart_point=branch_point,
-        source_ips=_capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=-1, fopt=_fopt,
-    )
-    points = switched_result.branches[0].points
+    points = _switch_branches(branch_point)
     assert len(points) > 2
 
     adjoint_norms = [point.parameters[2] for point in points]
@@ -214,3 +240,52 @@ def test_branch_switching_generates_a_genuinely_nonzero_adjoint():
 
     for point in points:
         assert abs(point.parameters[0] - objective_parameter_at_branch_point) < 0.01
+
+
+def test_locus_continues_further_with_a_reconfigured_icu():
+    # See this module's own docstring for why the icu below is not the
+    # same one _switch_branches used: Auto-07p's own real "ops" demo
+    # (Run 5) genuinely drops PAR(12) - the adjoint norm - as an
+    # explicitly continued parameter and adds a genuine second model
+    # parameter (p2) in its place, matching ops.auto's own
+    # icp[1:3]=[2,11] transformation - naively reusing the same icu
+    # does not continue the locus at all (the adjoint norm snaps back
+    # to zero immediately, landing back on the trivial branch).
+    branch_point = _locate_branch_point()
+    switched_points = _switch_branches(branch_point)
+    switched_endpoint = switched_points[-1]
+    adjoint_norm_at_switched_endpoint = switched_endpoint.parameters[2]
+    p2_at_switched_endpoint = 4.0  # this module's own STPNT sets p2=4.0
+
+    further_settings = dict(_switched_settings())
+    further_settings["nmx"] = 5
+    further_settings["dsmax"] = 0.5
+    further_settings["ds"] = 0.05
+    further_settings["itnw"] = 8
+    further_settings["itmx"] = 8
+    further_settings["epsl"] = 1e-7
+    further_settings["epsu"] = 1e-7
+    icu_locus = [3, 2, _capi.PERIOD_INDEX, 22, -22, -23, -31]
+
+    further_result = _process.restart_continuation(
+        _ops_func, further_settings, icu=icu_locus, restart_point=switched_endpoint,
+        source_ips=_capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=1, fopt=_fopt,
+    )
+    points = further_result.branches[0].points
+    assert len(points) > 2
+
+    # point.parameters here follows icu_locus's own order: (p3, p2, period)
+    p3_values = [point.parameters[0] for point in points]
+    p2_values = [point.parameters[1] for point in points]
+
+    # confirms this is a genuine 2-parameter locus continuation, not a
+    # degenerate/stuck restart: both parameters move meaningfully away
+    # from their own starting values, matching the real demo's own
+    # qualitative behaviour (both grow together, moving away from the
+    # branch point) for this same real model.
+    assert p3_values[-1] != p3_values[0]
+    assert abs(p2_values[-1] - p2_at_switched_endpoint) > 0.01
+    assert p2_values[-1] > p2_at_switched_endpoint
+
+    for point in points:
+        assert point.point_type != results.PointType.ABNORMAL_TERMINATION
