@@ -431,6 +431,7 @@ class BifpySettings(ctypes.Structure):
         ("iequib", ctypes.c_int),
         ("itwist", ctypes.c_int),
         ("istart", ctypes.c_int),
+        ("use_dat", ctypes.c_int),
         ("ds", ctypes.c_double),
         ("dsmin", ctypes.c_double),
         ("dsmax", ctypes.c_double),

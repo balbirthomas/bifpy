@@ -200,8 +200,31 @@ class AutoError(Exception):
         self.output_directory = output_directory
 
 
+# "bifpy.dat" - fixed, not user-chosen: bifpy always writes AUTO_CONSTANTS::DATFILE
+# to this exact name (see auto/capi/bifpy_capi.f90's own bifpy_run), so the
+# caller's own dat= value never needs to carry a filename of its own, only data.
+_DAT_FILENAME = "bifpy.dat"
+
+
+def _write_dat_input(dat, output_dir):
+    """Writes run_continuation's own dat= parameter into output_dir,
+    in whatever shape Auto-07p's STPNUB (auto/src/toolboxbv.f90)
+    expects to find it (see bifpy._parsing.write_dat_file), dispatching
+    on dat's own type - see run_continuation's own docstring for the
+    three shapes accepted. Returns nothing; writes directly.
+    """
+    destination = pathlib.Path(output_dir) / _DAT_FILENAME
+    if isinstance(dat, (str, os.PathLike)):
+        shutil.copyfile(dat, destination)
+    elif hasattr(dat, "normalized_time") and hasattr(dat, "state"):
+        _parsing.write_dat_file(dat.normalized_time, dat.state, destination)
+    else:
+        times, states = dat
+        _parsing.write_dat_file(times, states, destination)
+
+
 def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
-                      uzr=None, ifixed=None, ipsi=None, keep_output=False):
+                      uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -234,6 +257,51 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     (settings["ips"] == bifpy._capi.IPS_HOMCONT) - see
     bifpy._worker.run's own docstring for their conventions.
 
+    dat is only meaningful for settings["ips"] ==
+    bifpy._capi.IPS_GENERAL_BVP or IPS_HOMCONT - Auto-07p's own "dat"
+    AUTO-constant (manual, "Starting Strategies", mechanism (ii)):
+    supplies the whole starting orbit's own shape directly, instead of
+    computing it point by point in stpnt. stpnt is still called in
+    this case too (for parameter values only - Auto-07p itself
+    discards whatever state it computes, in favor of dat's own data -
+    see bifpy._worker.run's own docstring), so a model already written
+    for a plain stpnt-only cold start needs no changes to also accept
+    dat; state can simply be left untouched, or ignored, inside stpnt
+    when dat is given. None (the default) means stpnt alone supplies
+    the whole orbit, exactly as before this parameter existed. Accepts
+    three different shapes, dispatched on by what dat actually is:
+
+    - A path (str or os.PathLike): an existing file already in
+      Auto-07p's own plain-text format (time, then that point's own
+      state, one mesh point per line - see
+      bifpy._parsing.write_dat_file's own docstring for the exact
+      format, and Auto-07p's manual for the convention this mirrors).
+      Useful for reusing a real Auto-07p demo's own bundled .dat file
+      verbatim (see examples/auto/data/mtn.dat) - the file's own bytes
+      are copied as-is, byte for byte, into this run's own temporary
+      directory; the original is only ever opened for reading, never
+      modified.
+    - An object with normalized_time and state attributes - every
+      orbit type bifpy itself already returns (bifpy.results.
+      HomoclinicOrbit, PeriodicOrbit, BoundaryValueSolution, ...) has
+      both, so a labeled point's own orbit from an *earlier*
+      run_continuation or restart_continuation call (for example,
+      point.homoclinic_orbit) can be passed here directly, with no
+      reshaping at all, to start a fresh cold-start run from it.
+    - A plain (times, states) pair of array-likes otherwise: times is
+      a sequence of numbers the same length as states, and each
+      element of states is itself a sequence of that point's own state
+      values, ndim long - the same normalized_time/state shape as
+      above, just not already bundled into one object. This is the
+      shape to reshape external data (for example, the result of
+      scipy.integrate.solve_ivp) into: times from its own t array
+      (rescaled to increase monotonically - Auto-07p rescales
+      whatever range it finds to [0,1] itself, so the exact scale
+      does not matter), states from its own y array transposed to one
+      state vector per row (y.T, since solve_ivp's own y is
+      ndim-by-len(t), the opposite orientation from bifpy's own
+      convention).
+
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
     directory is deleted once its results have been read into the
@@ -260,12 +328,15 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
 
+    if dat is not None:
+        _write_dat_input(dat, output_dir)
+
     ctx = _multiprocessing_context()
     process = ctx.Process(
         target=_run_in_subprocess,
         args=(
             func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
-            output_dir, str(stdout_path),
+            dat is not None, output_dir, str(stdout_path),
         ),
     )
     _run_process(process, output_dir)
@@ -725,7 +796,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
 
 
 def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
-                        output_dir, stdout_path):
+                        use_dat, output_dir, stdout_path):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -740,7 +811,7 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
         os.chdir(output_dir)
         _worker.run(
             func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
-            ifixed=ifixed, ipsi=ipsi,
+            ifixed=ifixed, ipsi=ipsi, use_dat=use_dat,
         )
 
 

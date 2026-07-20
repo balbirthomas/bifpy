@@ -47,6 +47,7 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `bistable_front_continuation.py` | *(none)* | Introductory - a minimal stationary-state continuation (a standing front connecting two bistable states), not tied to a specific demo |
 | `pendulum_wave_train_continuation.py` | *(none)* | Introductory - a minimal wave-train continuation (the pendulum equation's own periodic libration solutions), not tied to a specific demo |
 | `heat_equation_time_evolution.py` | *(none, cf. `bru`)* | Same implicit-Euler-in-time/collocation-in-space technique `bru`'s own `IPS=16` run would use, different (textbook, linear) reaction; also demonstrates `IPS=14`'s own periodic boundary conditions |
+| `saddle_node_homoclinic_continuation.py` | `mtn` | Direct port of the demo's own first run - same model, parameters, settings, and bundled `mtn.dat` starting data (`examples/auto/data/mtn.dat`) as the real demo, except `jac=0` (bifpy's own func never supplies an analytic Jacobian - see `docs/TODO.md`) |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -76,12 +77,13 @@ fold/branch-point-locus continuation, are not yet verified): `bvp`,
 `non`, `obv`, `ph1`, `pvl`, `r3b`, `spb`, `sspg`, `stw`, `tim`, `um2`,
 `um3`
 
-**HomCont** (`IPS` 9), not yet ported (problem type now supported for
-a single-run, explicit-starting-orbit continuation with the
-equilibrium held fixed - `istart=2`, `iequib=0`; multi-stage chained
-continuation, `iequib` values that continue the equilibrium too, and
-twisted orbits are not yet verified - see `docs/TODO.md`): `cir`,
-`fhh`, `fnb`, `kdv`, `kpr`, `mtn`, `rev`, `san`, `she`
+**HomCont** (`IPS` 9), not yet ported (problem type now supported,
+including restart_continuation, family continuation, twisted orbits,
+heteroclinic orbits, and `iequib` values that continue the equilibrium
+too - `iequib=1`/`-2`; `iequib=2`, homoclinic orbits to a saddle-node,
+needs a `dat`-file starting guess like `mtn`'s own, see
+saddle_node_homoclinic_continuation.py - see `docs/TODO.md`): `cir`,
+`fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she`
 
 **Maps** (`IPS` -1), not yet ported (problem type now supported):
 `dd2`, `hen`

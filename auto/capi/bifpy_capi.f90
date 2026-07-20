@@ -100,6 +100,7 @@ module bifpy_capi
      integer(c_int) :: iequib    ! HomCont only: how the equilibrium itself is handled - 0: fixed (read from PAR(12)..PAR(11+NDIM), not continued); other values continue it too - see the manual's HomCont chapter
      integer(c_int) :: itwist    ! HomCont only: 1 to also compute the torsion of a twisted homoclinic orbit, 0 otherwise
      integer(c_int) :: istart    ! HomCont only: how to start the continuation - 2: an explicit orbit guess is supplied via stpnt (the only mode bifpy has been tested against); see the manual's HomCont chapter for others
+     integer(c_int) :: use_dat   ! 1 if the caller supplied starting-orbit data via a file (Auto-07p's own AUTO_CONSTANTS::DATFILE) instead of stpnt alone - see bifpy_run's own comment
      real(c_double) :: ds        ! initial arclength step size
      real(c_double) :: dsmin     ! minimum arclength step size
      real(c_double) :: dsmax     ! maximum arclength step size
@@ -153,6 +154,25 @@ contains
   ! library in its own subprocess so this cannot affect the caller,
   ! and treats a non-zero exit status from that subprocess as such an
   ! error.
+  !
+  ! settings%use_dat: if nonzero, sets AUTO_CONSTANTS::DATFILE to a
+  ! fixed name ("bifpy.dat", expected already written into the current
+  ! working directory by the caller - see bifpy._process.run_continuation's
+  ! own docstring) before dispatching to the driver below. This is
+  ! Auto-07p's own "Starting Strategies" mechanism (ii) in the manual -
+  ! reading a starting orbit's shape from a plain data file instead of
+  ! computing it in stpnt - confirmed by reading STPNUB directly
+  ! (auto/src/toolboxbv.f90): when DATFILE is set, it reads the file's
+  ! own (T, U(1:NDIM)) rows, rescales T to [0,1] itself regardless of
+  ! the file's own raw time units, and resamples onto Auto-07p's own
+  ! mesh - stpnt is still called afterwards (for PAR values only; the
+  ! state it computes is discarded) exactly the same way it always is,
+  ! so no special no-op stpnt is ever needed. Confirmed to apply to
+  ! IPS_GENERAL_BVP directly (STPNUB is its own STPNBV's cold-start
+  ! path) and to IPS_HOMCONT (STPNHO, auto/src/homcont.f90, calls the
+  ! same STPNBV for its own cold start) - no other problem type's own
+  ! starting-point routine reads DATFILE at all (confirmed by grepping
+  ! every driver directly), so use_dat is only meaningful for these two.
   subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, status) &
        bind(c, name="bifpy_run")
@@ -171,6 +191,7 @@ contains
     integer, allocatable :: icp(:)
 
     call init_constants_module
+    if (settings%use_dat /= 0) datfile = 'bifpy.dat'
     call populate_ac_icu(icu)
     call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
     ap = build_autoparameters(settings, icu, irs=0, isw=1)

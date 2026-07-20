@@ -241,7 +241,7 @@ def _flatten_int_list(values):
 
 
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-        ifixed=None, ipsi=None):
+        ifixed=None, ipsi=None, use_dat=False):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -294,6 +294,23 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     neither is used, matching Auto-07p's own IFIXED=[]/IPSI=[]
     defaults.
 
+    use_dat is only meaningful for IPS_GENERAL_BVP or IPS_HOMCONT (the
+    only two problem types whose own cold-start routine reads Auto-07p's
+    "dat" AUTO-constant - confirmed by reading every driver's own
+    source, not assumed - see bifpy_run's own comment in
+    auto/capi/bifpy_capi.f90). If True, the caller must already have
+    written a starting-orbit data file named "bifpy.dat" into the
+    current working directory (see bifpy._parsing.write_dat_file) -
+    stpnt is still called as usual (for parameter values; whatever
+    state it computes is discarded in favor of the file's own data,
+    Auto-07p's own real behavior, not bifpy's). False (the default)
+    means stpnt alone supplies the whole starting orbit, as for every
+    problem type before this one. bifpy._process.run_continuation is
+    the only caller that should ever need this directly - it decides
+    use_dat and writes the file itself from its own dat= parameter,
+    in the parent process, before this function's own subprocess ever
+    starts (see its docstring).
+
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run - in practice, this should not happen, since
     bifpy._process.run_continuation validates settings["ips"] before
@@ -341,7 +358,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     user.fopt = ctypes.cast(fopt_cb, ctypes.c_void_p) if fopt_cb is not None else None
     user.uses_fortran = 0
 
-    c_settings = _capi.BifpySettings(**settings)
+    c_settings = _capi.BifpySettings(**settings, use_dat=1 if use_dat else 0)
     c_icu = (ctypes.c_int * len(icu))(*icu)
     uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)

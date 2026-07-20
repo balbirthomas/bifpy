@@ -1684,3 +1684,41 @@ def attach_fort9_data(
         new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
 
     return dataclasses.replace(continuation_result, branches=tuple(new_branches))
+
+
+def write_dat_file(normalized_time, state, path):
+    """Writes a plain-text starting-orbit data file for Auto-07p's own
+    "dat" AUTO-constant to read (bifpy._process.run_continuation's own
+    dat= parameter) - reverse-engineered directly from STPNUB
+    (auto/src/toolboxbv.f90), the routine that reads it back in, not
+    guessed at from the manual alone.
+
+    Unlike bifpy's own restart-record writers (write_restart_record and
+    friends, in this same module), this format is genuinely simple:
+    one line per mesh point, each holding a time value followed by
+    that point's own state, separated by plain whitespace - exactly
+    what a Fortran list-directed READ (READ(3,*)...) accepts, with no
+    fixed column widths or line-count header to get right. normalized_time
+    need not actually be normalized to [0,1] - STPNUB rescales whatever
+    range it finds to [0,1] itself (dividing by the last value minus
+    the first), so any consistently-spaced, increasing time values
+    work; passing bifpy's own orbit.normalized_time directly (already
+    in [0,1]) is simplest and is a no-op under that rescaling.
+
+    normalized_time and state follow the same convention every bifpy
+    orbit type already uses (bifpy.results.HomoclinicOrbit,
+    PeriodicOrbit, ...): normalized_time is a sequence of numbers the
+    same length as state, and each element of state is itself a
+    sequence of that point's own state values, ndim long. Passing an
+    orbit object's own .normalized_time/.state attributes directly
+    (rather than unpacking them) is exactly what
+    bifpy._process.run_continuation's own dat= parameter does when
+    given such an object.
+
+    path is the filesystem path to write to (a string or a
+    pathlib.Path) - overwritten if it already exists.
+    """
+    with open(path, "w") as f:
+        for t, point_state in zip(normalized_time, state):
+            values = " ".join(repr(float(v)) for v in (t, *point_state))
+            f.write(values + "\n")
