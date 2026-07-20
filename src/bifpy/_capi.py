@@ -123,13 +123,20 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # variables, PAR(21-29)/PAR(31)=per-parameter/period optimality
 # monitors - "only PAR(1-9) should be used for problem parameters").
 #
-# NOT supported by bifpy: branch-switching from a located extremum
-# onto the family with nonzero adjoint variables, or continuing a
-# multi-parameter extremum locus (the manual's own "ops" demo Runs
-# 4-6) - deliberately scoped out, a real but more advanced follow-up
-# (see docs/TODO.md). What IS supported and verified: locating a
-# single-parameter extremum of the objective functional along an
-# existing periodic-orbit family (the manual's own Run 3).
+# Restarting FROM a point this problem type itself produces (needed
+# for the manual's own "ops" demo Runs 4-6: branch-switching at a
+# located extremum onto the family with nonzero adjoint variables,
+# then continuing a multi-parameter extremum locus) needs the extremum
+# point's own full (primal, adjoint) shape and tangent data - see
+# bifpy.results.OptimalityOrbit/OptimalityOrbitTangent, attached by
+# bifpy._parsing.attach_optimality_orbits, the same way every other
+# AUTOBV-family problem type's own restart support works. What IS
+# verified end to end: locating a single-parameter extremum of the
+# objective functional along an existing periodic-orbit family (Run
+# 3), and branch-switching onto the family with nonzero adjoint
+# variables from that extremum (Run 4) - see docs/TODO.md. Continuing
+# the resulting locus further (Runs 5-6) is expected to work through
+# the same restart_continuation machinery but was not itself verified.
 IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS = 15
 
 # CONVENTION: icu (bifpy._process.run_continuation/restart_continuation's

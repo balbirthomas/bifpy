@@ -477,6 +477,143 @@ class HomoclinicOrbit:
 
 
 @dataclasses.dataclass(frozen=True)
+class OptimalityOrbitTangent:
+    """The tangent vector to the family of (primal, adjoint) periodic
+    orbit pairs at a labeled point of an optimization-of-periodic-
+    solutions continuation
+    (bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS), as Auto-07p
+    computed it during the continuation run that found this point -
+    the optimization equivalent of PeriodicOrbitTangent (see that
+    class for the full explanation; the two are identical in shape and
+    meaning, field for field, only the problem type - and the doubled
+    state OptimalityOrbit.state has, see its own docstring - differ).
+
+    This is what a restart continuation (see
+    bifpy._process.restart_continuation) uses to resume computing
+    exactly where a previous optimization-of-periodic-solutions run
+    left off - not optional for a correct restart, the same way
+    PeriodicOrbitTangent is not. In particular, this is what makes
+    Auto-07p's own branch-switching at a located extremum (onto the
+    family with nonzero adjoint variables - the manual's own "ops"
+    demo Run 4) possible at all: without it, restarting from an
+    extremum point already found by this problem type is not possible
+    (see OptimalityOrbit's own docstring for why bifpy did not attach
+    this data when this problem type first landed, and why it does
+    now).
+
+    An OptimalityOrbitTangent is not usually constructed directly - it
+    is produced by parsing Auto-07p's own output (see bifpy._parsing).
+    """
+
+    active_parameters: tuple[int, ...]
+    """Which of the model's parameters were free (being continued) in
+    the run that computed this tangent, as 1-based indices - the same
+    convention as Tangent.active_parameters and the icu argument to
+    bifpy._process.run_continuation. parameters below has one value
+    per entry here, in the same order."""
+
+    parameters: tuple[float, ...]
+    """The rate of change of each of active_parameters with respect to
+    the curve's arclength, in the same order as active_parameters -
+    Auto-07p's own RLDOT."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The rate of change of each mesh point's (primal, adjoint)
+    state, with respect to the curve's arclength, as a 0-indexed tuple
+    with one entry per value in the orbit's own
+    OptimalityOrbit.normalized_time: state[i] is the tangent at
+    OptimalityOrbit.normalized_time[i] (matching
+    OptimalityOrbit.state[i] exactly - both indexed the same way, over
+    the same mesh, and both the same doubled length - see
+    OptimalityOrbit.state's own docstring), itself a tuple in the same
+    order as OptimalityOrbit.state's own entries - Auto-07p's own
+    UDOTPS."""
+
+
+@dataclasses.dataclass(frozen=True)
+class OptimalityOrbit:
+    """The full computed shape of one point of an optimization-of-
+    periodic-solutions continuation
+    (bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS): a *pair* of
+    orbits sampled at many points around one full cycle - the model's
+    own periodic orbit (the "primal" solution, exactly what
+    PeriodicOrbit.state would hold for this same orbit under
+    IPS_PERIODIC_ORBIT), together with Auto-07p's own automatically-
+    built adjoint/costate system (a second periodic function, the same
+    length as the primal state, that vanishes identically away from a
+    located extremum and only becomes genuinely nonzero on the branch
+    Auto-07p's own branch-switching, at that extremum, produces - see
+    OptimalityOrbitTangent's own docstring).
+
+    Deliberately not called PeriodicOrbit and not reusing it, even
+    though Auto-07p writes it using the exact same underlying
+    mechanism (auto/src/bvp.f90's WRTBV8) - unlike every other type in
+    this module that makes that same choice (HomoclinicOrbit,
+    BoundaryValueSolution), the reason here is not that this isn't
+    periodic (it is - see period below) but that state itself has a
+    different *meaning* than PeriodicOrbit.state's own: silently
+    presenting this doubled, mixed primal+adjoint vector as if it were
+    just the model's own state would be actively misleading, not
+    merely incomplete - this type's own docstring exists specifically
+    to make that doubling explicit.
+
+    A caller that only needs the primal periodic orbit itself
+    (ignoring the adjoint half) can take state[i][:len(state[i]) // 2]
+    for each mesh point.
+
+    An OptimalityOrbit is not usually constructed directly - it is
+    produced by parsing Auto-07p's own output (see bifpy._parsing).
+    """
+
+    period: float
+    """How long it takes the system to complete one full cycle of the
+    underlying periodic orbit, in the model's own time units -
+    Auto-07p's own reserved PAR(11) (see bifpy._capi.PERIOD_INDEX),
+    the same meaning as PeriodicOrbit.period."""
+
+    normalized_time: tuple[float, ...]
+    """The phase of each sampled point around the cycle, as a
+    0-indexed tuple of numbers from 0.0 (the start of the cycle) to
+    1.0 (back where it started, one full period later) - the same
+    meaning as PeriodicOrbit.normalized_time."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The values of the model's state variables, followed by the
+    adjoint/costate system's own values, around the cycle, as a
+    0-indexed tuple with one entry per value in normalized_time:
+    state[i] is the (primal, adjoint) state at normalized_time[i],
+    itself a tuple TWICE as long as the u argument passed to the
+    model's own func - the first half in the same order as func's own
+    state (so state[i][0] is the first state variable's value at that
+    phase, and so on, exactly matching PeriodicOrbit.state), the
+    second half the adjoint/costate system's own values, in the same
+    order (auto/src/optimization.f90's own AP%NDIM=2*NDIM extension,
+    confirmed by reading its own AUTOOP directly)."""
+
+    mesh_interval_count: int
+    """How many intervals Auto-07p divided the cycle into for its own
+    orthogonal-collocation discretization at this point - Auto-07p's
+    own NTST. See PeriodicOrbit.mesh_interval_count for the exact
+    relationship to len(normalized_time), identical here."""
+
+    collocation_points_per_interval: int
+    """How many collocation points Auto-07p used within each mesh
+    interval at this point - Auto-07p's own NCOL. See
+    mesh_interval_count above for how the two together determine
+    len(normalized_time)."""
+
+    tangent: OptimalityOrbitTangent | None = None
+    """The tangent vector to the family of (primal, adjoint) orbit
+    pairs at this orbit - see OptimalityOrbitTangent for what this
+    means and why it is useful (in particular, for restarting a
+    continuation from this exact point - see
+    bifpy._process.restart_continuation). None unless bifpy asked
+    Auto-07p to write this data and it was present - true for every
+    OptimalityOrbit bifpy itself produces today, since it always
+    does."""
+
+
+@dataclasses.dataclass(frozen=True)
 class BoundaryValueSolutionTangent:
     """The tangent vector to the solution family at a labeled point of
     a general boundary value problem
@@ -781,6 +918,16 @@ class SolutionPoint:
     kept this particular point's full shape (see is_labeled). None for
     every other problem type, and for unlabeled points of a HomCont
     branch, where only the summary in state is available."""
+
+    optimality_orbit: OptimalityOrbit | None = None
+    """The full computed (primal, adjoint) shape of this point - see
+    OptimalityOrbit - if this point belongs to a branch of an
+    optimization-of-periodic-solutions continuation
+    (IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS) and Auto-07p kept this
+    particular point's full shape (see is_labeled). None for every
+    other problem type, and for unlabeled points of an optimization-
+    of-periodic-solutions branch, where only the summary in state is
+    available."""
 
     boundary_value_solution: BoundaryValueSolution | None = None
     """The full computed shape of this point's solution - see

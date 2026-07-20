@@ -585,9 +585,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     # branch-switch case (source_ips=IPS_EQUILIBRIUM, but
     # settings["ips"]=IPS_PERIODIC_ORBIT, the target this run drives
     # towards). restart_point.periodic_orbit/.boundary_value_solution/
-    # .homoclinic_orbit are only ever set for a point that came from a
-    # periodic-orbit, general-BVP or HomCont continuation respectively,
-    # in the first place, regardless of what this restart's own target
+    # .homoclinic_orbit/.optimality_orbit are only ever set for a point
+    # that came from a periodic-orbit, general-BVP, HomCont or
+    # optimization-of-periodic-solutions continuation respectively, in
+    # the first place, regardless of what this restart's own target
     # problem type is, so they are the correct things to switch on here.
     if restart_point.periodic_orbit is not None:
         _parsing.write_periodic_orbit_restart_record(restart_point, source_ips, restart_file_path)
@@ -595,6 +596,8 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         _parsing.write_boundary_value_solution_restart_record(restart_point, source_ips, restart_file_path)
     elif restart_point.homoclinic_orbit is not None:
         _parsing.write_homoclinic_orbit_restart_record(restart_point, source_ips, restart_file_path)
+    elif restart_point.optimality_orbit is not None:
+        _parsing.write_optimality_orbit_restart_record(restart_point, source_ips, restart_file_path)
     else:
         _parsing.write_restart_record(restart_point, source_ips, restart_file_path)
 
@@ -664,13 +667,19 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # 2*model_ndim (primal state followed by the adjoint/costate
         # system AUTOOP builds internally - see
         # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring) -
-        # attaching it as a plain BoundaryValueSolution would silently
-        # present that doubled, mixed primal+adjoint vector as if it
-        # were the model's own state, which is misleading rather than
-        # merely incomplete. Deliberately not attempted -
-        # point.parameters/point_type/is_labeled from fort.7 alone are
-        # still populated and correct.
-        pass
+        # attached as OptimalityOrbit, not BoundaryValueSolution or
+        # PeriodicOrbit, precisely so that doubled, mixed primal+
+        # adjoint vector is never silently presented as if it were the
+        # model's own state (see OptimalityOrbit's own docstring). This
+        # is also what makes restarting from a point this problem type
+        # produces possible at all - in particular, Auto-07p's own
+        # branch-switching onto the family with nonzero adjoint
+        # variables (the manual's own "ops" demo Run 4) - see
+        # docs/TODO.md.
+        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_optimality_orbits(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_optimality_orbits(result, orbits_by_label, all_parameters_by_label)
     else:
         tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"

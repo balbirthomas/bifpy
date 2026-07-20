@@ -581,6 +581,63 @@ def parse_fort8_periodic_orbits(path):
     return orbits_by_label, all_parameters_by_label
 
 
+def parse_fort8_optimality_orbits(path):
+    """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
+    for optimization-of-periodic-solutions continuations
+    (bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS), and returns a
+    pair of dicts, both keyed by a labeled point's label (a whole
+    number - see bifpy.results.SolutionPoint.label):
+
+    - orbits_by_label maps a label to the bifpy.results.OptimalityOrbit
+      its record describes (including its OptimalityOrbitTangent,
+      where present - see _read_fort8_bvp_family_record).
+    - all_parameters_by_label maps a label to every one of the model's
+      parameter values at that point (see
+      bifpy.results.SolutionPoint.all_parameters).
+
+    path is the filesystem path to the fort.8 file to read (a string
+    or a pathlib.Path).
+
+    Reads each record's own period the same way parse_fort8_periodic_orbits
+    does (this problem type's own AP%NPAR floor - see
+    bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring
+    - already guarantees PERIOD_INDEX is populated) - the only real
+    difference from that function is which bifpy.results type each
+    record gets wrapped into, since OptimalityOrbit.state is twice as
+    long as PeriodicOrbit.state's own would be for the same orbit (see
+    OptimalityOrbit's own docstring for why this is not simply reused).
+    """
+    with open(path) as fort8_file:
+        lines = fort8_file.readlines()
+
+    orbits_by_label = {}
+    all_parameters_by_label = {}
+    line_index = 0
+    while line_index < len(lines):
+        (
+            label, normalized_time, state, mesh_interval_count,
+            collocation_points_per_interval, tangent, parameter_values, line_index,
+        ) = _read_fort8_bvp_family_record(lines, line_index)
+        orbits_by_label[label] = results.OptimalityOrbit(
+            period=parameter_values[_capi.PERIOD_INDEX - 1],
+            normalized_time=normalized_time,
+            state=state,
+            mesh_interval_count=mesh_interval_count,
+            collocation_points_per_interval=collocation_points_per_interval,
+            tangent=(
+                results.OptimalityOrbitTangent(
+                    active_parameters=tangent.active_parameters,
+                    parameters=tangent.parameters,
+                    state=tangent.state,
+                )
+                if tangent is not None else None
+            ),
+        )
+        all_parameters_by_label[label] = parameter_values
+
+    return orbits_by_label, all_parameters_by_label
+
+
 def parse_fort8_boundary_value_solutions(path):
     """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
     for a general boundary value problem
@@ -650,6 +707,40 @@ def attach_periodic_orbits(continuation_result, orbits_by_label, all_parameters_
             if orbit is not None or all_parameters is not None:
                 point = dataclasses.replace(
                     point, periodic_orbit=orbit, all_parameters=all_parameters,
+                )
+            new_points.append(point)
+        new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
+
+    return dataclasses.replace(continuation_result, branches=tuple(new_branches))
+
+
+def attach_optimality_orbits(continuation_result, orbits_by_label, all_parameters_by_label):
+    """Returns a new bifpy.results.ContinuationResult, equivalent to
+    continuation_result but with each labeled SolutionPoint's
+    optimality_orbit and all_parameters fields set from orbits_by_label
+    and all_parameters_by_label (see parse_fort8_optimality_orbits),
+    for every label those dicts actually have data for.
+
+    The tangent data on each orbit is kept, not dropped, the same way
+    attach_boundary_value_solutions keeps it - bifpy._process.
+    restart_continuation needs it to restart from a located extremum
+    at all (in particular, for Auto-07p's own branch-switching onto
+    the family with nonzero adjoint variables - see
+    bifpy.results.OptimalityOrbitTangent's own docstring).
+
+    continuation_result and the two dicts are left unmodified -
+    bifpy.results objects are immutable, so this builds and returns a
+    new ContinuationResult rather than changing the one passed in.
+    """
+    new_branches = []
+    for branch in continuation_result.branches:
+        new_points = []
+        for point in branch.points:
+            orbit = orbits_by_label.get(point.label)
+            all_parameters = all_parameters_by_label.get(point.label)
+            if orbit is not None or all_parameters is not None:
+                point = dataclasses.replace(
+                    point, optimality_orbit=orbit, all_parameters=all_parameters,
                 )
             new_points.append(point)
         new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
@@ -1135,6 +1226,60 @@ def write_periodic_orbit_restart_record(point, ips, path):
             "parameters at that point, including ones not being "
             "continued. Every labeled point bifpy itself produces for a "
             "periodic-orbit continuation already has all three "
+            "populated; this should only happen for a point built some "
+            "other way."
+        )
+    _write_mesh_restart_record(orbit, point, ips, path)
+
+
+def write_optimality_orbit_restart_record(point, ips, path):
+    """Writes one Auto-07p restart-file record for point to path, in
+    exactly the same WRTBV8-based format write_periodic_orbit_restart_record
+    writes - see that function's own docstring for the format itself
+    (identical here field for field; an optimization-of-periodic-
+    solutions continuation uses the exact same underlying Auto-07p
+    mechanism a periodic-orbit continuation does - see
+    bifpy.results.OptimalityOrbit's own docstring for why this is
+    nonetheless a separate function rather than that one reused
+    directly).
+
+    This is what makes Auto-07p's own branch-switching at a located
+    extremum possible at all (the manual's own "ops" demo Run 4,
+    isw=ISW_SPECIAL_POINT_LOCUS negated - a plain restart_continuation
+    call with a negative isw): without this, there was no way to
+    restart from a point this problem type itself produced, since
+    bifpy._process.attach_optimality_orbits previously discarded this
+    data entirely (see docs/TODO.md).
+
+    point must be a labeled point (see
+    bifpy.results.SolutionPoint.is_labeled) whose optimality_orbit,
+    optimality_orbit.tangent and all_parameters fields are all already
+    populated (see bifpy.results.OptimalityOrbit, OptimalityOrbitTangent
+    and SolutionPoint.all_parameters) - true for every labeled point
+    bifpy itself produces for an optimization-of-periodic-solutions
+    continuation. Raises ValueError if any is None.
+
+    ips is the Auto-07p problem type point belongs to
+    (bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS).
+
+    path is the filesystem path to write to (a string or a
+    pathlib.Path) - overwritten if it already exists. See
+    bifpy._process.restart_continuation, the only caller that needs
+    this function.
+    """
+    orbit = point.optimality_orbit
+    if orbit is None or orbit.tangent is None or point.all_parameters is None:
+        raise ValueError(
+            "Cannot write a restart record for a point missing "
+            "optimality orbit, tangent or all_parameters data "
+            "(point.optimality_orbit/.tangent/point.all_parameters is "
+            "None) - restarting an optimization-of-periodic-solutions "
+            "continuation needs the orbit's full (primal, adjoint) "
+            "shape, the direction Auto-07p computed when it first "
+            "found this point, and the value of every one of the "
+            "model's parameters at that point, including ones not "
+            "being continued. Every labeled point bifpy itself "
+            "produces for this problem type already has all three "
             "populated; this should only happen for a point built some "
             "other way."
         )
