@@ -76,6 +76,60 @@ IPS_PARABOLIC_STATIONARY_STATE = 17
 # sub-modes need (see auto/capi/bifpy_capi.f90's build_autoparameters).
 IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 
+# IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS (IPS=15): "Optimization of
+# periodic solutions" (Auto-07p manual, "Description of AUTO-
+# Constants", IPS=15's own entry) - extremizes an integral objective
+# functional (the same fopt callback bifpy._worker already wires up
+# for IPS_OPTIMIZATION, unchanged - see its own docstring) along a
+# family of periodic orbits, by extending the periodic-orbit BVP
+# system with an adjoint/costate system Auto-07p builds and
+# differentiates automatically (auto/src/optimization.f90's own FNPO/
+# ICPO/FFPO/FIPO, all built from func/fopt via finite differences -
+# bifpy needs no new callback type for this).
+#
+# COLD START IS NOT POSSIBLE for this problem type - confirmed by
+# reading auto/src/optimization.f90's own STPNPO, which unconditionally
+# calls READBV (a restart-file reader) regardless of AP%IRS, unlike
+# every other stpnt-equivalent routine bifpy drives. Only
+# bifpy._process.restart_continuation supports it (see
+# _RESTART_SUPPORTED_IPS_VALUES); run_continuation deliberately
+# rejects it. The manual's own "ops" demo confirms this is the
+# intended usage - IPS=15 always restarts from an existing
+# IPS_PERIODIC_ORBIT solution (source_ips=IPS_PERIODIC_ORBIT).
+#
+# icu has a DUAL meaning here, confirmed by reading AUTOOP
+# (auto/src/optimization.f90) directly - positive entries are genuine
+# free parameters (auto-appended internally with 3 reserved slots,
+# [10, 13, 14], so do not include those yourself - unlike
+# IPS_OPTIMIZATION/IPS=5's own OBJECTIVE_FUNCTION_INDEX, which the
+# caller must include explicitly); negative entries instead ACTIVATE
+# monitoring of a parameter's own optimality functional, decoded as
+# -(20 + <1-based parameter index>) (e.g. -21 activates monitoring
+# for parameter 1, -31 for the period at PERIOD_INDEX=11) - not a
+# parameter index shifted or continued at all, a completely different
+# meaning bifpy passes through unchanged along with everything else
+# icu carries (see the CONVENTION comment below - this is exactly the
+# kind of Auto-07p-native use a straight pass-through icu supports for
+# free, with no bifpy-side special-casing needed).
+#
+# settings["npar"] must be at least 31 regardless of what the model
+# itself needs - see auto/capi/bifpy_capi.f90's build_autoparameters,
+# which enforces this floor defensively, the same protection every
+# other reserved-slot problem type above needs (the manual's own PAR
+# reservation table: PAR(10)=objective value, PAR(11)=period,
+# PAR(12)=adjoint-variable norm, PAR(13)/PAR(14)=internal optimality
+# variables, PAR(21-29)/PAR(31)=per-parameter/period optimality
+# monitors - "only PAR(1-9) should be used for problem parameters").
+#
+# NOT supported by bifpy: branch-switching from a located extremum
+# onto the family with nonzero adjoint variables, or continuing a
+# multi-parameter extremum locus (the manual's own "ops" demo Runs
+# 4-6) - deliberately scoped out, a real but more advanced follow-up
+# (see docs/TODO.md). What IS supported and verified: locating a
+# single-parameter extremum of the objective functional along an
+# existing periodic-orbit family (the manual's own Run 3).
+IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS = 15
+
 # CONVENTION: icu (bifpy._process.run_continuation/restart_continuation's
 # own argument), and every *_INDEX constant below, is always a
 # 1-based index into Auto-07p's own PAR array - the same array

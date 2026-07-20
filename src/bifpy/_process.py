@@ -143,13 +143,18 @@ _SUPPORTED_IPS_VALUES = (
     _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, _capi.IPS_PARABOLIC_TIME_EVOLUTION,
 )
 
-# The problem types restart_continuation supports - the same three
-# problem types run_continuation supports, but split into two
+# The problem types restart_continuation supports. The first three
+# are also the ones run_continuation itself supports, split into two
 # unrelated restart-file formats (see bifpy._parsing.write_restart_record
 # and write_periodic_orbit_restart_record, and bifpy_capi.f90's
 # bifpy_restart, which dispatches on this same split).
+# IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS is different: restart-only,
+# with no run_continuation counterpart at all - see its own docstring
+# in bifpy._capi for why (auto/src/optimization.f90's own STPNPO
+# always reads a restart file, never a cold start).
 _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
+    _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
 )
 
 
@@ -335,7 +340,7 @@ def _attach_fort9_data(result, output_dir, settings):
 
 
 def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
-                          pvls=None, source_ips=None, keep_output=False):
+                          pvls=None, fopt=None, source_ips=None, keep_output=False):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -484,6 +489,13 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     own runs (including the intermediate one) stay visible and
     inspectable rather than one being silently thrown away.
 
+    fopt follows the same convention as run_continuation's own - only
+    meaningful for settings["ips"] ==
+    bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, the one
+    problem type restart_continuation supports that run_continuation
+    itself never can (see that constant's own docstring for why a
+    cold start is impossible for it).
+
     keep_output follows the same convention as run_continuation's own
     - see its docstring.
 
@@ -526,7 +538,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     ctx = _multiprocessing_context()
     process = ctx.Process(
         target=_run_restart_in_subprocess,
-        args=(func, settings, icu, restart_point.label, isw, pvls, output_dir, str(stdout_path)),
+        args=(func, settings, icu, restart_point.label, isw, pvls, fopt, output_dir, str(stdout_path)),
     )
     _run_process(process, output_dir)
 
@@ -545,6 +557,22 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
+    elif settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS:
+        # fort.8 is in the same WRTBV8-based format IPS_PERIODIC_ORBIT's
+        # own is (confirmed empirically - AUTOOP dispatches into the
+        # same shared AUTOBV driver), but its own state is AP%NDIM=
+        # 2*model_ndim (primal state followed by the adjoint/costate
+        # system AUTOOP builds internally - see
+        # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring) -
+        # attaching it as a plain PeriodicOrbit would silently present
+        # that doubled, mixed primal+adjoint vector as if it were the
+        # model's own state, which is misleading rather than merely
+        # incomplete. Deliberately not attempted, matching
+        # IPS_GENERAL_BVP/IPS_PARABOLIC_STATIONARY_STATE's own
+        # (already-documented) lack of a full-mesh-profile attachment -
+        # point.parameters/point_type/is_labeled from fort.7 alone are
+        # still populated and correct.
+        pass
     else:
         tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"
@@ -575,7 +603,7 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, outpu
         _worker.run(func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt)
 
 
-def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, output_dir, stdout_path):
+def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, fopt, output_dir, stdout_path):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy._worker.restart instead of bifpy._worker.run.
     sys.stdout.flush()
@@ -584,4 +612,4 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, output_dir, 
         os.dup2(captured.fileno(), 1)
         os.dup2(captured.fileno(), 2)
         os.chdir(output_dir)
-        _worker.restart(func, settings, icu, irs, isw, pvls=pvls)
+        _worker.restart(func, settings, icu, irs, isw, pvls=pvls, fopt=fopt)

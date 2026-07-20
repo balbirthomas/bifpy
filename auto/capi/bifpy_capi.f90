@@ -67,6 +67,7 @@ module bifpy_capi
   integer, parameter :: IPS_GENERAL_BVP = 4
   integer, parameter :: IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
   integer, parameter :: IPS_OPTIMIZATION = 5
+  integer, parameter :: IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS = 15
   integer, parameter :: IPS_HOMCONT = 9
   integer, parameter :: IPS_PARABOLIC_WAVES = 11
   integer, parameter :: IPS_PARABOLIC_WAVE_TRAIN = 12
@@ -194,7 +195,12 @@ contains
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
        call setup_and_call_autoho(ap, icp, icu, settings)
-    case (IPS_OPTIMIZATION)
+    case (IPS_OPTIMIZATION, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS)
+       ! AUTOOP (auto/src/optimization.f90) already branches on AP%IPS
+       ! itself (5 vs 15) internally - IPS=15 drives an entirely
+       ! different, BVP-family extended system (AUTOBV, doubled state
+       ! for the adjoint/costate variables) than IPS=5's own algebraic
+       ! one (AUTOAE) - both reachable through this one call.
        call autoop(ap, icp, icu)
     case (IPS_PARABOLIC_WAVES, IPS_PARABOLIC_WAVE_TRAIN, IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, &
           IPS_PARABOLIC_TIME_EVOLUTION, IPS_PARABOLIC_STATIONARY_STATE)
@@ -306,7 +312,12 @@ contains
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
        call setup_and_call_autoho(ap, icp, icu, settings)
-    case (IPS_OPTIMIZATION)
+    case (IPS_OPTIMIZATION, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS)
+       ! AUTOOP (auto/src/optimization.f90) already branches on AP%IPS
+       ! itself (5 vs 15) internally - IPS=15 drives an entirely
+       ! different, BVP-family extended system (AUTOBV, doubled state
+       ! for the adjoint/costate variables) than IPS=5's own algebraic
+       ! one (AUTOAE) - both reachable through this one call.
        call autoop(ap, icp, icu)
     case (IPS_PARABOLIC_WAVES, IPS_PARABOLIC_WAVE_TRAIN, IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, &
           IPS_PARABOLIC_TIME_EVOLUTION, IPS_PARABOLIC_STATIONARY_STATE)
@@ -440,6 +451,20 @@ contains
     ! icu/settings%npar contain, the same out-of-bounds-write risk
     ! maps/time-integration/HomCont have.
     if (settings%ips == IPS_OPTIMIZATION) ap%npar = max(ap%npar, 10)
+    ! AUTOOP's own IPS=15 branch reserves a much larger, fixed range
+    ! than IPS=5's own single PAR(10) slot - PAR(10) the objective
+    ! functional's own value, PAR(11) the period, PAR(12) the norm of
+    ! the adjoint variables, PAR(13)/PAR(14) internal optimality
+    ! variables (confirmed directly: AUTOOP's own ICP(NFPR+1..+3)=
+    ! [10,13,14] construction), and PAR(21-29)/PAR(31) to monitor the
+    ! optimality functionals associated with up to 9 problem
+    ! parameters and the period (see the manual's own "Description of
+    ! AUTO-Constants" PAR reservation table, IPS=15's own entry - "only
+    ! PAR(1-9) should be used for problem parameters"). ap%npar must be
+    ! widened to at least 31 regardless of what icu/settings%npar
+    ! contain, the same out-of-bounds-write risk every reserved-slot
+    ! problem type above has.
+    if (settings%ips == IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS) ap%npar = max(ap%npar, 31)
     ! Different again: FNWS (auto/src/parabolic.f90), the equation
     ! generator for IPS_PARABOLIC_WAVES, reads PAR(10) (the travelling
     ! wave's own speed) and PAR(15) through PAR(14+NDIM) (one diffusion
