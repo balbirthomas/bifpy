@@ -174,7 +174,8 @@ contains
   ! starting-point routine reads DATFILE at all (confirmed by grepping
   ! every driver directly), so use_dat is only meaningful for these two.
   subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, &
-       ifixed_count, ifixed_values, ipsi_count, ipsi_values, status) &
+       ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
+       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, status) &
        bind(c, name="bifpy_run")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
@@ -185,6 +186,12 @@ contains
     integer(c_int), intent(in) :: ifixed_values(ifixed_count)
     integer(c_int), intent(in), value :: ipsi_count
     integer(c_int), intent(in) :: ipsi_values(ipsi_count)
+    integer(c_int), intent(in), value :: thl_count
+    integer(c_int), intent(in) :: thl_indices(thl_count)
+    real(c_double), intent(in) :: thl_values(thl_count)
+    integer(c_int), intent(in), value :: thu_count
+    integer(c_int), intent(in) :: thu_indices(thu_count)
+    real(c_double), intent(in) :: thu_values(thu_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -194,6 +201,8 @@ contains
     if (settings%use_dat /= 0) datfile = 'bifpy.dat'
     call populate_ac_icu(icu)
     call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
+    call populate_ac_thl(thl_count, thl_indices, thl_values)
+    call populate_ac_thu(thu_count, thu_indices, thu_values)
     ap = build_autoparameters(settings, icu, irs=0, isw=1)
     ap%nuzr = uzr_count
     call init1(ap)
@@ -304,7 +313,8 @@ contains
   ! what that means for bifpy's subprocess-per-run design) if no
   ! record for label irs is found in fort.3.
   subroutine bifpy_restart(settings, icu, irs, isw, uzr_count, uzr_indices, uzr_values, &
-       ifixed_count, ifixed_values, ipsi_count, ipsi_values, status) &
+       ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
+       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, status) &
        bind(c, name="bifpy_restart")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
@@ -317,6 +327,12 @@ contains
     integer(c_int), intent(in) :: ifixed_values(ifixed_count)
     integer(c_int), intent(in), value :: ipsi_count
     integer(c_int), intent(in) :: ipsi_values(ipsi_count)
+    integer(c_int), intent(in), value :: thl_count
+    integer(c_int), intent(in) :: thl_indices(thl_count)
+    real(c_double), intent(in) :: thl_values(thl_count)
+    integer(c_int), intent(in), value :: thu_count
+    integer(c_int), intent(in) :: thu_indices(thu_count)
+    real(c_double), intent(in) :: thu_values(thu_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -327,6 +343,8 @@ contains
     call init_constants_module
     call populate_ac_icu(icu)
     call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
+    call populate_ac_thl(thl_count, thl_indices, thl_values)
+    call populate_ac_thu(thu_count, thu_indices, thu_values)
     ap = build_autoparameters(settings, icu, irs=irs, isw=isw)
     ap%nuzr = uzr_count
     call init1(ap)
@@ -751,6 +769,61 @@ contains
        ivuzr(i)%var(1) = uzr_values(i)
     end do
   end subroutine populate_ac_uzr
+
+  ! Populates AUTO_CONSTANTS::IVTHL - the manual's own THL AUTO-
+  ! constant ("Description of AUTO-Constants", section "THL"): per-
+  ! parameter weights for the pseudo-arclength stepsize metric (every
+  ! entry defaults to 1.0; an entry here overrides just that one
+  ! parameter's own weight - see the manual's own recommended
+  ! THL={11: 0.0} for excluding a periodic orbit's own period from
+  ! that metric). thl_indices/thl_values are a flattened (parameter
+  ! index, weight) pair list, one entry per key in the caller's
+  ! (bifpy._worker's) own Python dict - unlike IVUZR's own %VAR
+  ! (an array, since one UZR parameter can have several target
+  ! values), IVTHL's %VAR is a single scalar (auto/src/auto_constants.f90's
+  ! own INDEXVAR type, not INDEXMVAR), matching THL's own simpler
+  ! one-weight-per-parameter semantics - confirmed directly from
+  ! auto/src/support.f90's INIT3, which reads THL(I) (I indexing an
+  ! entry's *position* in ICP, not its own absolute parameter number)
+  ! by scanning IVTHL for a matching ICP(I), one weight per match, no
+  ! per-parameter list at all.
+  subroutine populate_ac_thl(thl_count, thl_indices, thl_values)
+    integer(c_int), intent(in) :: thl_count
+    integer(c_int), intent(in) :: thl_indices(thl_count)
+    real(c_double), intent(in) :: thl_values(thl_count)
+    integer :: i
+
+    if (allocated(ivthl)) deallocate(ivthl)
+    allocate(ivthl(thl_count))
+    do i = 1, thl_count
+       write(ivthl(i)%index, '(I0)') thl_indices(i)
+       ivthl(i)%var = thl_values(i)
+    end do
+  end subroutine populate_ac_thl
+
+  ! Populates AUTO_CONSTANTS::IVTHU - the manual's own THU AUTO-
+  ! constant ("Description of AUTO-Constants", section "THU"): the
+  ! same per-entry weighting THL provides, but for state variables
+  ! (indexed directly by their own absolute 1-based position, not by
+  ! a position within ICP the way THL's own indices are - confirmed
+  ! from INIT3's own "THU(NAMEIDX(IVTHU(I)%INDEX,unames))=IVTHU(I)%VAR",
+  ! which writes directly at the named state index, unlike THL's own
+  ! scan-for-a-matching-ICP-entry loop). thu_indices/thu_values follow
+  ! the same flattened (index, weight) pair convention as THL's own
+  ! populate_ac_thl above.
+  subroutine populate_ac_thu(thu_count, thu_indices, thu_values)
+    integer(c_int), intent(in) :: thu_count
+    integer(c_int), intent(in) :: thu_indices(thu_count)
+    real(c_double), intent(in) :: thu_values(thu_count)
+    integer :: i
+
+    if (allocated(ivthu)) deallocate(ivthu)
+    allocate(ivthu(thu_count))
+    do i = 1, thu_count
+       write(ivthu(i)%index, '(I0)') thu_indices(i)
+       ivthu(i)%var = thu_values(i)
+    end do
+  end subroutine populate_ac_thu
 
   ! Allocates and initializes the AUTO_CONSTANTS module state that
   ! Auto-07p's internals expect to already be set up, mirroring what

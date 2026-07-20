@@ -364,8 +364,29 @@ def _flatten_int_list(values):
     return count, c_values
 
 
+def _flatten_index_value_dict(mapping):
+    """Converts a {index: weight} dict (THL's own or THU's own
+    convention - see run()'s own docstring) into the (count, indices,
+    values) shape bifpy_capi.f90's own bifpy_run/bifpy_restart take,
+    padded to at least one element the same way _flatten_uzr's own
+    return is (see its own docstring for why - the same zero-length-
+    array crash applies here). Unlike UZR, THL/THU allow only one
+    weight per index (auto/src/auto_constants.f90's own IVTHL/IVTHU
+    are INDEXVAR, a single scalar VAR - not INDEXMVAR, an array, the
+    way IVUZR's own VAR is) - a plain dict already captures this
+    correctly (no list-of-values case to flatten), unlike _flatten_uzr's
+    own dict-of-lists handling."""
+    indices = list((mapping or {}).keys())
+    values = list((mapping or {}).values())
+    count = len(indices)
+    c_indices = (ctypes.c_int * max(count, 1))(*indices)
+    c_values = (ctypes.c_double * max(count, 1))(*values)
+    return count, c_indices, c_values
+
+
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-        ifixed=None, ipsi=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
+        ifixed=None, ipsi=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
+        thl=None, thu=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -426,6 +447,29 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     differencing throughout, as every run before this parameter existed
     did). None (the default, for all four) means no analytic
     derivatives are available, matching settings["jac"]=0.
+
+    thl/thu are Auto-07p's own THL/THU AUTO-constants (see the
+    manual's "Description of AUTO-Constants", sections "THL"/"THU"):
+    optional dicts overriding the weight given to individual
+    parameters/state variables respectively in the pseudo-arclength
+    stepsize metric (every entry defaults to a weight of 1.0; an entry
+    here overrides just that one). thl is {parameter_index: weight} -
+    for example, thl={bifpy._capi.PERIOD_INDEX: 0.0}, the manual's own
+    recommended setting for periodic-orbit continuation, to keep a
+    periodic orbit's own period from dominating the stepsize metric
+    and limiting how large a step can be taken near an orbit of
+    infinite period. thu is {state_index: weight}, 0-indexed like
+    state itself (not 1-based the way thl's own parameter_index is -
+    see the CONVENTION comment atop bifpy._capi's reserved-index
+    constants for why parameter indices are 1-based elsewhere in this
+    module; state indices never have been). None (the default, for
+    both) means every weight stays at Auto-07p's own default of 1.0,
+    matching Auto-07p's own THL={}/THU={} defaults - unlike the real
+    Auto-07p Python CLUI, which silently applies thl={11: 0.0} of its
+    own accord for periodic-orbit continuation unless overridden, this
+    module never applies a default a caller did not ask for (matching
+    every other AUTO-constant here) - pass it explicitly for the same
+    effect.
 
     use_dat is only meaningful for IPS_GENERAL_BVP or IPS_HOMCONT (the
     only two problem types whose own cold-start routine reads Auto-07p's
@@ -496,6 +540,8 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
+    thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
+    thu_count, c_thu_indices, c_thu_values = _flatten_index_value_dict(thu)
     status = ctypes.c_int()
 
     lib.bifpy_run(
@@ -503,6 +549,8 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
         ctypes.c_int(uzr_count), c_uzr_indices, c_uzr_values,
         ctypes.c_int(ifixed_count), c_ifixed_values,
         ctypes.c_int(ipsi_count), c_ipsi_values,
+        ctypes.c_int(thl_count), c_thl_indices, c_thl_values,
+        ctypes.c_int(thu_count), c_thu_indices, c_thu_values,
         ctypes.byref(status),
     )
 
@@ -516,7 +564,8 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
-            uzr=None, ifixed=None, ipsi=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
+            uzr=None, ifixed=None, ipsi=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
+            thl=None, thu=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -569,6 +618,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     jac/bcnd_jac/icnd_jac/fopt_jac follow the same convention as run()'s
     own.
 
+    thl/thu follow the same convention as run()'s own.
+
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run for a reason other than Auto-07p's own
     AUTOSTOP error path (in practice, this should not happen, since
@@ -610,6 +661,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
+    thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
+    thu_count, c_thu_indices, c_thu_values = _flatten_index_value_dict(thu)
     status = ctypes.c_int()
 
     lib.bifpy_restart(
@@ -618,6 +671,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
         ctypes.c_int(uzr_count), c_uzr_indices, c_uzr_values,
         ctypes.c_int(ifixed_count), c_ifixed_values,
         ctypes.c_int(ipsi_count), c_ipsi_values,
+        ctypes.c_int(thl_count), c_thl_indices, c_thl_values,
+        ctypes.c_int(thu_count), c_thu_indices, c_thu_values,
         ctypes.byref(status),
     )
 

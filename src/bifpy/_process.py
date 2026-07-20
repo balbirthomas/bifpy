@@ -266,7 +266,7 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
 
 def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
                       uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False,
-                      jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
+                      jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -356,6 +356,9 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     fopt_jac whenever settings["ips"] == bifpy._capi.IPS_OPTIMIZATION -
     see the ValueError this function raises for a missing one.
 
+    thl/thu are Auto-07p's own THL/THU AUTO-constants - see
+    bifpy._worker.run's own docstring for their conventions.
+
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
     directory is deleted once its results have been read into the
@@ -397,7 +400,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         args=(
             func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
             dat is not None, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu,
         ),
     )
     _run_process(process, output_dir)
@@ -537,7 +540,7 @@ def _attach_fort9_data(result, output_dir, settings):
 def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
                           stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
                           ifixed=None, ipsi=None, source_ips=None, keep_output=False,
-                          jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None):
+                          jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -725,6 +728,8 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     docstring above for why that differs from run_continuation's own
     IPS_OPTIMIZATION check).
 
+    thl/thu follow the same convention as run_continuation's own.
+
     keep_output follows the same convention as run_continuation's own
     - see its docstring.
 
@@ -784,7 +789,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         args=(
             func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
             ifixed, ipsi, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu,
         ),
     )
     _run_process(process, output_dir)
@@ -873,7 +878,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
 
 
 def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
-                        use_dat, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac):
+                        use_dat, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -890,11 +895,13 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
             func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
             ifixed=ifixed, ipsi=ipsi, use_dat=use_dat,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
+            thl=thl, thu=thu,
         )
 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
-                                ifixed, ipsi, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac):
+                                ifixed, ipsi, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
+                                thl, thu):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy._worker.restart instead of bifpy._worker.run.
     sys.stdout.flush()
@@ -907,4 +914,5 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
             func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
             uzr=uzr, ifixed=ifixed, ipsi=ipsi,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
+            thl=thl, thu=thu,
         )
