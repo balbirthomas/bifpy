@@ -376,10 +376,21 @@ def parse_fort7(path) -> results.ContinuationResult:
     return results.ContinuationResult(branches=branches)
 
 
-def _read_fort8_periodic_orbit_record(lines, start_line_index):
+def _read_fort8_bvp_family_record(lines, start_line_index):
     """Reads and returns the single fort.8 record (one labeled point's
     full data) starting at lines[start_line_index], together with the
-    index of the line the next record (if any) starts at.
+    index of the line the next record (if any) starts at - the raw
+    pieces shared by every problem type built on Auto-07p's general
+    boundary value problem machinery (periodic orbits, HomCont, a
+    periodic wave train, and a general boundary value problem alike -
+    all written by the same WRTBV8), deliberately not yet wrapped into
+    any one of those problem types' own result objects (see
+    _read_fort8_periodic_orbit_record below, which does that for
+    PeriodicOrbit specifically - not reused for a general boundary
+    value problem, since its own "period" is read unconditionally
+    from a reserved PAR slot no general-BVP model is required to have
+    - see bifpy.results.BoundaryValueSolution's own docstring for why
+    a general BVP has no such reserved slot at all).
 
     A record is a header line followed by exactly as many further
     lines as the header's own "NROWPR" field says (see WRTBV8's
@@ -416,7 +427,14 @@ def _read_fort8_periodic_orbit_record(lines, start_line_index):
     then, always, NPAR parameter values (see
     bifpy.results.SolutionPoint.all_parameters).
 
-    Returns (label, orbit, all_parameters, next_line_index).
+    Returns (label, normalized_time, state, mesh_interval_count,
+    collocation_points_per_interval, tangent, parameter_values,
+    next_line_index) - tangent, if not None, is a
+    bifpy.results.PeriodicOrbitTangent (a plain, structurally generic
+    data holder - a caller building something other than a
+    PeriodicOrbit, such as BoundaryValueSolution, reads its three
+    fields back out and rewraps them in its own tangent type, the same
+    way attach_boundary_value_solutions already does).
     """
     header_fields = lines[start_line_index].split()
     label = int(header_fields[3])
@@ -474,18 +492,11 @@ def _read_fort8_periodic_orbit_record(lines, start_line_index):
             state=tuple(state_tangent),
         )
 
-    period = parameter_values[_capi.PERIOD_INDEX - 1]
-    orbit = results.PeriodicOrbit(
-        period=period,
-        normalized_time=tuple(normalized_time),
-        state=tuple(state),
-        mesh_interval_count=mesh_interval_count,
-        collocation_points_per_interval=collocation_points_per_interval,
-        tangent=tangent,
-    )
-
     next_line_index = start_line_index + 1 + body_line_count
-    return label, orbit, tuple(parameter_values), next_line_index
+    return (
+        label, tuple(normalized_time), tuple(state), mesh_interval_count,
+        collocation_points_per_interval, tangent, tuple(parameter_values), next_line_index,
+    )
 
 
 def parse_fort8_periodic_orbits(path):
@@ -496,7 +507,7 @@ def parse_fort8_periodic_orbits(path):
 
     - orbits_by_label maps a label to the bifpy.results.PeriodicOrbit
       its record describes (including its PeriodicOrbitTangent, where
-      present - see _read_fort8_periodic_orbit_record).
+      present - see _read_fort8_bvp_family_record).
     - all_parameters_by_label maps a label to every one of the model's
       parameter values at that point (see
       bifpy.results.SolutionPoint.all_parameters).
@@ -506,7 +517,20 @@ def parse_fort8_periodic_orbits(path):
 
     Unlike fort.7, every line of fort.8 is meaningful data - there is
     one record per labeled point, each starting with its own header
-    line (see _read_fort8_periodic_orbit_record), with no separators between records.
+    line (see _read_fort8_bvp_family_record), with no separators between records.
+
+    Every problem type built on Auto-07p's general boundary value
+    problem machinery shares this exact fort.8 format (periodic
+    orbits, HomCont, a periodic wave train, and a general boundary
+    value problem alike - all written by the same WRTBV8), but this
+    function is specifically the PeriodicOrbit-constructing one: it
+    reads each record's own period from its reserved PAR slot
+    (bifpy._capi.PERIOD_INDEX), which every problem type reusing it
+    (see attach_homoclinic_orbits) happens to always have populated,
+    but a general boundary value problem is not required to - see
+    parse_fort8_boundary_value_solutions instead for that one, which
+    reads the exact same records but does not assume a period exists
+    at all.
     """
     with open(path) as fort8_file:
         lines = fort8_file.readlines()
@@ -515,11 +539,70 @@ def parse_fort8_periodic_orbits(path):
     all_parameters_by_label = {}
     line_index = 0
     while line_index < len(lines):
-        label, orbit, all_parameters, line_index = _read_fort8_periodic_orbit_record(lines, line_index)
-        orbits_by_label[label] = orbit
-        all_parameters_by_label[label] = all_parameters
+        (
+            label, normalized_time, state, mesh_interval_count,
+            collocation_points_per_interval, tangent, parameter_values, line_index,
+        ) = _read_fort8_bvp_family_record(lines, line_index)
+        orbits_by_label[label] = results.PeriodicOrbit(
+            period=parameter_values[_capi.PERIOD_INDEX - 1],
+            normalized_time=normalized_time,
+            state=state,
+            mesh_interval_count=mesh_interval_count,
+            collocation_points_per_interval=collocation_points_per_interval,
+            tangent=tangent,
+        )
+        all_parameters_by_label[label] = parameter_values
 
     return orbits_by_label, all_parameters_by_label
+
+
+def parse_fort8_boundary_value_solutions(path):
+    """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
+    for a general boundary value problem
+    (bifpy._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
+    - the exact same format parse_fort8_periodic_orbits reads (see its
+    own docstring for why this is nonetheless a separate function) -
+    and returns a pair of dicts, both keyed by a labeled point's label
+    (a whole number - see bifpy.results.SolutionPoint.label):
+
+    - solutions_by_label maps a label to the
+      bifpy.results.BoundaryValueSolution its record describes
+      (including its BoundaryValueSolutionTangent, where present).
+    - all_parameters_by_label maps a label to every one of the model's
+      parameter values at that point (see
+      bifpy.results.SolutionPoint.all_parameters).
+
+    path is the filesystem path to the fort.8 file to read (a string
+    or a pathlib.Path).
+    """
+    with open(path) as fort8_file:
+        lines = fort8_file.readlines()
+
+    solutions_by_label = {}
+    all_parameters_by_label = {}
+    line_index = 0
+    while line_index < len(lines):
+        (
+            label, normalized_time, state, mesh_interval_count,
+            collocation_points_per_interval, tangent, parameter_values, line_index,
+        ) = _read_fort8_bvp_family_record(lines, line_index)
+        solutions_by_label[label] = results.BoundaryValueSolution(
+            normalized_time=normalized_time,
+            state=state,
+            mesh_interval_count=mesh_interval_count,
+            collocation_points_per_interval=collocation_points_per_interval,
+            tangent=(
+                results.BoundaryValueSolutionTangent(
+                    active_parameters=tangent.active_parameters,
+                    parameters=tangent.parameters,
+                    state=tangent.state,
+                )
+                if tangent is not None else None
+            ),
+        )
+        all_parameters_by_label[label] = parameter_values
+
+    return solutions_by_label, all_parameters_by_label
 
 
 def attach_periodic_orbits(continuation_result, orbits_by_label, all_parameters_by_label):
@@ -588,6 +671,39 @@ def attach_homoclinic_orbits(continuation_result, orbits_by_label, all_parameter
             if orbit is not None or all_parameters is not None:
                 point = dataclasses.replace(
                     point, homoclinic_orbit=orbit, all_parameters=all_parameters,
+                )
+            new_points.append(point)
+        new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
+
+    return dataclasses.replace(continuation_result, branches=tuple(new_branches))
+
+
+def attach_boundary_value_solutions(continuation_result, solutions_by_label, all_parameters_by_label):
+    """Returns a new bifpy.results.ContinuationResult, equivalent to
+    continuation_result but with each labeled SolutionPoint's
+    boundary_value_solution and all_parameters fields set from
+    solutions_by_label and all_parameters_by_label (see
+    parse_fort8_boundary_value_solutions), for every label those dicts
+    actually have data for.
+
+    Unlike attach_homoclinic_orbits, the tangent data on each solution
+    is kept, not dropped - bifpy._process.restart_continuation needs
+    it for a general-BVP restart the same way it needs
+    PeriodicOrbit.tangent for a periodic-orbit one.
+
+    continuation_result and the two dicts are left unmodified -
+    bifpy.results objects are immutable, so this builds and returns a
+    new ContinuationResult rather than changing the one passed in.
+    """
+    new_branches = []
+    for branch in continuation_result.branches:
+        new_points = []
+        for point in branch.points:
+            solution = solutions_by_label.get(point.label)
+            all_parameters = all_parameters_by_label.get(point.label)
+            if solution is not None or all_parameters is not None:
+                point = dataclasses.replace(
+                    point, boundary_value_solution=solution, all_parameters=all_parameters,
                 )
             new_points.append(point)
         new_branches.append(dataclasses.replace(branch, points=tuple(new_points)))
@@ -984,7 +1100,67 @@ def write_periodic_orbit_restart_record(point, ips, path):
             "populated; this should only happen for a point built some "
             "other way."
         )
+    _write_mesh_restart_record(orbit, point, ips, path)
 
+
+def write_boundary_value_solution_restart_record(point, ips, path):
+    """Writes one Auto-07p restart-file record for point to path, in
+    exactly the same WRTBV8-based format write_periodic_orbit_restart_record
+    writes - see that function's own docstring for the format itself
+    (identical here field for field; a general boundary value problem
+    uses the exact same underlying Auto-07p mechanism a periodic-orbit
+    continuation does - see bifpy.results.BoundaryValueSolution's own
+    docstring for why this is nonetheless a separate function rather
+    than that one reused directly, the same reasoning
+    attach_boundary_value_solutions has over attach_periodic_orbits).
+
+    point must be a labeled point (see
+    bifpy.results.SolutionPoint.is_labeled) whose
+    boundary_value_solution, boundary_value_solution.tangent and
+    all_parameters fields are all already populated (see
+    bifpy.results.BoundaryValueSolution, BoundaryValueSolutionTangent
+    and SolutionPoint.all_parameters) - true for every labeled point
+    bifpy itself produces for a general-BVP continuation. Raises
+    ValueError if any is None.
+
+    ips is the Auto-07p problem type point belongs to
+    (bifpy._capi.IPS_GENERAL_BVP or
+    IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS).
+
+    path is the filesystem path to write to (a string or a
+    pathlib.Path) - overwritten if it already exists. See
+    bifpy._process.restart_continuation, the only caller that needs
+    this function.
+    """
+    orbit = point.boundary_value_solution
+    if orbit is None or orbit.tangent is None or point.all_parameters is None:
+        raise ValueError(
+            "Cannot write a restart record for a point missing boundary "
+            "value solution, tangent or all_parameters data "
+            "(point.boundary_value_solution/.tangent/point.all_parameters "
+            "is None) - restarting a general-BVP continuation needs the "
+            "solution's full shape, the direction Auto-07p computed when "
+            "it first found this point, and the value of every one of "
+            "the model's parameters at that point, including ones not "
+            "being continued. Every labeled point bifpy itself produces "
+            "for a general-BVP continuation already has all three "
+            "populated; this should only happen for a point built some "
+            "other way."
+        )
+    _write_mesh_restart_record(orbit, point, ips, path)
+
+
+def _write_mesh_restart_record(orbit, point, ips, path):
+    """Shared by write_periodic_orbit_restart_record and
+    write_boundary_value_solution_restart_record - the actual WRTBV8-
+    format writing logic, identical for both (both problem families
+    use the exact same underlying Auto-07p mechanism), parametrized on
+    orbit (either a PeriodicOrbit or a BoundaryValueSolution - anything
+    with normalized_time/state/mesh_interval_count/
+    collocation_points_per_interval/tangent, all already validated
+    non-None by the caller) rather than hardcoding which field of
+    point it came from.
+    """
     mesh_point_count = len(orbit.normalized_time)
     state_count = len(orbit.state[0])
     values_per_mesh_point = state_count + 1

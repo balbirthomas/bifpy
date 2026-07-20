@@ -155,6 +155,7 @@ _SUPPORTED_IPS_VALUES = (
 _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
     _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
+    _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
 )
 
 
@@ -265,6 +266,19 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
+    elif settings["ips"] in (_capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS):
+        # Same WRTBV8-based fort.8 format again (AUTOBVP, this
+        # driver's own, is part of the same shared BVP-family
+        # machinery) - attached as BoundaryValueSolution, not
+        # PeriodicOrbit, since a general BVP is not periodic in any
+        # universal sense (see that type's own docstring for why, the
+        # same reasoning HomoclinicOrbit already has over reusing
+        # PeriodicOrbit) - unlike HomoclinicOrbit, its own tangent data
+        # is kept, needed for bifpy._process.restart_continuation.
+        solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, all_parameters_by_label)
     elif settings["ips"] in (
         _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES,
     ):
@@ -340,7 +354,7 @@ def _attach_fort9_data(result, output_dir, settings):
 
 
 def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
-                          pvls=None, fopt=None, source_ips=None, keep_output=False):
+                          pvls=None, bcnd=None, icnd=None, fopt=None, source_ips=None, keep_output=False):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -489,6 +503,14 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     own runs (including the intermediate one) stay visible and
     inspectable rather than one being silently thrown away.
 
+    bcnd/icnd follow the same convention as run_continuation's own -
+    only meaningful for settings["ips"] ==
+    bifpy._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+    required whenever the run being restarted from used them (a
+    general-BVP restart re-evaluates the same boundary/integral
+    conditions the original run did, so they must be supplied again
+    here - there is nothing for bifpy to remember them from).
+
     fopt follows the same convention as run_continuation's own - only
     meaningful for settings["ips"] ==
     bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, the one
@@ -526,19 +548,25 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     # own shape, not from settings["ips"] - these differ for the Hopf
     # branch-switch case (source_ips=IPS_EQUILIBRIUM, but
     # settings["ips"]=IPS_PERIODIC_ORBIT, the target this run drives
-    # towards). restart_point.periodic_orbit is only ever set for a
-    # point that came from a periodic-orbit continuation in the first
-    # place, regardless of what this restart's own target problem type
-    # is, so it is the correct thing to switch on here.
+    # towards). restart_point.periodic_orbit/.boundary_value_solution
+    # are only ever set for a point that came from a periodic-orbit or
+    # general-BVP continuation respectively, in the first place,
+    # regardless of what this restart's own target problem type is, so
+    # they are the correct things to switch on here.
     if restart_point.periodic_orbit is not None:
         _parsing.write_periodic_orbit_restart_record(restart_point, source_ips, restart_file_path)
+    elif restart_point.boundary_value_solution is not None:
+        _parsing.write_boundary_value_solution_restart_record(restart_point, source_ips, restart_file_path)
     else:
         _parsing.write_restart_record(restart_point, source_ips, restart_file_path)
 
     ctx = _multiprocessing_context()
     process = ctx.Process(
         target=_run_restart_in_subprocess,
-        args=(func, settings, icu, restart_point.label, isw, pvls, fopt, output_dir, str(stdout_path)),
+        args=(
+            func, settings, icu, restart_point.label, isw, pvls, bcnd, icnd, fopt,
+            output_dir, str(stdout_path),
+        ),
     )
     _run_process(process, output_dir)
 
@@ -557,6 +585,16 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
+    elif settings["ips"] in (_capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS):
+        # See run_continuation's own identical branch - same format,
+        # same reasoning, needed again here for a restarted general-BVP
+        # locus continuation (for example, continuing a fold-of-BVP
+        # curve in two parameters - see
+        # tests/test_general_bvp_restart_continuation.py).
+        solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, all_parameters_by_label)
     elif settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS:
         # fort.8 is in the same WRTBV8-based format IPS_PERIODIC_ORBIT's
         # own is (confirmed empirically - AUTOOP dispatches into the
@@ -564,12 +602,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # 2*model_ndim (primal state followed by the adjoint/costate
         # system AUTOOP builds internally - see
         # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring) -
-        # attaching it as a plain PeriodicOrbit would silently present
-        # that doubled, mixed primal+adjoint vector as if it were the
-        # model's own state, which is misleading rather than merely
-        # incomplete. Deliberately not attempted, matching
-        # IPS_GENERAL_BVP/IPS_PARABOLIC_STATIONARY_STATE's own
-        # (already-documented) lack of a full-mesh-profile attachment -
+        # attaching it as a plain BoundaryValueSolution would silently
+        # present that doubled, mixed primal+adjoint vector as if it
+        # were the model's own state, which is misleading rather than
+        # merely incomplete. Deliberately not attempted -
         # point.parameters/point_type/is_labeled from fort.7 alone are
         # still populated and correct.
         pass
@@ -603,7 +639,7 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, outpu
         _worker.run(func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt)
 
 
-def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, fopt, output_dir, stdout_path):
+def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, bcnd, icnd, fopt, output_dir, stdout_path):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy._worker.restart instead of bifpy._worker.run.
     sys.stdout.flush()
@@ -612,4 +648,4 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, fopt, output
         os.dup2(captured.fileno(), 1)
         os.dup2(captured.fileno(), 2)
         os.chdir(output_dir)
-        _worker.restart(func, settings, icu, irs, isw, pvls=pvls, fopt=fopt)
+        _worker.restart(func, settings, icu, irs, isw, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt)

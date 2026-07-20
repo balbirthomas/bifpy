@@ -426,6 +426,133 @@ class HomoclinicOrbit:
 
 
 @dataclasses.dataclass(frozen=True)
+class BoundaryValueSolutionTangent:
+    """The tangent vector to the solution family at a labeled point of
+    a general boundary value problem
+    (bifpy._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS),
+    as Auto-07p computed it during the continuation run that found this
+    point - the general-BVP equivalent of PeriodicOrbitTangent (see
+    that class for the full explanation; the two are identical in
+    shape and meaning, field for field, only the problem type differs).
+
+    This is what a restart continuation (see
+    bifpy._process.restart_continuation) uses to resume computing
+    exactly where a previous general-BVP run left off - not optional
+    for a correct restart, the same way PeriodicOrbitTangent is not.
+
+    A BoundaryValueSolutionTangent is not usually constructed directly
+    - it is produced by parsing Auto-07p's own output (see
+    bifpy._parsing).
+    """
+
+    active_parameters: tuple[int, ...]
+    """Which of the model's parameters were free (being continued) in
+    the run that computed this tangent, as 1-based indices - the same
+    convention as Tangent.active_parameters and the icu argument to
+    bifpy._process.run_continuation. parameters below has one value
+    per entry here, in the same order."""
+
+    parameters: tuple[float, ...]
+    """The rate of change of each of active_parameters with respect to
+    the curve's arclength, in the same order as active_parameters -
+    Auto-07p's own RLDOT."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The rate of change of each mesh point's state, with respect to
+    the curve's arclength, as a 0-indexed tuple with one entry per
+    value in the solution's own BoundaryValueSolution.normalized_time:
+    state[i] is the tangent at BoundaryValueSolution.normalized_time[i]
+    (matching BoundaryValueSolution.state[i] exactly - both indexed
+    the same way, over the same mesh), itself a tuple in the same
+    order as the u argument passed to the model's func and stpnt
+    functions - Auto-07p's own UDOTPS."""
+
+
+@dataclasses.dataclass(frozen=True)
+class BoundaryValueSolution:
+    """The full computed shape of one solution to a general boundary
+    value problem
+    (bifpy._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS):
+    the values of a system's state variables sampled at many points
+    across the problem's own domain.
+
+    Deliberately not called PeriodicOrbit, even though Auto-07p writes
+    it using the exact same underlying mechanism
+    (auto/src/bvp.f90's WRTBV8, shared by every problem type built on
+    top of Auto-07p's general boundary value problem machinery - the
+    same reason HomoclinicOrbit exists as its own type rather than
+    reusing PeriodicOrbit): a general BVP is not periodic in any
+    universal sense the way a periodic orbit or a periodic wave train
+    is - it is an arbitrary boundary value problem over a fixed
+    abstract domain, whatever the model's own bcnd/icnd make of it -
+    so there is no field here analogous to PeriodicOrbit's own period
+    (or HomoclinicOrbit's own truncation_length): unlike those two,
+    Auto-07p does not reserve any particular parameter index by
+    convention for a general BVP's own "domain length", if the model
+    even has one (a model that does can just use an ordinary parameter
+    for it, the same way examples/auto/bistable_front_continuation.py
+    does via bifpy.auto.PARABOLIC_DOMAIN_LENGTH_INDEX for a different
+    problem type).
+
+    Continuing a general boundary value problem is unlike continuing a
+    family of algebraic solutions in the same way a periodic orbit is:
+    each point along the branch is not a single value but an entire
+    mesh profile, so Auto-07p only keeps the full shape for labeled
+    points (see SolutionPoint.boundary_value_solution and
+    SolutionPoint.is_labeled) rather than for every point.
+
+    A BoundaryValueSolution is not usually constructed directly - it
+    is produced by parsing Auto-07p's own output (see bifpy._parsing).
+
+    Example: to plot the shape of a solution in the (state[0],
+    state[1]) plane,
+
+        x_values = [state[0] for state in solution.state]
+        y_values = [state[1] for state in solution.state]
+        matplotlib.pyplot.plot(x_values, y_values)
+    """
+
+    normalized_time: tuple[float, ...]
+    """Each sampled mesh point's position across the domain, as a
+    0-indexed tuple of numbers from 0.0 to 1.0 - Auto-07p's own
+    normalized independent variable (which may or may not represent
+    literal time, depending on the model - see
+    PeriodicOrbit.normalized_time for the same caveat, already
+    established there for a periodic wave train's own spatial
+    position). These are not necessarily evenly spaced: Auto-07p
+    concentrates more of them where the solution's shape is changing
+    fastest."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The values of the model's state variables across the domain, as
+    a 0-indexed tuple with one entry per value in normalized_time:
+    state[i] is the state at normalized_time[i], itself a tuple in
+    the same order as the u argument passed to the model's func and
+    stpnt functions."""
+
+    mesh_interval_count: int
+    """How many intervals Auto-07p divided the domain into for its own
+    orthogonal-collocation discretization at this point - Auto-07p's
+    own NTST. Together with collocation_points_per_interval below,
+    this determines len(normalized_time) - see
+    PeriodicOrbit.mesh_interval_count for the exact relationship,
+    identical here."""
+
+    collocation_points_per_interval: int
+    """How many collocation points Auto-07p used within each mesh
+    interval at this point - Auto-07p's own NCOL. See
+    mesh_interval_count above for how the two together determine
+    len(normalized_time)."""
+
+    tangent: BoundaryValueSolutionTangent | None = None
+    """The tangent vector to the solution family at this point - see
+    BoundaryValueSolutionTangent for what this means and why it is
+    useful. None unless bifpy asked Auto-07p to write this data and it
+    was present - true for every BoundaryValueSolution bifpy itself
+    produces today, since it always does."""
+
+
+@dataclasses.dataclass(frozen=True)
 class Tangent:
     """The tangent vector to the solution curve at a labeled point, as
     Auto-07p computed it during the continuation run that found this
@@ -603,6 +730,15 @@ class SolutionPoint:
     kept this particular point's full shape (see is_labeled). None for
     every other problem type, and for unlabeled points of a HomCont
     branch, where only the summary in state is available."""
+
+    boundary_value_solution: BoundaryValueSolution | None = None
+    """The full computed shape of this point's solution - see
+    BoundaryValueSolution - if this point belongs to a branch of a
+    general boundary value problem
+    (IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS) and
+    Auto-07p kept this particular point's full shape (see is_labeled).
+    None for every other problem type, and for unlabeled points of a
+    general-BVP branch, where only the summary in state is available."""
 
     tangent: Tangent | None = None
     """The tangent vector to the solution curve at this point, as
