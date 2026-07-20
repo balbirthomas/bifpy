@@ -46,17 +46,24 @@ IPS_PARABOLIC_STATIONARY_STATE = 17
 # driver - confirmed by reading auto/src/toolboxbv.f90 directly,
 # whose own comments say "Two-Parameter Continuation for IPS=4 or
 # IPS=7" - it does not branch on IPS itself), except Auto-07p also
-# computes Floquet-multiplier-derived stability internally (used for
-# fort.7's own +/- stability sign, auto/src/bvp.f90's own IPERP/NINS
-# logic). Individual multiplier values are NOT currently exposed
-# through bifpy (unlike bifpy.results.SolutionPoint.floquet_multipliers
-# for IPS_PERIODIC_ORBIT) - confirmed by reading the source, not
-# assumed, that the fort.9 "Multiplier" block bifpy._parsing parses is
-# only ever written from auto/src/periodic.f90, reached only by AUTOPS
-# (IPS_PERIODIC_ORBIT's own driver), not AUTOBVP - see
-# bifpy._process._attach_fort9_data's own docstring. Per the manual's
-# own "Description of AUTO-Constants" PAR reservation table, IPS=7
-# shares IPS=2's own
+# computes and reports Floquet multipliers (see
+# bifpy.results.SolutionPoint.floquet_multipliers, populated the same
+# way as for IPS_PERIODIC_ORBIT). This did not work out of the box -
+# AUTOBVP's own dispatcher (FNCSBV, auto/src/toolboxbv.f90) never
+# called into the Floquet-computing code periodic.f90's own dispatcher
+# (FNCSPS) uses for IPS=2, even though the same shared collocation BVP
+# solver (auto/src/solvebv.f90's SOLVBV) already computes the same
+# boundary-sensitivity matrices (P0/P1) regardless of problem type -
+# confirmed by reading the source, not assumed. Fixed with a small,
+# local addition, auto/src/toolboxbv.f90's own PVSPBV7 (see
+# auto/patches/toolboxbv.f90.patch and docs/TODO.md for the full
+# investigation and why this is safe to reuse for a general BVP - the
+# short version: P0V/P1V are populated identically for any BVP-family
+# problem type, and Auto-07p's own bvp.f90 already gated allocating
+# them on IPS=7 exactly like IPS=2, so PVSPBV7 is the one remaining
+# step Auto-07p's own architecture already intended but never wired
+# up). Per the manual's own "Description of AUTO-Constants" PAR
+# reservation table, IPS=7 shares IPS=2's own
 # advisory reservation of PAR(11) (see PERIOD_INDEX) for a period
 # value, relevant if Auto-07p's own bifurcation-detection/branch-
 # switching logic (shared code paths between IPS=2/7/12) needs

@@ -3,35 +3,26 @@
 Floquet multipliers", per the Auto-07p manual's own "Description of
 AUTO-Constants" section 10.8.12.
 
-Confirmed correct here: IPS=7 is dispatched through the exact same
-AUTOBVP driver IPS_GENERAL_BVP uses (auto/src/toolboxbv.f90's own
-comments say "Two-Parameter Continuation for IPS=4 or IPS=7" - it does
-not branch on IPS at all for base continuation), and that driver
-correctly continues a genuinely periodic problem recast as a general
-BVP - checked against an exact closed-form relation, not just "it ran
-without crashing" (see below).
-
-NOT yet confirmed, and deliberately not asserted by this test - two
-real, distinct gaps surfaced while building this test, both left as
-open follow-up work (see docs/TODO.md):
-
-  - Individual Floquet multiplier values are not exposed via fort.9
-    for this problem type. Confirmed by reading the source, not
-    assumed: the fort.9 "Multiplier" block bifpy._parsing parses is
-    only ever written from auto/src/periodic.f90, reached only by
-    AUTOPS (IPS_PERIODIC_ORBIT's own driver) - AUTOBVP never reaches
-    it. A raw fort.9 dump from this exact model showed no such block,
-    confirming this empirically as well.
-  - This test's own general-BVP recast reports every point as
-    UNSTABLE via point.stability, which disagrees with this orbit's
-    own known stability (it is attracting - see the closed-form
-    Floquet multipliers below, both with magnitude <= 1). The cause
-    is not yet understood - a plausible suspect is this recast's own
-    phase-fixing boundary condition (see below) affecting the
-    extended BVP Jacobian's own eigenvalue count
-    (auto/src/bvp.f90's NINS), which Auto-07p uses to set the +/-
-    stability sign, but this has not been confirmed, only guessed at
-    - not asserted here until it is understood.
+This did not work out of the box: AUTOBVP (IPS=7's own driver, shared
+with IPS_GENERAL_BVP) never called into the Floquet-computing code
+periodic.f90's own driver (AUTOPS, IPS_PERIODIC_ORBIT) uses, even
+though both ultimately run through the same shared collocation BVP
+solver (auto/src/solvebv.f90's SOLVBV), which already computes the
+same boundary-sensitivity matrices (P0/P1, aliased via
+auto/src/support.f90's P0V/P1V) regardless of problem type - confirmed
+by reading the source, not assumed, and by a raw fort.9 dump showing
+no "Multiplier" block and every point reporting UNSTABLE regardless of
+the model's own true stability. Fixed with a small, local addition -
+auto/src/toolboxbv.f90's own PVSPBV7, added via
+auto/patches/toolboxbv.f90.patch - which computes Floquet multipliers
+from the same P0/P1/EV Auto-07p's own bvp.f90 already populates for
+IPS=7 (its own IPERP/NINS gating already treated IPS=7 identically to
+IPS=2 for allocating them, confirmed by reading auto/src/bvp.f90 - this
+was the one remaining step, not new math), sets AP%NINS from them
+(fixing the stability sign), and writes the exact same fort.9
+"Multiplier" block format periodic.f90's own PVSPBV does, so
+bifpy._parsing needed no changes to read it. See docs/TODO.md for the
+full investigation.
 
 The model is the same rotating-frame limit cycle already used and
 independently verified in tests/test_diagnostic_data.py and
@@ -41,12 +32,10 @@ IPS_PERIODIC_ORBIT formulation:
     x' = x - omega*y - x*(x^2 + y^2)
     y' = omega*x + y - y*(x^2 + y^2)
 
-whose circular orbit x^2 + y^2 = 1 has period 2*pi/omega and exactly
-two Floquet multipliers: 1 (the trivial multiplier every autonomous
-periodic orbit has along its own flow direction) and, derived here by
-two independent methods that agree (not currently checked by this
-test - see above - recorded for whoever picks up the stability-sign
-investigation next):
+whose circular orbit x^2 + y^2 = 1 has period 2*pi/omega, is stable
+(attracting), and has exactly two Floquet multipliers: 1 (the trivial
+multiplier every autonomous periodic orbit has along its own flow
+direction) and, derived here by two independent methods that agree:
 
   - Linearizing the radial dynamics r' = r*(1 - r^2) around r=1 gives
     dr/dt = -2*(r-1) to first order, so a radial perturbation decays
@@ -79,14 +68,18 @@ anchoring the phase directly (y(0) = 0, valid since the exact
 solution's own phase is known exactly from stpnt) - nbc=3, nint=0,
 giving the same NFPR = nbc+nint-ndim+1 = 2 free parameters
 IPS_PERIODIC_ORBIT's own icu=[omega, PERIOD_INDEX] already needs for
-this identical orbit - this boundary-anchor workaround is the prime
-suspect for the stability-sign discrepancy noted above, since it is
-not part of the orbit's own true linearization.
+this identical orbit. This boundary-anchor workaround was originally
+suspected of causing a stability-sign discrepancy, but that turned out
+to be the missing PVSPBV7 wiring instead - this workaround is
+confirmed correct (both stability and the individual multiplier values
+now match the closed form below), just still not a general substitute
+for a genuine integral phase condition a less symmetric model might
+need.
 """
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import _capi, _process, results
 
 
 def _circle_bvp_func(state, parameters):
@@ -125,17 +118,11 @@ def _circle_bvp_settings():
         ds=0.05, dsmin=0.001, dsmax=0.2,
         rl0=0.5, rl1=2.0, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,
-        iid=0, iplt=0,
+        iid=2, iplt=0,
     )
 
 
-def test_dispatch_correctly_continues_the_known_family():
-    """The one thing this test confirms with real closed-form
-    verification: IPS=7 dispatches through AUTOBVP correctly enough
-    to continue this exact periodic family - every computed point's
-    two free parameters (omega, period) must satisfy the model's own
-    exact closed-form relation period*omega = 2*pi, not just "the run
-    completed"."""
+def test_floquet_multipliers_and_stability_match_closed_form_for_general_bvp_recast():
     icu = [1, _capi.PERIOD_INDEX]
     result = _process.run_continuation(
         _circle_bvp_func, _circle_bvp_stpnt, _circle_bvp_settings(), icu=icu, bcnd=_circle_bvp_bcnd,
@@ -151,4 +138,22 @@ def test_dispatch_correctly_continues_the_known_family():
         # for a general BVP - see all_parameters's own docstring).
         omega = point.parameters[0]
         period = point.parameters[1]
+        # the general-BVP recast's own free parameters must still lie
+        # exactly on the same T*omega = 2*pi relation the native
+        # IPS_PERIODIC_ORBIT formulation gets automatically
         assert math.isclose(period * omega, 2 * math.pi, rel_tol=1e-6)
+
+        assert point.stability == results.Stability.STABLE
+
+        assert point.floquet_multipliers is not None
+        assert len(point.floquet_multipliers) == 2
+        assert any(
+            math.isclose(value.real, 1.0, abs_tol=1e-4) and math.isclose(value.imag, 0.0, abs_tol=1e-4)
+            for value in point.floquet_multipliers
+        )
+        expected_nontrivial = math.exp(-4 * math.pi / omega)
+        assert any(
+            math.isclose(value.real, expected_nontrivial, rel_tol=1e-3, abs_tol=1e-6)
+            and math.isclose(value.imag, 0.0, abs_tol=1e-4)
+            for value in point.floquet_multipliers
+        )

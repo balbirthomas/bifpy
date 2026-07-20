@@ -300,37 +300,32 @@ def _attach_fort9_data(result, output_dir, settings):
     IPS_EQUILIBRIUM and IPS_PARABOLIC_WAVES both produce eigenvalues
     (auto/src/parabolic.f90's FNCSWS reuses equilibrium.f90's own
     FNCSEQF wholesale - see run_continuation's own comment on this),
-    IPS_PERIODIC_ORBIT produces Floquet multipliers, and IPS_MAP
-    produces map multipliers (an algebraic system, IPS_ALGEBRAIC_SYSTEM,
-    has no associated dynamics or stability at all - Auto-07p's own
-    manual is explicit about this - so fort.9 never contains any of
-    these blocks for one, confirmed empirically rather than assumed).
+    IPS_PERIODIC_ORBIT and IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS
+    both produce Floquet multipliers, and IPS_MAP produces map
+    multipliers (an algebraic system, IPS_ALGEBRAIC_SYSTEM, has no
+    associated dynamics or stability at all - Auto-07p's own manual
+    is explicit about this - so fort.9 never contains any of these
+    blocks for one, confirmed empirically rather than assumed).
     IPS_MAP and IPS_PARABOLIC_WAVES both reuse parse_fort9_eigenvalues,
     not a separate function - Auto-07p writes the exact same
     "Eigenvalue" fort.9 block for all three problem types (see that
     function's own docstring for why the numbers are still correct,
     unconverted, for a map).
 
-    NOT handled here despite the manual describing it as computing
-    Floquet multipliers too: IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS
-    (IPS=7). Confirmed by grepping the vendored source that the
-    "Multiplier" fort.9 block text bifpy._parsing._MULTIPLIER_LINE_PATTERN
-    matches is only ever written from auto/src/periodic.f90, which
-    only AUTOPS (IPS_PERIODIC_ORBIT's own driver) calls - AUTOBVP
-    (IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS's own driver, shared
-    with IPS_GENERAL_BVP) does not reach it, so a run of this problem
-    type does compute Floquet-derived stability internally (used only
-    for fort.7's own +/- stability sign) but does not currently
-    surface individual multiplier values through fort.9 the way
-    IPS_PERIODIC_ORBIT does - every point's floquet_multipliers stays
-    None. Not yet resolved which AUTO-constant, if any, would expose
-    them - see docs/TODO.md.
+    IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS reuses
+    parse_fort9_floquet_multipliers too, not because AUTOBVP (its own
+    driver, shared with IPS_GENERAL_BVP) reaches periodic.f90's own
+    fort.9-writing code - it does not, confirmed by reading the
+    source - but because auto/src/toolboxbv.f90's own PVSPBV7 (a
+    bifpy-local addition - see auto/patches/toolboxbv.f90.patch)
+    writes the exact same "Multiplier" block format by design, so
+    bifpy's own parser needs no changes to read it.
     """
     fort9_path = pathlib.Path(output_dir) / "fort.9"
     if settings["ips"] in (_capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES):
         eigenvalues_by_point = _parsing.parse_fort9_eigenvalues(fort9_path)
         return _parsing.attach_fort9_data(result, eigenvalues_by_point=eigenvalues_by_point)
-    elif settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
+    elif settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS):
         floquet_multipliers_by_point = _parsing.parse_fort9_floquet_multipliers(fort9_path)
         return _parsing.attach_fort9_data(result, floquet_multipliers_by_point=floquet_multipliers_by_point)
     elif settings["ips"] == _capi.IPS_MAP:
