@@ -199,7 +199,21 @@ def _flatten_uzr(uzr):
     return count, c_indices, c_values
 
 
-def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None):
+def _flatten_int_list(values):
+    """Converts a plain list of ints (HomCont's own ifixed/ipsi - see
+    run()'s own docstring) into the (count, values) shape
+    bifpy_capi.f90's own bifpy_run/bifpy_restart take, padded to at
+    least one element the same way _flatten_uzr's own return is (see
+    its own docstring for why - the same zero-length-array crash
+    applies here)."""
+    values = list(values or [])
+    count = len(values)
+    c_values = (ctypes.c_int * max(count, 1))(*values)
+    return count, c_values
+
+
+def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
+        ifixed=None, ipsi=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -240,6 +254,17 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     by a minus sign" convention. None (the default) means no such
     points are looked for at all, matching Auto-07p's own UZR={}
     default.
+
+    ifixed/ipsi are only meaningful for HomCont (settings["ips"] ==
+    bifpy._capi.IPS_HOMCONT) - Auto-07p's own IFIXED/IPSI AUTO-
+    constants (see the manual's HomCont chapter): optional lists of
+    test-function indices (auto/src/homcont.f90's own PSIHO test
+    functions). ifixed names extra defining conditions to hold fixed
+    during the continuation (e.g. ifixed=[15] fixes psi_15=0); ipsi
+    activates the corresponding test functions for monitoring/
+    detection without fixing them. None (the default, for both) means
+    neither is used, matching Auto-07p's own IFIXED=[]/IPSI=[]
+    defaults.
 
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run - in practice, this should not happen, since
@@ -291,11 +316,15 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     c_settings = _capi.BifpySettings(**settings)
     c_icu = (ctypes.c_int * len(icu))(*icu)
     uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr)
+    ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
+    ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
     status = ctypes.c_int()
 
     lib.bifpy_run(
         ctypes.byref(c_settings), c_icu,
         ctypes.c_int(uzr_count), c_uzr_indices, c_uzr_values,
+        ctypes.c_int(ifixed_count), c_ifixed_values,
+        ctypes.c_int(ipsi_count), c_ipsi_values,
         ctypes.byref(status),
     )
 
@@ -308,7 +337,8 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
         )
 
 
-def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None):
+def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
+            ifixed=None, ipsi=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -329,7 +359,7 @@ def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt
     fort.3). isw selects what kind of restart Auto-07p performs (see
     bifpy._capi.ISW_SPECIAL_POINT_LOCUS for the most common case).
 
-    uzr follows the same convention as run()'s own.
+    uzr/ifixed/ipsi follow the same conventions as run()'s own.
 
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run for a reason other than Auto-07p's own
@@ -368,12 +398,16 @@ def restart(func, settings, icu, irs, isw, pvls=None, bcnd=None, icnd=None, fopt
     c_settings = _capi.BifpySettings(**settings)
     c_icu = (ctypes.c_int * len(icu))(*icu)
     uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr)
+    ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
+    ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
     status = ctypes.c_int()
 
     lib.bifpy_restart(
         ctypes.byref(c_settings), c_icu,
         ctypes.c_int(irs), ctypes.c_int(isw),
         ctypes.c_int(uzr_count), c_uzr_indices, c_uzr_values,
+        ctypes.c_int(ifixed_count), c_ifixed_values,
+        ctypes.c_int(ipsi_count), c_ipsi_values,
         ctypes.byref(status),
     )
 

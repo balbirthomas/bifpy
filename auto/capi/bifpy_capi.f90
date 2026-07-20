@@ -153,13 +153,18 @@ contains
   ! library in its own subprocess so this cannot affect the caller,
   ! and treats a non-zero exit status from that subprocess as such an
   ! error.
-  subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, status) &
+  subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, &
+       ifixed_count, ifixed_values, ipsi_count, ipsi_values, status) &
        bind(c, name="bifpy_run")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
     integer(c_int), intent(in), value :: uzr_count
     integer(c_int), intent(in) :: uzr_indices(uzr_count)
     real(c_double), intent(in) :: uzr_values(uzr_count)
+    integer(c_int), intent(in), value :: ifixed_count
+    integer(c_int), intent(in) :: ifixed_values(ifixed_count)
+    integer(c_int), intent(in), value :: ipsi_count
+    integer(c_int), intent(in) :: ipsi_values(ipsi_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -214,7 +219,8 @@ contains
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
-       call setup_and_call_autoho(ap, icp, icu, settings)
+       call setup_and_call_autoho(ap, icp, icu, settings, ifixed_count, ifixed_values, &
+            ipsi_count, ipsi_values)
     case (IPS_OPTIMIZATION, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS)
        ! AUTOOP (auto/src/optimization.f90) already branches on AP%IPS
        ! itself (5 vs 15) internally - IPS=15 drives an entirely
@@ -276,7 +282,8 @@ contains
   ! Fails via Auto-07p's own AUTOSTOP() (see bifpy_run's docstring for
   ! what that means for bifpy's subprocess-per-run design) if no
   ! record for label irs is found in fort.3.
-  subroutine bifpy_restart(settings, icu, irs, isw, uzr_count, uzr_indices, uzr_values, status) &
+  subroutine bifpy_restart(settings, icu, irs, isw, uzr_count, uzr_indices, uzr_values, &
+       ifixed_count, ifixed_values, ipsi_count, ipsi_values, status) &
        bind(c, name="bifpy_restart")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
@@ -285,6 +292,10 @@ contains
     integer(c_int), intent(in), value :: uzr_count
     integer(c_int), intent(in) :: uzr_indices(uzr_count)
     real(c_double), intent(in) :: uzr_values(uzr_count)
+    integer(c_int), intent(in), value :: ifixed_count
+    integer(c_int), intent(in) :: ifixed_values(ifixed_count)
+    integer(c_int), intent(in), value :: ipsi_count
+    integer(c_int), intent(in) :: ipsi_values(ipsi_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -349,7 +360,8 @@ contains
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
-       call setup_and_call_autoho(ap, icp, icu, settings)
+       call setup_and_call_autoho(ap, icp, icu, settings, ifixed_count, ifixed_values, &
+            ipsi_count, ipsi_values)
     case (IPS_OPTIMIZATION, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS)
        ! AUTOOP (auto/src/optimization.f90) already branches on AP%IPS
        ! itself (5 vs 15) internally - IPS=15 drives an entirely
@@ -388,14 +400,34 @@ contains
   ! that module state from a "new-style" constants file - called here
   ! directly instead, once per HomCont setting, translating each
   ! integer field of settings into the string INSTRHO itself expects.
-  subroutine setup_and_call_autoho(ap, icp, icu, settings)
+  ! ifixed/ipsi are HomCont's own IFIXED/IPSI AUTO-constants (see the
+  ! manual's HomCont chapter): IFIXED names extra defining conditions
+  ! (auto/src/homcont.f90's own PSIHO test functions) to hold fixed
+  ! during a continuation - e.g. IFIXED=[15] fixes psi_15=0, matching a
+  ! real demo's own codimension-2 point; IPSI activates the
+  ! corresponding test functions for monitoring/detection without
+  ! fixing them. Both are lists of test-function indices, of whatever
+  ! length the caller provides (ifixed_count/ipsi_count, 0 for
+  ! "none", the default) - unlike the five scalar HomCont settings
+  ! above, INSTRHO needs a single, whitespace-separated VALSTR holding
+  ! every value at once for these two keys (confirmed by reading
+  ! INSTRHO directly: its own IFIXED/IPSI cases do one list-directed
+  ! READ across the whole string), built here from the flat integer
+  ! arrays bifpy_run/bifpy_restart pass through.
+  subroutine setup_and_call_autoho(ap, icp, icu, settings, ifixed_count, ifixed_values, &
+       ipsi_count, ipsi_values)
     type(autoparameters), intent(inout) :: ap
     integer, intent(inout) :: icp(:)
     integer, intent(in) :: icu(:)
     type(bifpy_settings), intent(in) :: settings
+    integer(c_int), intent(in) :: ifixed_count
+    integer(c_int), intent(in) :: ifixed_values(ifixed_count)
+    integer(c_int), intent(in) :: ipsi_count
+    integer(c_int), intent(in) :: ipsi_values(ipsi_count)
 
     character(len=32) :: value_string
-    integer :: ierr
+    character(len=512) :: list_string
+    integer :: ierr, i, pos
 
     newcfile = .true.
 
@@ -409,6 +441,28 @@ contains
     call instrho('ITWIST', trim(value_string), 1, ierr)
     write(value_string, '(I0)') settings%istart
     call instrho('ISTART', trim(value_string), 1, ierr)
+
+    if (ifixed_count > 0) then
+       list_string = ''
+       pos = 1
+       do i = 1, ifixed_count
+          write(value_string, '(I0)') ifixed_values(i)
+          list_string(pos:) = trim(value_string) // ' '
+          pos = pos + len_trim(value_string) + 1
+       end do
+       call instrho('IFIXED', trim(list_string), ifixed_count, ierr)
+    end if
+
+    if (ipsi_count > 0) then
+       list_string = ''
+       pos = 1
+       do i = 1, ipsi_count
+          write(value_string, '(I0)') ipsi_values(i)
+          list_string(pos:) = trim(value_string) // ' '
+          pos = pos + len_trim(value_string) + 1
+       end do
+       call instrho('IPSI', trim(list_string), ipsi_count, ierr)
+    end if
 
     call autoho(ap, icp, icu)
   end subroutine setup_and_call_autoho
