@@ -157,6 +157,20 @@ _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
     _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
     _capi.IPS_MAP,
+    # Parabolic-PDE sub-modes are deliberately NOT included here yet -
+    # see docs/TODO.md. bifpy_restart's own Fortran dispatch already
+    # has all five wired (matching the same "wire it for internal
+    # consistency even before Python exposes it" pattern general BVP
+    # and IPS=7 already established), but two different real restart
+    # attempts against IPS_PARABOLIC_WAVES (continuing the same branch
+    # further, and continuing a branch-point locus in two parameters)
+    # each hit a genuine Auto-07p-reported failure (an
+    # ABNORMAL_TERMINATION, and a silent no-op respectively) under
+    # settings/ISW combinations that work for every other problem type
+    # already verified - needs its own dedicated research pass before
+    # being exposed here, the same way HomCont's own restart support
+    # already was flagged as needing one, rather than being declared
+    # supported on unverified ground.
 )
 
 
@@ -599,9 +613,9 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
     elif settings["ips"] in (_capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS):
         # See run_continuation's own identical branch - same format,
-        # same reasoning, needed again here for a restarted general-BVP
-        # locus continuation (for example, continuing a fold-of-BVP
-        # curve in two parameters - see
+        # same reasoning, needed again here for a restarted locus
+        # continuation (for example, continuing a fold-of-BVP curve in
+        # two parameters - see
         # tests/test_general_bvp_restart_continuation.py).
         solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
             pathlib.Path(output_dir) / "fort.8"

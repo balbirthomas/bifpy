@@ -55,6 +55,31 @@ import re
 
 from bifpy import _capi, results
 
+
+def _parse_fortran_float(token):
+    """Parses token as a floating point value, handling one quirk
+    plain float() cannot: Auto-07p's own fixed-width ESw.d output
+    format drops the "E" before a 3-digit exponent when a value is
+    extremely small (denormalized, near the smallest representable
+    double, ~1e-308) and the field has no room for both - producing
+    text like "2.22507-308" instead of "2.22507E-308". Confirmed
+    against real fort.9 output (an eigenvalue's own imaginary part,
+    reported as an essentially-zero denormalized value rather than a
+    clean 0.0, after a restart re-linearized a point), not a
+    hypothetical case - used everywhere this module parses a floating
+    point value out of Auto-07p's own text output (fort.7, fort.8 and
+    fort.9 alike), since all three share the same underlying
+    fixed-width Fortran formatting and so share the same risk.
+    """
+    try:
+        return float(token)
+    except ValueError:
+        for i in range(len(token) - 1, 0, -1):
+            if token[i] in "+-" and token[i - 1] not in "eEdD":
+                return float(token[:i] + "E" + token[i:])
+        raise
+
+
 # Every line of fort.7 that is metadata (recording the settings the
 # run used) rather than a computed point begins with this exact
 # prefix - see Auto-07p's manual, "Output Files" chapter.
@@ -325,9 +350,9 @@ def _parse_point_line(line: str, state_count: int, stability_is_evaluated: bool)
         point_type=_point_type_for_code(point_type_code),
         point_type_code=point_type_code,
         label=label,
-        parameters=tuple(float(value) for value in parameter_values),
-        state=tuple(float(value) for value in state_values),
-        solution_measure=float(solution_measure),
+        parameters=tuple(_parse_fortran_float(value) for value in parameter_values),
+        state=tuple(_parse_fortran_float(value) for value in state_values),
+        solution_measure=_parse_fortran_float(solution_measure),
         stability=stability,
     )
 
@@ -448,7 +473,7 @@ def _read_fort8_bvp_family_record(lines, start_line_index):
     state_count = values_per_mesh_point - 1
 
     body_lines = lines[start_line_index + 1:start_line_index + 1 + body_line_count]
-    values = [float(token) for line in body_lines for token in line.split()]
+    values = [_parse_fortran_float(token) for line in body_lines for token in line.split()]
 
     mesh_value_count = mesh_point_count * values_per_mesh_point
     mesh_values = values[:mesh_value_count]
@@ -806,8 +831,8 @@ def _read_fort8_algebraic_record(lines, start_line_index):
     tangent = None
     if tangent_was_written:
         active_parameters = tuple(int(value) for value in take(active_parameter_count))
-        parameter_tangent = tuple(float(value) for value in take(active_parameter_count))
-        state_tangent = tuple(float(value) for value in take(state_count))
+        parameter_tangent = tuple(_parse_fortran_float(value) for value in take(active_parameter_count))
+        state_tangent = tuple(_parse_fortran_float(value) for value in take(state_count))
         tangent = results.Tangent(
             active_parameters=active_parameters,
             parameters=parameter_tangent,
@@ -821,7 +846,7 @@ def _read_fort8_algebraic_record(lines, start_line_index):
     # has one value per icu entry. This is the one place bifpy reads
     # the value of a parameter that was held fixed throughout a run -
     # see bifpy.results.SolutionPoint.all_parameters.
-    all_parameters = tuple(float(value) for value in take(parameter_count))
+    all_parameters = tuple(_parse_fortran_float(value) for value in take(parameter_count))
 
     next_line_index = start_line_index + 1 + body_line_count
     return label, tangent, all_parameters, next_line_index
@@ -1337,8 +1362,8 @@ def _parse_fort9_blocks(path, line_pattern):
         branch_number = int(match.group(1))
         point_number = int(match.group(2))
         index = int(match.group(3))
-        real_part = float(match.group(4))
-        imaginary_part = float(match.group(5))
+        real_part = _parse_fortran_float(match.group(4))
+        imaginary_part = _parse_fortran_float(match.group(5))
         point_key = (branch_number, point_number)
 
         if point_key != active_point_key:
