@@ -349,6 +349,47 @@ class PeriodicOrbit:
 
 
 @dataclasses.dataclass(frozen=True)
+class HomoclinicOrbitTangent:
+    """The tangent vector to the family of homoclinic (or heteroclinic)
+    orbits at a labeled point on a HomCont branch, as Auto-07p computed
+    it during the continuation run that found this point - the HomCont
+    equivalent of PeriodicOrbitTangent (see that class for the full
+    explanation; the two are identical in shape and meaning, field for
+    field, only the problem type differs).
+
+    This is what a restart continuation (see
+    bifpy._process.restart_continuation) uses to resume computing
+    exactly where a previous HomCont run left off - not optional for a
+    correct restart, the same way PeriodicOrbitTangent is not.
+
+    A HomoclinicOrbitTangent is not usually constructed directly - it
+    is produced by parsing Auto-07p's own output (see bifpy._parsing).
+    """
+
+    active_parameters: tuple[int, ...]
+    """Which of the model's parameters were free (being continued) in
+    the run that computed this tangent, as 1-based indices - the same
+    convention as Tangent.active_parameters and the icu argument to
+    bifpy._process.run_continuation. parameters below has one value
+    per entry here, in the same order."""
+
+    parameters: tuple[float, ...]
+    """The rate of change of each of active_parameters with respect to
+    the curve's arclength, in the same order as active_parameters -
+    Auto-07p's own RLDOT."""
+
+    state: tuple[tuple[float, ...], ...]
+    """The rate of change of each mesh point's state, with respect to
+    the curve's arclength, as a 0-indexed tuple with one entry per
+    value in the orbit's own HomoclinicOrbit.normalized_time: state[i]
+    is the tangent at HomoclinicOrbit.normalized_time[i] (matching
+    HomoclinicOrbit.state[i] exactly - both indexed the same way, over
+    the same mesh), itself a tuple in the same order as the u argument
+    passed to the model's func and stpnt functions - Auto-07p's own
+    UDOTPS."""
+
+
+@dataclasses.dataclass(frozen=True)
 class HomoclinicOrbit:
     """The full computed shape of one homoclinic (or heteroclinic)
     orbit: the values of a system's state variables sampled at many
@@ -423,6 +464,16 @@ class HomoclinicOrbit:
     interval at this point - Auto-07p's own NCOL. See
     mesh_interval_count above for how the two together determine
     len(normalized_time)."""
+
+    tangent: HomoclinicOrbitTangent | None = None
+    """The tangent vector to the family of homoclinic/heteroclinic
+    orbits at this orbit - see HomoclinicOrbitTangent for what this
+    means and why it is useful (in particular, for restarting a
+    continuation from this exact point - see
+    bifpy._process.restart_continuation). None unless bifpy asked
+    Auto-07p to write this data and it was present - true for every
+    HomoclinicOrbit bifpy itself produces today, since it always
+    does."""
 
 
 @dataclasses.dataclass(frozen=True)

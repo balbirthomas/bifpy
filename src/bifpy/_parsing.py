@@ -672,6 +672,11 @@ def attach_homoclinic_orbits(continuation_result, orbits_by_label, all_parameter
     just a naming preference), for every label those dicts actually
     have data for.
 
+    The tangent data on each orbit is kept, not dropped, the same way
+    attach_boundary_value_solutions keeps it - bifpy._process.
+    restart_continuation needs it for a HomCont restart the same way
+    it needs PeriodicOrbit.tangent for a periodic-orbit one.
+
     continuation_result and the two dicts are left unmodified -
     bifpy.results objects are immutable, so this builds and returns a
     new ContinuationResult rather than changing the one passed in.
@@ -683,6 +688,14 @@ def attach_homoclinic_orbits(continuation_result, orbits_by_label, all_parameter
             state=orbit.state,
             mesh_interval_count=orbit.mesh_interval_count,
             collocation_points_per_interval=orbit.collocation_points_per_interval,
+            tangent=(
+                results.HomoclinicOrbitTangent(
+                    active_parameters=orbit.tangent.active_parameters,
+                    parameters=orbit.tangent.parameters,
+                    state=orbit.tangent.state,
+                )
+                if orbit.tangent is not None else None
+            ),
         )
         for label, orbit in orbits_by_label.items()
     }
@@ -1169,6 +1182,50 @@ def write_boundary_value_solution_restart_record(point, ips, path):
             "the model's parameters at that point, including ones not "
             "being continued. Every labeled point bifpy itself produces "
             "for a general-BVP continuation already has all three "
+            "populated; this should only happen for a point built some "
+            "other way."
+        )
+    _write_mesh_restart_record(orbit, point, ips, path)
+
+
+def write_homoclinic_orbit_restart_record(point, ips, path):
+    """Writes one Auto-07p restart-file record for point to path, in
+    exactly the same WRTBV8-based format write_periodic_orbit_restart_record
+    writes - see that function's own docstring for the format itself
+    (identical here field for field; a HomCont continuation uses the
+    exact same underlying Auto-07p mechanism a periodic-orbit
+    continuation does - see bifpy.results.HomoclinicOrbit's own
+    docstring for why this is nonetheless a separate function rather
+    than that one reused directly).
+
+    point must be a labeled point (see
+    bifpy.results.SolutionPoint.is_labeled) whose homoclinic_orbit,
+    homoclinic_orbit.tangent and all_parameters fields are all already
+    populated (see bifpy.results.HomoclinicOrbit, HomoclinicOrbitTangent
+    and SolutionPoint.all_parameters) - true for every labeled point
+    bifpy itself produces for a HomCont continuation. Raises ValueError
+    if any is None.
+
+    ips is the Auto-07p problem type point belongs to
+    (bifpy._capi.IPS_HOMCONT).
+
+    path is the filesystem path to write to (a string or a
+    pathlib.Path) - overwritten if it already exists. See
+    bifpy._process.restart_continuation, the only caller that needs
+    this function.
+    """
+    orbit = point.homoclinic_orbit
+    if orbit is None or orbit.tangent is None or point.all_parameters is None:
+        raise ValueError(
+            "Cannot write a restart record for a point missing "
+            "homoclinic orbit, tangent or all_parameters data "
+            "(point.homoclinic_orbit/.tangent/point.all_parameters is "
+            "None) - restarting a HomCont continuation needs the "
+            "orbit's full shape, the direction Auto-07p computed when "
+            "it first found this point, and the value of every one of "
+            "the model's parameters at that point, including ones not "
+            "being continued. Every labeled point bifpy itself "
+            "produces for a HomCont continuation already has all three "
             "populated; this should only happen for a point built some "
             "other way."
         )

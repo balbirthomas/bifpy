@@ -156,7 +156,7 @@ _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
     _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
     _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
-    _capi.IPS_MAP,
+    _capi.IPS_MAP, _capi.IPS_HOMCONT,
     # Parabolic-PDE sub-modes are deliberately NOT included here yet -
     # see docs/TODO.md. bifpy_restart's own Fortran dispatch already
     # has all five wired (matching the same "wire it for internal
@@ -576,15 +576,17 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     # own shape, not from settings["ips"] - these differ for the Hopf
     # branch-switch case (source_ips=IPS_EQUILIBRIUM, but
     # settings["ips"]=IPS_PERIODIC_ORBIT, the target this run drives
-    # towards). restart_point.periodic_orbit/.boundary_value_solution
-    # are only ever set for a point that came from a periodic-orbit or
-    # general-BVP continuation respectively, in the first place,
-    # regardless of what this restart's own target problem type is, so
-    # they are the correct things to switch on here.
+    # towards). restart_point.periodic_orbit/.boundary_value_solution/
+    # .homoclinic_orbit are only ever set for a point that came from a
+    # periodic-orbit, general-BVP or HomCont continuation respectively,
+    # in the first place, regardless of what this restart's own target
+    # problem type is, so they are the correct things to switch on here.
     if restart_point.periodic_orbit is not None:
         _parsing.write_periodic_orbit_restart_record(restart_point, source_ips, restart_file_path)
     elif restart_point.boundary_value_solution is not None:
         _parsing.write_boundary_value_solution_restart_record(restart_point, source_ips, restart_file_path)
+    elif restart_point.homoclinic_orbit is not None:
+        _parsing.write_homoclinic_orbit_restart_record(restart_point, source_ips, restart_file_path)
     else:
         _parsing.write_restart_record(restart_point, source_ips, restart_file_path)
 
@@ -623,6 +625,17 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, all_parameters_by_label)
+    elif settings["ips"] == _capi.IPS_HOMCONT:
+        # See run_continuation's own identical branch - same format,
+        # same reasoning, needed again here for a restarted HomCont run
+        # (continuing the same orbit family further, ISW=1 - HomCont's
+        # own idiomatic restart shape, unlike the ISW=2 locus-
+        # continuation restart every other problem type above uses -
+        # see docs/TODO.md).
+        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+            pathlib.Path(output_dir) / "fort.8"
+        )
+        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
     elif settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS:
         # fort.8 is in the same WRTBV8-based format IPS_PERIODIC_ORBIT's
         # own is (confirmed empirically - AUTOOP dispatches into the
