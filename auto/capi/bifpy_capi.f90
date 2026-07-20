@@ -153,9 +153,13 @@ contains
   ! library in its own subprocess so this cannot affect the caller,
   ! and treats a non-zero exit status from that subprocess as such an
   ! error.
-  subroutine bifpy_run(settings, icu, status) bind(c, name="bifpy_run")
+  subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, status) &
+       bind(c, name="bifpy_run")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
+    integer(c_int), intent(in), value :: uzr_count
+    integer(c_int), intent(in) :: uzr_indices(uzr_count)
+    real(c_double), intent(in) :: uzr_values(uzr_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -163,7 +167,9 @@ contains
 
     call init_constants_module
     call populate_ac_icu(icu)
+    call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
     ap = build_autoparameters(settings, icu, irs=0, isw=1)
+    ap%nuzr = uzr_count
     call init1(ap)
     call sync_constants_scalars(ap)
     call allocate_icp(ap, settings%nicu, icu, icp)
@@ -270,11 +276,15 @@ contains
   ! Fails via Auto-07p's own AUTOSTOP() (see bifpy_run's docstring for
   ! what that means for bifpy's subprocess-per-run design) if no
   ! record for label irs is found in fort.3.
-  subroutine bifpy_restart(settings, icu, irs, isw, status) bind(c, name="bifpy_restart")
+  subroutine bifpy_restart(settings, icu, irs, isw, uzr_count, uzr_indices, uzr_values, status) &
+       bind(c, name="bifpy_restart")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
     integer(c_int), intent(in), value :: irs
     integer(c_int), intent(in), value :: isw
+    integer(c_int), intent(in), value :: uzr_count
+    integer(c_int), intent(in) :: uzr_indices(uzr_count)
+    real(c_double), intent(in) :: uzr_values(uzr_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -284,7 +294,9 @@ contains
 
     call init_constants_module
     call populate_ac_icu(icu)
+    call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
     ap = build_autoparameters(settings, icu, irs=irs, isw=isw)
+    ap%nuzr = uzr_count
     call init1(ap)
     call sync_constants_scalars(ap)
 
@@ -625,6 +637,45 @@ contains
        write(ac_icu(i), '(I0)') icu(i)
     end do
   end subroutine populate_ac_icu
+
+  ! Populates AUTO_CONSTANTS::IVUZR - the manual's own UZR AUTO-
+  ! constant (see the manual's "Description of AUTO-Constants",
+  ! section "UZR"): "the setting of parameter values at which labeled
+  ! plotting and restart information is to be written... [and]
+  ! optionally... the computation to terminate". uzr_indices/uzr_values
+  ! are a flattened (index, target value) pair list - the caller
+  ! (bifpy._worker) flattens a Python dict of {parameter_index:
+  ! value_or_list_of_values} into this shape itself, one entry per
+  ! value regardless of how many parameters or values-per-parameter
+  ! were in the original dict, since AUTO_CONSTANTS::INIT3
+  ! (auto/src/support.f90) flattens IVUZR into its own internal IUZ/VUZ
+  ! arrays the exact same way regardless of how they were grouped here
+  ! - grouping would add complexity for no behavioural difference.
+  !
+  ! A negative uzr_indices(i) means "stop the run here" (the manual's
+  ! own "preceded by a minus sign" convention) - confirmed by reading
+  ! INIT3 and NAMEIDX (auto/src/support.f90) directly: NAMEIDX parses a
+  ! leading "-" in the index string itself and returns a correspondingly
+  ! negative index, which INIT3 then copies unchanged into IUZ, so
+  ! writing the sign directly into the formatted index string here
+  ! (rather than a separate IVUZSTOP entry - Auto-07p's own alternative,
+  ! always-stop mechanism, not exposed separately here since a negative
+  ! UZR index already covers stopping) is sufficient - no separate
+  ! stop/no-stop flag is needed.
+  subroutine populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
+    integer(c_int), intent(in) :: uzr_count
+    integer(c_int), intent(in) :: uzr_indices(uzr_count)
+    real(c_double), intent(in) :: uzr_values(uzr_count)
+    integer :: i
+
+    if (allocated(ivuzr)) deallocate(ivuzr)
+    allocate(ivuzr(uzr_count))
+    do i = 1, uzr_count
+       write(ivuzr(i)%index, '(I0)') uzr_indices(i)
+       allocate(ivuzr(i)%var(1))
+       ivuzr(i)%var(1) = uzr_values(i)
+    end do
+  end subroutine populate_ac_uzr
 
   ! Allocates and initializes the AUTO_CONSTANTS module state that
   ! Auto-07p's internals expect to already be set up, mirroring what

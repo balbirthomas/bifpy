@@ -201,7 +201,7 @@ class AutoError(Exception):
 
 
 def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
-                      keep_output=False):
+                      uzr=None, keep_output=False):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -223,6 +223,12 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     Auto-07p's own PAR/ICP numbering (see the CONVENTION comment atop
     bifpy._capi's reserved-index constants for why); subtract 1 from
     an entry to index parameters/state/all_parameters with it.
+
+    uzr is Auto-07p's own UZR AUTO-constant - see bifpy._worker.run's
+    own docstring for its convention. Points it labels get
+    point_type == bifpy.results.PointType.USER_SPECIFIED_VALUE and
+    point.is_labeled == True, the same as any other labeled point - no
+    special handling needed to read them back.
 
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
@@ -253,7 +259,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     ctx = _multiprocessing_context()
     process = ctx.Process(
         target=_run_in_subprocess,
-        args=(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, output_dir, str(stdout_path)),
+        args=(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, output_dir, str(stdout_path)),
     )
     _run_process(process, output_dir)
 
@@ -390,7 +396,8 @@ def _attach_fort9_data(result, output_dir, settings):
 
 
 def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
-                          pvls=None, bcnd=None, icnd=None, fopt=None, source_ips=None, keep_output=False):
+                          pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None, source_ips=None,
+                          keep_output=False):
     """Restarts an Auto-07p continuation from a point a previous
     run_continuation (or restart_continuation) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -442,6 +449,9 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     bifpy._capi.ISW_SPECIAL_POINT_LOCUS (the default, for continuing a
     locus of special points) and ISW_HOPF_TO_PERIODIC_ORBIT (for the
     Hopf branch-switch described below) for what each value means.
+
+    uzr is Auto-07p's own UZR AUTO-constant - see run_continuation's
+    own docstring (and bifpy._worker.run's) for its convention.
 
     source_ips is the problem type restart_point itself came from.
     Defaults to settings["ips"] (the common case: restarting within
@@ -605,7 +615,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     process = ctx.Process(
         target=_run_restart_in_subprocess,
         args=(
-            func, settings, icu, restart_point.label, isw, pvls, bcnd, icnd, fopt,
+            func, settings, icu, restart_point.label, isw, pvls, bcnd, icnd, fopt, uzr,
             output_dir, str(stdout_path),
         ),
     )
@@ -694,7 +704,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     return result
 
 
-def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, output_dir, stdout_path):
+def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, output_dir, stdout_path):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -707,10 +717,10 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, outpu
         os.dup2(captured.fileno(), 1)
         os.dup2(captured.fileno(), 2)
         os.chdir(output_dir)
-        _worker.run(func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt)
+        _worker.run(func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr)
 
 
-def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, bcnd, icnd, fopt, output_dir, stdout_path):
+def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, bcnd, icnd, fopt, uzr, output_dir, stdout_path):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy._worker.restart instead of bifpy._worker.run.
     sys.stdout.flush()
@@ -719,4 +729,4 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, pvls, bcnd, icnd, 
         os.dup2(captured.fileno(), 1)
         os.dup2(captured.fileno(), 2)
         os.chdir(output_dir)
-        _worker.restart(func, settings, icu, irs, isw, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt)
+        _worker.restart(func, settings, icu, irs, isw, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr)
