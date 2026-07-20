@@ -157,20 +157,28 @@ _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
     _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
     _capi.IPS_MAP, _capi.IPS_HOMCONT,
-    # Parabolic-PDE sub-modes are deliberately NOT included here yet -
-    # see docs/TODO.md. bifpy_restart's own Fortran dispatch already
-    # has all five wired (matching the same "wire it for internal
-    # consistency even before Python exposes it" pattern general BVP
-    # and IPS=7 already established), but two different real restart
-    # attempts against IPS_PARABOLIC_WAVES (continuing the same branch
-    # further, and continuing a branch-point locus in two parameters)
-    # each hit a genuine Auto-07p-reported failure (an
-    # ABNORMAL_TERMINATION, and a silent no-op respectively) under
-    # settings/ISW combinations that work for every other problem type
-    # already verified - needs its own dedicated research pass before
-    # being exposed here, the same way HomCont's own restart support
-    # already was flagged as needing one, rather than being declared
-    # supported on unverified ground.
+    # The two earlier "genuine Auto-07p-reported failure" attempts
+    # against IPS_PARABOLIC_WAVES (docs/TODO.md's "Eighteenth
+    # milestone") turned out to both be avoidable setup mistakes, not
+    # real Auto-07p limitations: the "branch-point locus" attempt
+    # targeted something Auto-07p's own real dispatch (auto/src/
+    # parabolic.f90's AUTOPE, CASE(11)) never supported in the first
+    # place (only FOLD/Hopf loci, confirmed by reading its own ITP
+    # branches - no branch-point case exists there at all); the
+    # "extend the branch further" attempt's own ABNORMAL_TERMINATION
+    # was not reproduced once retried with correct settings. See
+    # docs/TODO.md for the full re-investigation and what's verified
+    # (IPS_PARABOLIC_WAVES's own fold-locus and plain-extension
+    # restarts; IPS_PARABOLIC_STATIONARY_STATE's own plain-extension
+    # restart) versus wired-but-unverified (IPS_PARABOLIC_WAVE_TRAIN,
+    # IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, IPS_PARABOLIC_TIME_EVOLUTION -
+    # bifpy_restart's own Fortran dispatch already has all five wired,
+    # matching the same "wire it for internal consistency even before
+    # every last combination is separately verified" pattern general
+    # BVP and IPS=7 already established).
+    _capi.IPS_PARABOLIC_WAVES, _capi.IPS_PARABOLIC_WAVE_TRAIN,
+    _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+    _capi.IPS_PARABOLIC_TIME_EVOLUTION,
 )
 
 
@@ -610,17 +618,30 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         )
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
-    if settings["ips"] == _capi.IPS_PERIODIC_ORBIT:
+    if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
+        # See run_continuation's own identical branch - IPS_PARABOLIC_WAVE_TRAIN
+        # reuses periodic.f90's own machinery verbatim (same reasoning
+        # as there), including its own fold-of-wave-train locus
+        # continuation (auto/src/parabolic.f90's AUTOPE, CASE(12),
+        # ITP==5 - the same ITP==5/restart-then-restart-again "two-
+        # call" pattern general BVP's own fold-locus needs).
         orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
-    elif settings["ips"] in (_capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS):
+    elif settings["ips"] in (
+        _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+        _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+        _capi.IPS_PARABOLIC_TIME_EVOLUTION,
+    ):
         # See run_continuation's own identical branch - same format,
         # same reasoning, needed again here for a restarted locus
         # continuation (for example, continuing a fold-of-BVP curve in
         # two parameters - see
-        # tests/test_general_bvp_restart_continuation.py).
+        # tests/test_general_bvp_restart_continuation.py) or a plain
+        # branch extension (IPS_PARABOLIC_STATIONARY_STATE and its two
+        # siblings never support a locus continuation at all - see
+        # docs/TODO.md - only extending the same run further, ISW=1).
         solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
             pathlib.Path(output_dir) / "fort.8"
         )
