@@ -267,11 +267,22 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
-    elif settings["ips"] in (_capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS):
-        # Same WRTBV8-based fort.8 format again (AUTOBVP, this
-        # driver's own, is part of the same shared BVP-family
-        # machinery) - attached as BoundaryValueSolution, not
-        # PeriodicOrbit, since a general BVP is not periodic in any
+    elif settings["ips"] in (
+        _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+        _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+        _capi.IPS_PARABOLIC_TIME_EVOLUTION,
+    ):
+        # Same WRTBV8-based fort.8 format again (AUTOBVP, and
+        # AUTOPE's own IPS=14/16/17 sub-modes, are all part of the
+        # same shared BVP-family machinery - fort.8 itself is always
+        # written by bvp.f90's own STPLBV/WRTBV8, regardless of which
+        # test-function dispatcher a problem type uses (auto/src/
+        # parabolic.f90's own FNCSPE, used for IPS=14/16, is confirmed
+        # by reading it directly to be nothing but FNCSBV plus one
+        # extra line saving the previous time step - it does not touch
+        # fort.8 writing at all; IPS=17 uses FNCSBV directly, no
+        # wrapper) - attached as BoundaryValueSolution, not
+        # PeriodicOrbit, since none of these are periodic in any
         # universal sense (see that type's own docstring for why, the
         # same reasoning HomoclinicOrbit already has over reusing
         # PeriodicOrbit) - unlike HomoclinicOrbit, its own tangent data

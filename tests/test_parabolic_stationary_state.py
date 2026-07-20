@@ -45,10 +45,8 @@ approximately for a sufficiently long one.
 """
 
 import math
-import pathlib
-import shutil
 
-from bifpy import _capi, _parsing, _process
+from bifpy import _capi, _process
 
 
 _BISTABILITY_PARAMETER = 0.5
@@ -97,37 +95,20 @@ def _settings():
 
 
 def test_stationary_front_matches_closed_form_at_every_mesh_point():
-    # general-BVP-family problem types (this one included) do not yet
-    # attach a full mesh profile through the public API (see
-    # docs/TODO.md) - read fort.8 directly instead, the same way
-    # this milestone's own research did, keeping the raw output
-    # directory around rather than letting run_continuation delete it.
-    captured_output_dir = {}
-    original_rmtree = shutil.rmtree
+    result = _process.run_continuation(
+        _bistable_reaction_func, _bistable_reaction_stpnt, _settings(),
+        icu=[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX],
+        bcnd=_bistable_reaction_bcnd,
+    )
 
-    def capture_then_skip_rmtree(path, *args, **kwargs):
-        captured_output_dir["path"] = path
-
-    shutil.rmtree = capture_then_skip_rmtree
-    try:
-        result = _process.run_continuation(
-            _bistable_reaction_func, _bistable_reaction_stpnt, _settings(),
-            icu=[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX],
-            bcnd=_bistable_reaction_bcnd,
-        )
-        fort8_path = pathlib.Path(captured_output_dir["path"]) / "fort.8"
-        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(fort8_path)
-    finally:
-        shutil.rmtree = original_rmtree
-        shutil.rmtree(captured_output_dir["path"])
-
+    labeled_points = [point for point in result.branches[0].points if point.is_labeled]
     assert len(result.branches[0].points) > 5
-    assert len(orbits_by_label) >= 2
+    assert len(labeled_points) >= 2
 
-    for label, profile in orbits_by_label.items():
-        domain_length = all_parameters_by_label[label][
-            _capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1
-        ]
+    for point in labeled_points:
+        profile = point.boundary_value_solution
+        assert profile is not None
+        domain_length = point.all_parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
         for normalized_position, state in zip(profile.normalized_time, profile.state):
             x = domain_length * normalized_position
             expected_u, expected_v = _exact_profile(x - domain_length / 2)
