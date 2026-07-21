@@ -38,13 +38,13 @@ parameters (omega, period) as before.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _circle_bvp_func(state, parameters):
     x, y = state[0], state[1]
     omega = parameters[0]
-    period = parameters[_capi.PERIOD_INDEX - 1]
+    period = parameters[auto.PERIOD_INDEX - 1]
     return [
         period * (x - omega * y - x * (x ** 2 + y ** 2)),
         period * (omega * x + y - y * (x ** 2 + y ** 2)),
@@ -54,7 +54,7 @@ def _circle_bvp_func(state, parameters):
 def _circle_bvp_stpnt(state, parameters, normalized_time):
     omega = 1.0
     parameters[0] = omega
-    parameters[_capi.PERIOD_INDEX - 1] = 2 * math.pi / omega
+    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi / omega
     theta = 2 * math.pi * normalized_time
     state[0] = math.cos(theta)
     state[1] = math.sin(theta)
@@ -80,8 +80,8 @@ def _circle_bvp_icnd(state, state_at_previous_step, tangent, tangent_at_previous
 
 def _circle_bvp_settings():
     return dict(
-        ips=_capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
-        ndim=2, nicu=2, npar=_capi.PERIOD_INDEX, nbc=2, nint=1, nmx=30,
+        ips=auto.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+        ndim=2, nicu=2, npar=auto.PERIOD_INDEX, nbc=2, nint=1, nmx=30,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.05, dsmin=0.001, dsmax=0.2,
@@ -92,8 +92,8 @@ def _circle_bvp_settings():
 
 
 def test_integral_phase_condition_matches_closed_form_and_boundary_anchor_result():
-    icu = [1, _capi.PERIOD_INDEX]
-    result = _process.run_continuation(
+    icu = [1, auto.PERIOD_INDEX]
+    result = auto.run_continuation(
         _circle_bvp_func, _circle_bvp_stpnt, _circle_bvp_settings(), icu=icu,
         bcnd=_circle_bvp_bcnd, icnd=_circle_bvp_icnd,
     )
@@ -106,7 +106,7 @@ def test_integral_phase_condition_matches_closed_form_and_boundary_anchor_result
         period = point.parameters[1]
         assert math.isclose(period * omega, 2 * math.pi, rel_tol=1e-6)
 
-        assert point.stability == results.Stability.STABLE
+        assert point.stability == auto.Stability.STABLE
 
         assert point.floquet_multipliers is not None
         assert len(point.floquet_multipliers) == 2

@@ -19,7 +19,7 @@ model):
     as-is for a general BVP's own fort.8 (in the identical WRTBV8
     format IPS_PERIODIC_ORBIT's own is) the way it already was for
     IPS_HOMCONT: it unconditionally reads each record's own "period"
-    from a reserved PAR slot (bifpy._capi.PERIOD_INDEX) every other
+    from a reserved PAR slot (bifpy.auto.PERIOD_INDEX) every other
     reused caller happens to always have populated (HomCont's own npar
     floor already guarantees at least 11+ndim slots) - but a general
     BVP has no such reserved slot or floor at all, and Bratu's
@@ -28,9 +28,9 @@ model):
     by splitting the shared low-level record reader
     (_read_fort8_bvp_family_record) away from the PeriodicOrbit-
     specific "read the period" step, and adding a genuinely separate
-    bifpy.results.BoundaryValueSolution type (deliberately not reusing
+    bifpy.auto.BoundaryValueSolution type (deliberately not reusing
     PeriodicOrbit - a general BVP is not periodic in any universal
-    sense, the same reasoning bifpy.results.HomoclinicOrbit already
+    sense, the same reasoning bifpy.auto.HomoclinicOrbit already
     has) with no period-equivalent field at all.
 
 The model is Bratu's equation, already used and verified (a fold at
@@ -71,7 +71,7 @@ problem type this project has tried it for.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 _BRATU_CRITICAL_LAMBDA = 3.513830719
 
@@ -95,7 +95,7 @@ def _bratu_bcnd(state_at_left, state_at_right, parameters):
 
 def _bratu_settings():
     return dict(
-        ips=_capi.IPS_GENERAL_BVP,
+        ips=auto.IPS_GENERAL_BVP,
         ndim=2, nicu=1, npar=2, nbc=2, nint=0, nmx=100,
         ntst=10, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -112,11 +112,11 @@ def _predicted_length(lam):
 
 def test_restart_continuation_traces_the_bratu_fold_of_bvp_locus():
     settings = _bratu_settings()
-    result = _process.run_continuation(_bratu_func, _bratu_stpnt, settings, icu=[1], bcnd=_bratu_bcnd)
+    result = auto.run_continuation(_bratu_func, _bratu_stpnt, settings, icu=[1], bcnd=_bratu_bcnd)
 
     fold = next(
         point for point in result.branches[0].points
-        if point.point_type == results.PointType.FOLD
+        if point.point_type == auto.PointType.FOLD
     )
     assert math.isclose(fold.parameters[0], _BRATU_CRITICAL_LAMBDA, rel_tol=1e-6)
     assert fold.boundary_value_solution is not None
@@ -129,13 +129,13 @@ def test_restart_continuation_traces_the_bratu_fold_of_bvp_locus():
 
     # first call: only generates starting data for the locus (a short
     # sub-run - see this module's own docstring for why)
-    generated = _process.restart_continuation(
+    generated = auto.restart_continuation(
         _bratu_func, restart_settings, icu=icu2, restart_point=fold, bcnd=_bratu_bcnd,
     )
     starting_point = next(point for point in generated.branches[0].points if point.is_labeled)
 
     # second call, from that new point: traces the real locus
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _bratu_func, restart_settings, icu=icu2, restart_point=starting_point, bcnd=_bratu_bcnd,
     )
 

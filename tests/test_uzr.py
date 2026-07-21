@@ -16,7 +16,7 @@ UZSTOP - so a real demo's own UZSTOP={...} translates directly.
 
 Confirmed empirically (not assumed), correcting an initial wrong
 assumption written into this feature's own docstrings: a UZR-labeled
-point always gets point_type == bifpy.results.PointType.USER_SPECIFIED_VALUE,
+point always gets point_type == bifpy.auto.PointType.USER_SPECIFIED_VALUE,
 whether or not it also stopped the run (a negative parameter index,
 the manual's own "preceded by a minus sign" convention) - Auto-07p
 reports both cases identically; only whether the run continues past
@@ -39,7 +39,7 @@ solution branch is u = sqrt(p) for p >= 0.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _func(state, parameters):
@@ -53,7 +53,7 @@ def _stpnt(state, parameters, normalized_time):
 
 def _settings(nmx=100):
     return dict(
-        ips=_capi.IPS_ALGEBRAIC_SYSTEM,
+        ips=auto.IPS_ALGEBRAIC_SYSTEM,
         ndim=1, nicu=1, npar=1, nmx=nmx,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -65,7 +65,7 @@ def _settings(nmx=100):
 
 
 def test_uzr_labels_points_without_stopping_the_run():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _func, _stpnt, _settings(), icu=[1], uzr={1: [2.0, 5.0]},
     )
     branch = result.branches[0]
@@ -74,10 +74,10 @@ def test_uzr_labels_points_without_stopping_the_run():
     # targets, confirming a positive parameter index only labels, it
     # does not stop the run
     end_point = branch.points[-1]
-    assert end_point.point_type == results.PointType.END_POINT
+    assert end_point.point_type == auto.PointType.END_POINT
     assert end_point.parameters[0] > 5.0
 
-    labeled = [p for p in branch.points if p.is_labeled and p.point_type == results.PointType.USER_SPECIFIED_VALUE]
+    labeled = [p for p in branch.points if p.is_labeled and p.point_type == auto.PointType.USER_SPECIFIED_VALUE]
     assert len(labeled) == 2
     p_values = sorted(p.parameters[0] for p in labeled)
     assert math.isclose(p_values[0], 2.0, rel_tol=1e-6)
@@ -87,40 +87,40 @@ def test_uzr_labels_points_without_stopping_the_run():
 
 
 def test_negative_uzr_index_stops_the_run_there():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _func, _stpnt, _settings(), icu=[1], uzr={-1: 5.0},
     )
     branch = result.branches[0]
 
     final_point = branch.points[-1]
-    assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+    assert final_point.point_type == auto.PointType.USER_SPECIFIED_VALUE
     assert math.isclose(final_point.parameters[0], 5.0, rel_tol=1e-6)
     assert math.isclose(final_point.state[0], math.sqrt(5.0), rel_tol=1e-6)
 
 
 def test_restart_continuation_also_supports_uzr():
-    result = _process.run_continuation(_func, _stpnt, _settings(nmx=5), icu=[1])
+    result = auto.run_continuation(_func, _stpnt, _settings(nmx=5), icu=[1])
     restart_point = result.branches[0].points[-1]
 
-    restarted = _process.restart_continuation(
+    restarted = auto.restart_continuation(
         _func, _settings(nmx=50), icu=[1], restart_point=restart_point, isw=1,
         uzr={-1: 20.0},
     )
     branch = restarted.branches[0]
 
     final_point = branch.points[-1]
-    assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+    assert final_point.point_type == auto.PointType.USER_SPECIFIED_VALUE
     assert math.isclose(final_point.parameters[0], 20.0, rel_tol=1e-6)
     assert math.isclose(final_point.state[0], math.sqrt(20.0), rel_tol=1e-6)
 
 
 def test_uzstop_stops_the_run_exactly_like_a_negative_uzr_index():
-    via_uzstop = _process.run_continuation(_func, _stpnt, _settings(), icu=[1], uzstop={1: 5.0})
-    via_negative_uzr = _process.run_continuation(_func, _stpnt, _settings(), icu=[1], uzr={-1: 5.0})
+    via_uzstop = auto.run_continuation(_func, _stpnt, _settings(), icu=[1], uzstop={1: 5.0})
+    via_negative_uzr = auto.run_continuation(_func, _stpnt, _settings(), icu=[1], uzr={-1: 5.0})
 
     for result in (via_uzstop, via_negative_uzr):
         final_point = result.branches[0].points[-1]
-        assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+        assert final_point.point_type == auto.PointType.USER_SPECIFIED_VALUE
         assert math.isclose(final_point.parameters[0], 5.0, rel_tol=1e-6)
         assert math.isclose(final_point.state[0], math.sqrt(5.0), rel_tol=1e-6)
 
@@ -139,12 +139,12 @@ def test_uzr_and_uzstop_combine_rather_than_override():
     confirming _flatten_uzr concatenates rather than merges by
     dict key (which would silently lose one if both ended up at the
     same effective, possibly-negated index)."""
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _func, _stpnt, _settings(), icu=[1], uzr={1: 2.0}, uzstop={1: 6.0},
     )
     branch = result.branches[0]
 
-    labeled = [p for p in branch.points if p.is_labeled and p.point_type == results.PointType.USER_SPECIFIED_VALUE]
+    labeled = [p for p in branch.points if p.is_labeled and p.point_type == auto.PointType.USER_SPECIFIED_VALUE]
     assert len(labeled) == 2
     p_values = sorted(p.parameters[0] for p in labeled)
     assert math.isclose(p_values[0], 2.0, rel_tol=1e-6)
@@ -154,21 +154,21 @@ def test_uzr_and_uzstop_combine_rather_than_override():
     # continued past it (unlike uzr's own 2.0 above, which is passed
     # through without stopping).
     final_point = branch.points[-1]
-    assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+    assert final_point.point_type == auto.PointType.USER_SPECIFIED_VALUE
     assert math.isclose(final_point.parameters[0], 6.0, rel_tol=1e-6)
 
 
 def test_restart_continuation_also_supports_uzstop():
-    result = _process.run_continuation(_func, _stpnt, _settings(nmx=5), icu=[1])
+    result = auto.run_continuation(_func, _stpnt, _settings(nmx=5), icu=[1])
     restart_point = result.branches[0].points[-1]
 
-    restarted = _process.restart_continuation(
+    restarted = auto.restart_continuation(
         _func, _settings(nmx=50), icu=[1], restart_point=restart_point, isw=1,
         uzstop={1: 20.0},
     )
     branch = restarted.branches[0]
 
     final_point = branch.points[-1]
-    assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+    assert final_point.point_type == auto.PointType.USER_SPECIFIED_VALUE
     assert math.isclose(final_point.parameters[0], 20.0, rel_tol=1e-6)
     assert math.isclose(final_point.state[0], math.sqrt(20.0), rel_tol=1e-6)

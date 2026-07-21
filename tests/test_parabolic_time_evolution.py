@@ -40,7 +40,7 @@ solution:
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _DIFFUSION_COEFFICIENT = 1.0
@@ -62,18 +62,18 @@ def _exact_cosine_mode(x, t):
 
 
 def _cosine_mode_stpnt(state, parameters, normalized_time):
-    parameters[_capi.TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _DOMAIN_LENGTH * normalized_time
     state[0], state[1] = _exact_cosine_mode(x, 0.0)
 
 
 def _periodic_settings():
     return dict(
-        ips=_capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
-        ndim=1, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ips=auto.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=20,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -85,9 +85,9 @@ def _periodic_settings():
 
 
 def test_periodic_time_evolution_matches_cosine_mode_decay():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _cosine_mode_func, _cosine_mode_stpnt, _periodic_settings(),
-        icu=[_capi.TIME_INDEX],
+        icu=[auto.TIME_INDEX],
     )
     points = result.branches[0].points
     assert len(points) > 10
@@ -119,10 +119,10 @@ def _exact_sine_mode(x, t):
 
 
 def _sine_mode_stpnt(state, parameters, normalized_time):
-    parameters[_capi.TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _DOMAIN_LENGTH * normalized_time
     state[0], state[1] = _exact_sine_mode(x, 0.0)
 
@@ -136,15 +136,15 @@ def _sine_mode_bcnd(state_at_left, state_at_right, parameters):
 
 def _user_bc_settings():
     settings = _periodic_settings()
-    settings["ips"] = _capi.IPS_PARABOLIC_TIME_EVOLUTION
+    settings["ips"] = auto.IPS_PARABOLIC_TIME_EVOLUTION
     settings["nbc"] = 2
     return settings
 
 
 def test_user_supplied_bc_time_evolution_matches_sine_mode_decay():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _sine_mode_func, _sine_mode_stpnt, _user_bc_settings(),
-        icu=[_capi.TIME_INDEX],
+        icu=[auto.TIME_INDEX],
         bcnd=_sine_mode_bcnd,
     )
     points = result.branches[0].points

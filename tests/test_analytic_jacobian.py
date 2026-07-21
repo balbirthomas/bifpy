@@ -10,9 +10,9 @@ in PAR(4) (RH) exactly as its own c.plp.ss constants file does, with
 JAC=1: func and jac below are a direct Python port of plp.f90's own
 FUNC, equations and analytic derivatives alike.
 
-Run under bifpy._capi.IPS_EQUILIBRIUM rather than plp's own real
+Run under bifpy.auto.IPS_EQUILIBRIUM rather than plp's own real
 IPS_ALGEBRAIC_SYSTEM (IPS=1) - both dispatch through the exact same
-AUTOAE-family driver (see bifpy._process.run_continuation's own
+AUTOAE-family driver (see bifpy.auto.run_continuation's own
 comment on this), so this makes no difference to the actual
 computation, but a real, separate bifpy gap was found while writing
 this test: bifpy currently never detects Hopf bifurcations (or branch
@@ -41,7 +41,7 @@ import math
 
 import pytest
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _func(state, parameters):
@@ -95,7 +95,7 @@ def _settings(jac):
     the same stopping point here).
     """
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=2, nicu=1, npar=5, nmx=200,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=jac,
@@ -122,7 +122,7 @@ _REAL_AUTO07P_END_PAR4 = 6.0
 
 
 def _assert_matches_real_auto07p(branch):
-    hopf_points = [point for point in branch.points if point.point_type == results.PointType.HOPF_BIFURCATION]
+    hopf_points = [point for point in branch.points if point.point_type == auto.PointType.HOPF_BIFURCATION]
     assert len(hopf_points) == len(_REAL_AUTO07P_HOPF_POINTS)
     for point, (par4, u1, u2) in zip(hopf_points, _REAL_AUTO07P_HOPF_POINTS):
         assert math.isclose(point.all_parameters[3], par4, rel_tol=1e-4)
@@ -140,7 +140,7 @@ def _assert_matches_real_auto07p(branch):
 
 
 def test_analytic_jacobian_matches_real_auto07p():
-    result = _process.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
+    result = auto.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
     assert len(result.branches) == 1
     _assert_matches_real_auto07p(result.branches[0])
 
@@ -152,8 +152,8 @@ def test_analytic_jacobian_matches_finite_differencing():
     gets written into Auto-07p's own column-major DFDU/DFDP buffers
     would show up as numerical disagreement here.
     """
-    analytic = _process.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
-    differenced = _process.run_continuation(_func, _stpnt, _settings(jac=0), icu=[4])
+    analytic = auto.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
+    differenced = auto.run_continuation(_func, _stpnt, _settings(jac=0), icu=[4])
 
     assert len(analytic.branches) == 1
     assert len(differenced.branches) == 1
@@ -178,4 +178,4 @@ def test_missing_jac_callback_raises_before_starting_subprocess():
     derivative memory.
     """
     with pytest.raises(ValueError, match="jac"):
-        _process.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4])
+        auto.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4])

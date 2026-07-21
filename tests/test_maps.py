@@ -43,7 +43,7 @@ Auto-07p's own built-in behavior for this problem type.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _logistic_map_func(state, parameters):
@@ -59,7 +59,7 @@ def _logistic_map_stpnt(state, parameters, normalized_time):
 
 def _logistic_map_settings(iid=2):
     return dict(
-        ips=_capi.IPS_MAP,
+        ips=auto.IPS_MAP,
         ndim=1, nicu=1, npar=1, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=0, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -71,7 +71,7 @@ def _logistic_map_settings(iid=2):
 
 
 def test_trivial_branch_multiplier_matches_closed_form():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(), icu=[1],
     )
     trivial_branch = result.branches[0]
@@ -90,26 +90,26 @@ def test_trivial_branch_multiplier_matches_closed_form():
         # bifurcation itself (mu = 1), where it is only ever
         # numerically close to one side or the other
         if mu < 1.0 - 1e-4:
-            assert point.stability == results.Stability.STABLE
+            assert point.stability == auto.Stability.STABLE
         elif mu > 1.0 + 1e-4:
-            assert point.stability == results.Stability.UNSTABLE
+            assert point.stability == auto.Stability.UNSTABLE
 
 
 def test_transcritical_bifurcation_found_at_mu_equals_one():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(), icu=[1],
     )
     trivial_branch = result.branches[0]
     branch_points = [
         point for point in trivial_branch.points
-        if point.point_type == results.PointType.BRANCH_POINT
+        if point.point_type == auto.PointType.BRANCH_POINT
     ]
     assert len(branch_points) == 1
     assert math.isclose(branch_points[0].parameters[0], 1.0, abs_tol=1e-6)
 
 
 def test_period_doubling_bifurcation_found_at_mu_equals_three():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(), icu=[1],
     )
     # Auto-07p's own automatic branch-switching lands on the nontrivial
@@ -119,7 +119,7 @@ def test_period_doubling_bifurcation_found_at_mu_equals_three():
 
     period_doubling_points = [
         point for point in nontrivial_branch.points
-        if point.point_type == results.PointType.PERIOD_DOUBLING
+        if point.point_type == auto.PointType.PERIOD_DOUBLING
     ]
     assert len(period_doubling_points) == 1
     point = period_doubling_points[0]
@@ -144,7 +144,7 @@ def test_period_doubling_bifurcation_found_at_mu_equals_three():
 
 
 def test_map_multipliers_absent_when_iid_left_at_default():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(iid=0), icu=[1],
     )
     for branch in result.branches:

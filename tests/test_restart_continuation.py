@@ -2,7 +2,7 @@
 from-scratch (never copied) Auto-07p restart record via
 bifpy._parsing.write_restart_record, the bind(c) shim's bifpy_restart
 subroutine (auto/capi/bifpy_capi.f90) driving Auto-07p's own IRS
-restart mechanism, and bifpy._process.restart_continuation tying it
+restart mechanism, and bifpy.auto.restart_continuation tying it
 together - continuing the *locus* of a special point in two
 parameters, rather than a plain solution branch in one.
 
@@ -11,7 +11,7 @@ special point, one per problem type restart_continuation supports; the
 fourth covers a second, genuinely different use of restart
 continuation - branch-switching from a Hopf bifurcation directly onto
 the periodic orbits bifurcating from it, rather than continuing a
-locus at all (see bifpy._process.restart_continuation's docstring for
+locus at all (see bifpy.auto.restart_continuation's docstring for
 the distinction).
 
 - The textbook cusp normal form (algebraic continuation, IPS=0):
@@ -82,7 +82,7 @@ import math
 
 import pytest
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _func(state, parameters):
@@ -99,7 +99,7 @@ def _stpnt(state, parameters, normalized_time):
 
 def _default_settings():
     return dict(
-        ips=_capi.IPS_ALGEBRAIC_SYSTEM,
+        ips=auto.IPS_ALGEBRAIC_SYSTEM,
         ndim=1, nicu=1, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -115,13 +115,13 @@ def _predicted_fold_mu(lam):
 
 def test_restart_continuation_traces_the_cusp_fold_locus():
     settings = _default_settings()
-    result = _process.run_continuation(_func, _stpnt, settings, icu=[1])
+    result = auto.run_continuation(_func, _stpnt, settings, icu=[1])
 
     fold = next(
         point
         for branch in result.branches
         for point in branch.points
-        if point.point_type == results.PointType.FOLD
+        if point.point_type == auto.PointType.FOLD
     )
     assert math.isclose(fold.parameters[0], _predicted_fold_mu(1.0), rel_tol=1e-6)
     assert fold.tangent is not None
@@ -131,7 +131,7 @@ def test_restart_continuation_traces_the_cusp_fold_locus():
     restart_settings["nicu"] = 2
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _func, restart_settings, icu=[1, 2], restart_point=fold,
     )
 
@@ -148,7 +148,7 @@ def test_restart_continuation_traces_the_cusp_fold_locus():
         # solved now - not FOLD again. A FOLD-typed point here would
         # mean the extended system itself has a turning point, a
         # different (codimension-2) phenomenon this run never reaches.
-        assert point.point_type in (results.PointType.REGULAR, results.PointType.END_POINT)
+        assert point.point_type in (auto.PointType.REGULAR, auto.PointType.END_POINT)
 
     labeled_points = branch.labeled_points
     assert labeled_points
@@ -190,7 +190,7 @@ def _brusselator_stpnt(state, parameters, normalized_time):
 
 def _brusselator_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=2, nicu=1, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -206,13 +206,13 @@ def _predicted_hopf_b(a):
 
 def test_restart_continuation_traces_the_brusselator_hopf_locus():
     settings = _brusselator_settings()
-    result = _process.run_continuation(_brusselator_func, _brusselator_stpnt, settings, icu=[2])
+    result = auto.run_continuation(_brusselator_func, _brusselator_stpnt, settings, icu=[2])
 
     hopf = next(
         point
         for branch in result.branches
         for point in branch.points
-        if point.point_type == results.PointType.HOPF_BIFURCATION
+        if point.point_type == auto.PointType.HOPF_BIFURCATION
     )
     assert math.isclose(hopf.parameters[0], _predicted_hopf_b(_BRUSSELATOR_A), rel_tol=1e-6)
     assert hopf.tangent is not None
@@ -223,9 +223,9 @@ def test_restart_continuation_traces_the_brusselator_hopf_locus():
     # this is real Auto-07p behaviour, not something bifpy adds, and
     # write_restart_record must round-trip it faithfully regardless of
     # how many entries it turns out to be.
-    assert len(hopf.all_parameters) >= _capi.PERIOD_INDEX
+    assert len(hopf.all_parameters) >= auto.PERIOD_INDEX
     predicted_period = 2 * math.pi / math.sqrt(_BRUSSELATOR_A ** 2)
-    reported_period = hopf.all_parameters[_capi.PERIOD_INDEX - 1]
+    reported_period = hopf.all_parameters[auto.PERIOD_INDEX - 1]
     assert math.isclose(reported_period, predicted_period, rel_tol=1e-5)
 
     restart_settings = dict(settings)
@@ -235,7 +235,7 @@ def test_restart_continuation_traces_the_brusselator_hopf_locus():
     # icu's first entry is still b (icu[0] must be the parameter the
     # original run continued in - see the Auto-07p manual's "Free
     # Parameters" chapter); a is the newly-freed second parameter.
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _brusselator_func, restart_settings, icu=[2, 1], restart_point=hopf,
     )
 
@@ -275,7 +275,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
     parameters[0] = _BAUTIN_STARTING_MU
     parameters[1] = _BAUTIN_A
     parameters[2] = _BAUTIN_OMEGA
-    parameters[_capi.PERIOD_INDEX - 1] = 2 * math.pi / _BAUTIN_OMEGA
+    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi / _BAUTIN_OMEGA
     # r^4 - a*r^2 - mu = 0 at the starting point, taking the larger root
     r = math.sqrt((_BAUTIN_A + math.sqrt(_BAUTIN_A ** 2 + 4 * _BAUTIN_STARTING_MU)) / 2)
     state[0] = r * math.cos(2 * math.pi * normalized_time)
@@ -284,7 +284,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
 
 def _bautin_settings():
     return dict(
-        ips=_capi.IPS_PERIODIC_ORBIT,
+        ips=auto.IPS_PERIODIC_ORBIT,
         ndim=2, nicu=2, npar=3, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -300,14 +300,14 @@ def _predicted_fold_of_orbits_mu(a):
 
 def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
     settings = _bautin_settings()
-    icu = [1, _capi.PERIOD_INDEX]
-    result = _process.run_continuation(_bautin_func, _bautin_stpnt, settings, icu=icu)
+    icu = [1, auto.PERIOD_INDEX]
+    result = auto.run_continuation(_bautin_func, _bautin_stpnt, settings, icu=icu)
 
     fold = next(
         point
         for branch in result.branches
         for point in branch.points
-        if point.point_type == results.PointType.FOLD
+        if point.point_type == auto.PointType.FOLD
         and math.isclose(point.parameters[0], _predicted_fold_of_orbits_mu(_BAUTIN_A), abs_tol=1e-4)
     )
     assert math.isclose(fold.parameters[0], _predicted_fold_of_orbits_mu(_BAUTIN_A), rel_tol=1e-6)
@@ -319,13 +319,13 @@ def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
     restart_settings["nicu"] = 3
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
-    icu2 = [1, 2, _capi.PERIOD_INDEX]
+    icu2 = [1, 2, auto.PERIOD_INDEX]
 
     # Stage 1: Auto-07p's own extended-system setup for a fresh restart
     # at a plain fold of periodic orbits only produces a short
     # "generating starting data" sub-run, not the locus itself - see
-    # bifpy._process.restart_continuation's own docstring for why.
-    generated = _process.restart_continuation(
+    # bifpy.auto.restart_continuation's own docstring for why.
+    generated = auto.restart_continuation(
         _bautin_func, restart_settings, icu=icu2, restart_point=fold,
     )
     assert len(generated.branches) == 1
@@ -337,7 +337,7 @@ def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
 
     # Stage 2: restarting *again*, from stage 1's own output, traces
     # the real locus.
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _bautin_func, restart_settings, icu=icu2, restart_point=starting_point,
     )
 
@@ -384,7 +384,7 @@ def _hopf_normal_form_stpnt(state, parameters, normalized_time):
 
 def _hopf_normal_form_equilibrium_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=2, nicu=1, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -396,7 +396,7 @@ def _hopf_normal_form_equilibrium_settings():
 
 def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
     equilibrium_settings = _hopf_normal_form_equilibrium_settings()
-    equilibrium_result = _process.run_continuation(
+    equilibrium_result = auto.run_continuation(
         _hopf_normal_form_func, _hopf_normal_form_stpnt, equilibrium_settings, icu=[1],
     )
 
@@ -404,25 +404,25 @@ def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
         point
         for branch in equilibrium_result.branches
         for point in branch.points
-        if point.point_type == results.PointType.HOPF_BIFURCATION
+        if point.point_type == auto.PointType.HOPF_BIFURCATION
     )
     assert math.isclose(hopf.parameters[0], 0.0, abs_tol=1e-6)
     assert hopf.tangent is not None
     assert hopf.all_parameters is not None
     predicted_period = 2 * math.pi
-    reported_period = hopf.all_parameters[_capi.PERIOD_INDEX - 1]
+    reported_period = hopf.all_parameters[auto.PERIOD_INDEX - 1]
     assert math.isclose(reported_period, predicted_period, rel_tol=1e-5)
 
     periodic_orbit_settings = dict(equilibrium_settings)
-    periodic_orbit_settings["ips"] = _capi.IPS_PERIODIC_ORBIT
+    periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
     periodic_orbit_settings["nicu"] = 2
     periodic_orbit_settings["rl0"] = -1.0
     periodic_orbit_settings["rl1"] = 1.0
-    icu = [1, _capi.PERIOD_INDEX]
+    icu = [1, auto.PERIOD_INDEX]
 
-    orbits = _process.restart_continuation(
+    orbits = auto.restart_continuation(
         _hopf_normal_form_func, periodic_orbit_settings, icu=icu,
-        restart_point=hopf, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
+        restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
     )
 
     assert len(orbits.branches) == 1
@@ -436,7 +436,7 @@ def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
         # both should be sqrt(p), the exact radius of the circular
         # orbit, for every p. The branch-switch's own starting point is
         # the equilibrium itself (radius 0, p essentially 0 - see
-        # bifpy._process.restart_continuation's docstring on
+        # bifpy.auto.restart_continuation's docstring on
         # ISW_HOPF_TO_PERIODIC_ORBIT: Auto-07p's own STHOPF starts the
         # orbit exactly at the equilibrium and grows it from there), so
         # only check the radius once p is far enough from 0 for
@@ -461,13 +461,13 @@ def test_restart_continuation_rejects_unsupported_ips():
     settings = _default_settings()
     settings["ips"] = 999  # not a problem type bifpy implements at all
 
-    fake_point = results.SolutionPoint(
-        branch_number=1, point_number=1, point_type=results.PointType.FOLD,
+    fake_point = auto.SolutionPoint(
+        branch_number=1, point_number=1, point_type=auto.PointType.FOLD,
         point_type_code=2, label=1, parameters=(0.0,), state=(0.0,),
         solution_measure=0.0,
     )
 
     with pytest.raises(ValueError, match="not a problem type restart_continuation"):
-        _process.restart_continuation(
+        auto.restart_continuation(
             _func, settings, icu=[1, 2], restart_point=fake_point,
         )

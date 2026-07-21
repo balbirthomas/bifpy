@@ -16,7 +16,7 @@ import shutil
 
 import pytest
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _func(state, parameters):
@@ -35,7 +35,7 @@ def _default_settings():
     each field means.
     """
     return dict(
-        ips=_capi.IPS_ALGEBRAIC_SYSTEM,
+        ips=auto.IPS_ALGEBRAIC_SYSTEM,
         ndim=1, nicu=1, npar=1, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -46,7 +46,7 @@ def _default_settings():
 
 
 def test_algebraic_continuation_follows_sqrt_branch():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _func, _stpnt, _default_settings(), icu=[1]
     )
 
@@ -60,9 +60,9 @@ def test_algebraic_continuation_follows_sqrt_branch():
         assert math.isclose(state_value, math.sqrt(parameter_value), rel_tol=1e-6)
 
     # both ends of a branch are always labeled as endpoints by Auto-07p
-    assert branch.points[0].point_type == results.PointType.END_POINT
+    assert branch.points[0].point_type == auto.PointType.END_POINT
     assert branch.points[0].point_type_code == 9
-    assert branch.points[-1].point_type == results.PointType.END_POINT
+    assert branch.points[-1].point_type == auto.PointType.END_POINT
     assert branch.points[0].is_labeled
     assert branch.points[-1].is_labeled
 
@@ -73,7 +73,7 @@ def test_algebraic_continuation_follows_sqrt_branch():
     interior_points = branch.points[1:-1]
     assert interior_points
     for point in interior_points:
-        assert point.point_type == results.PointType.REGULAR
+        assert point.point_type == auto.PointType.REGULAR
         assert not point.is_labeled
 
 
@@ -87,10 +87,10 @@ def test_invalid_continuation_parameter_raises_autoerror_and_keeps_output():
     for inspection rather than silently discarded, its path directly
     available as the exception's own output_directory attribute (see
     tests/test_keep_output.py for the success-path equivalent,
-    bifpy.results.ContinuationResult.output_directory).
+    bifpy.auto.ContinuationResult.output_directory).
     """
-    with pytest.raises(_process.AutoError) as raised:
-        _process.run_continuation(_func, _stpnt, _default_settings(), icu=[0])
+    with pytest.raises(auto.AutoError) as raised:
+        auto.run_continuation(_func, _stpnt, _default_settings(), icu=[0])
 
     message = str(raised.value)
     assert "Invalid parameter index" in message

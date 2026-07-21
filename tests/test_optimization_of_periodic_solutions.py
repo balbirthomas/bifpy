@@ -3,7 +3,7 @@
 Auto-07p manual's own "Description of AUTO-Constants" section 10.8.12
 and its own detailed "ops" demo walkthrough (manual section 17.2).
 
-Restart-only (see bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's
+Restart-only (see bifpy.auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's
 own docstring for why - auto/src/optimization.f90's own STPNPO always
 reads a restart file, never a cold start), so this reuses the same
 Bautin fold-of-limit-cycles model tests/test_restart_continuation.py
@@ -55,7 +55,7 @@ here, a real but more advanced piece of follow-up (see docs/TODO.md).
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 _BAUTIN_A = 1.0
 _BAUTIN_OMEGA = 1.0
@@ -76,7 +76,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
     parameters[0] = _BAUTIN_STARTING_MU
     parameters[1] = _BAUTIN_A
     parameters[2] = _BAUTIN_OMEGA
-    parameters[_capi.PERIOD_INDEX - 1] = 2 * math.pi / _BAUTIN_OMEGA
+    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi / _BAUTIN_OMEGA
     r = math.sqrt((_BAUTIN_A + math.sqrt(_BAUTIN_A ** 2 + 4 * _BAUTIN_STARTING_MU)) / 2)
     state[0] = r * math.cos(2 * math.pi * normalized_time)
     state[1] = r * math.sin(2 * math.pi * normalized_time)
@@ -93,7 +93,7 @@ def _bautin_objective(state, parameters):
 
 def _bautin_periodic_orbit_settings():
     return dict(
-        ips=_capi.IPS_PERIODIC_ORBIT,
+        ips=auto.IPS_PERIODIC_ORBIT,
         ndim=2, nicu=2, npar=3, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -109,8 +109,8 @@ def _predicted_fold_of_orbits_mu(a):
 
 def test_optimization_of_periodic_solutions_locates_the_known_extremum():
     periodic_orbit_settings = _bautin_periodic_orbit_settings()
-    icu = [1, _capi.PERIOD_INDEX]
-    periodic_orbit_result = _process.run_continuation(
+    icu = [1, auto.PERIOD_INDEX]
+    periodic_orbit_result = auto.run_continuation(
         _bautin_func, _bautin_stpnt, periodic_orbit_settings, icu=icu,
     )
 
@@ -120,11 +120,11 @@ def test_optimization_of_periodic_solutions_locates_the_known_extremum():
     # extremum, not just confirm one it was handed already
     restart_point = next(
         point for point in periodic_orbit_result.branches[0].points
-        if point.is_labeled and point.point_type == results.PointType.BRANCH_POINT
+        if point.is_labeled and point.point_type == auto.PointType.BRANCH_POINT
     )
 
     optimization_settings = dict(periodic_orbit_settings)
-    optimization_settings["ips"] = _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
+    optimization_settings["ips"] = auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
     optimization_settings["npar"] = 31
     optimization_settings["nicu"] = 5
     # the extended (doubled-state) optimality system is substantially
@@ -134,11 +134,11 @@ def test_optimization_of_periodic_solutions_locates_the_known_extremum():
     # back up to its own rl1 bound) purely to keep this test's own
     # runtime reasonable; unrelated to correctness
     optimization_settings["nmx"] = 15
-    icu_optimization = [1, _capi.PERIOD_INDEX, 12, -21, -31]
+    icu_optimization = [1, auto.PERIOD_INDEX, 12, -21, -31]
 
-    result = _process.restart_continuation(
+    result = auto.restart_continuation(
         _bautin_func, optimization_settings, icu=icu_optimization, restart_point=restart_point,
-        source_ips=_capi.IPS_PERIODIC_ORBIT, isw=1, fopt=_bautin_objective,
+        source_ips=auto.IPS_PERIODIC_ORBIT, isw=1, fopt=_bautin_objective,
     )
 
     assert len(result.branches) == 1
@@ -147,7 +147,7 @@ def test_optimization_of_periodic_solutions_locates_the_known_extremum():
 
     extrema = [
         point for point in branch.points
-        if point.point_type == results.PointType.FOLD
+        if point.point_type == auto.PointType.FOLD
         and math.isclose(point.parameters[0], _predicted_fold_of_orbits_mu(_BAUTIN_A), abs_tol=1e-4)
     ]
     assert len(extrema) == 1

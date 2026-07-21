@@ -54,7 +54,7 @@ time it was tried.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _bvp_func(state, parameters):
@@ -80,7 +80,7 @@ def _bvp_icnd(state, state_at_previous_step, tangent, tangent_at_previous_step, 
 
 def _bvp_settings():
     return dict(
-        ips=_capi.IPS_GENERAL_BVP,
+        ips=auto.IPS_GENERAL_BVP,
         ndim=2, nicu=2, npar=2, nbc=2, nint=1, nmx=200,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -92,12 +92,12 @@ def _bvp_settings():
 
 
 def test_branch_points_found_at_the_exact_closed_form_eigenvalues():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _bvp_func, _bvp_stpnt, _bvp_settings(), icu=[1, 2], bcnd=_bvp_bcnd, icnd=_bvp_icnd,
     )
     branch_points = [
         point for point in result.branches[0].points
-        if point.point_type == results.PointType.BRANCH_POINT
+        if point.point_type == auto.PointType.BRANCH_POINT
     ]
     assert len(branch_points) >= 5
     for n, point in enumerate(branch_points[:5], start=1):
@@ -106,15 +106,15 @@ def test_branch_points_found_at_the_exact_closed_form_eigenvalues():
 
 
 def test_branch_switching_matches_real_auto07p():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _bvp_func, _bvp_stpnt, _bvp_settings(), icu=[1, 2], bcnd=_bvp_bcnd, icnd=_bvp_icnd,
     )
     bp1 = next(
-        p for p in result.branches[0].points if p.point_type == results.PointType.BRANCH_POINT
+        p for p in result.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT
     )
     assert math.isclose(bp1.parameters[0], 1.0, rel_tol=1e-5)
 
-    switched = _process.restart_continuation(
+    switched = auto.restart_continuation(
         _bvp_func, _bvp_settings(), icu=[1, 2], restart_point=bp1, bcnd=_bvp_bcnd, icnd=_bvp_icnd,
         isw=-1, uzr={2: [3.0, 6.0, 9.0]},
     )
@@ -129,7 +129,7 @@ def test_branch_switching_matches_real_auto07p():
     assert all(later > earlier for earlier, later in zip(p2_values, p2_values[1:]))
 
     uzr_points = [
-        point for point in branch.points if point.point_type == results.PointType.USER_SPECIFIED_VALUE
+        point for point in branch.points if point.point_type == auto.PointType.USER_SPECIFIED_VALUE
     ]
     assert len(uzr_points) == 3
     expected = [(1.18420, 3.0), (1.34135, 6.0), (1.48028, 9.0)]

@@ -70,7 +70,7 @@ kind of caller-must-compute-an-internal-index feature.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _sspg_func(state, parameters):
@@ -93,7 +93,7 @@ def _sspg_bcnd(state_at_left, state_at_right, parameters):
 
 def _sspg_settings(npar=2):
     return dict(
-        ips=_capi.IPS_GENERAL_BVP,
+        ips=auto.IPS_GENERAL_BVP,
         ndim=2, nicu=1, npar=npar, nbc=2, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=7, nwtn=5, jac=0,
@@ -119,11 +119,11 @@ _B_INDEX = _NPAR + 2 * 1 + 2 + 1
 
 
 def test_generic_branch_point_locus_matches_closed_form():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _sspg_func, _sspg_stpnt, _sspg_settings(), icu=[1], bcnd=_sspg_bcnd,
     )
     bp = next(
-        p for p in result.branches[0].points if p.point_type == results.PointType.BRANCH_POINT
+        p for p in result.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT
     )
 
     restart_settings = _sspg_settings(npar=_NPAR)
@@ -131,7 +131,7 @@ def test_generic_branch_point_locus_matches_closed_form():
     icu2 = [1, 2, _B_INDEX]
 
     # Stage 1: generating starting data for the generic extended system.
-    generated = _process.restart_continuation(
+    generated = auto.restart_continuation(
         _sspg_func, restart_settings, icu=icu2, restart_point=bp, bcnd=_sspg_bcnd, isw=3,
     )
     assert len(generated.branches) == 1
@@ -140,7 +140,7 @@ def test_generic_branch_point_locus_matches_closed_form():
     assert math.isclose(starting_point.parameters[0], bp.parameters[0], rel_tol=1e-6)
 
     # Stage 2: traces the real locus.
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _sspg_func, restart_settings, icu=icu2, restart_point=starting_point, bcnd=_sspg_bcnd, isw=3,
     )
     assert len(locus.branches) == 1

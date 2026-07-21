@@ -48,7 +48,7 @@ sensitivity as the truncation length grows, referenced already in the
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 _MU = 1.0
@@ -76,8 +76,8 @@ def _exact_orbit(mu, t):
 def _make_stpnt(equilibrium_guess):
     def _stpnt(state, parameters, normalized_time):
         parameters[0] = _MU
-        parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
-        equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+        parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+        equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
         parameters[equilibrium_index] = equilibrium_guess[0]
         parameters[equilibrium_index + 1] = equilibrium_guess[1]
         t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
@@ -87,8 +87,8 @@ def _make_stpnt(equilibrium_guess):
 
 def _settings(nmx, iequib):
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=nmx,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -108,9 +108,9 @@ def test_family_continuation_genuinely_advances_and_the_final_orbit_matches_clos
     # tests/test_homcont.py's own iequib=0 usage - isolates family
     # continuation itself from IEQUIB=1's own separate behavior,
     # verified below in test_iequib1_solves_for_the_true_equilibrium...
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _make_stpnt((0.0, 0.0)), _settings(nmx=10, iequib=0),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     points = result.branches[0].points
     # this exact model/tuning hits a real, Auto-07p-native numerical
@@ -138,7 +138,7 @@ def test_family_continuation_genuinely_advances_and_the_final_orbit_matches_clos
     # stopped on still has a genuinely correct converged orbit
     final_point = points[-1]
     assert final_point.point_type in (
-        results.PointType.END_POINT, results.PointType.ABNORMAL_TERMINATION,
+        auto.PointType.END_POINT, auto.PointType.ABNORMAL_TERMINATION,
     )
     orbit = final_point.homoclinic_orbit
     assert orbit is not None
@@ -152,11 +152,11 @@ def test_family_continuation_genuinely_advances_and_the_final_orbit_matches_clos
 
 
 def test_iequib1_solves_for_the_true_equilibrium_once_continuation_advances_past_the_first_point():
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     wrong_guess = (0.1, -0.1)  # not the true equilibrium (the origin)
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _make_stpnt(wrong_guess), _settings(nmx=3, iequib=1),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     points = [p for p in result.branches[0].points if p.homoclinic_orbit is not None]
     assert len(points) >= 2

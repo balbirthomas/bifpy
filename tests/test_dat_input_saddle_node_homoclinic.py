@@ -49,7 +49,7 @@ of substance.)
 import math
 import pathlib
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 _MTN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "mtn.dat"
@@ -74,8 +74,8 @@ def _mtn_stpnt(state, parameters, normalized_time):
     parameters[1] = 0.06729762     # GF
     parameters[2] = 0.01           # D
     parameters[3] = 0.5            # HZ
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 1046.178
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 1046.178
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 5.738626
     parameters[equilibrium_index + 1] = 0.5108401
 
@@ -84,8 +84,8 @@ def _mtn_settings():
     # matches demos/mtn/c.mtn.1 exactly, except jac=0 (see this
     # module's own docstring for why)
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=4, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=4, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=30,
         ntst=100, ncol=4, iad=1,
         ilp=0, isp=0, iads=1, itmx=10, itnw=7, nwtn=3, jac=0,
@@ -101,7 +101,7 @@ def _mtn_settings():
 def test_saddle_node_homoclinic_matches_real_auto07p():
     original_bytes = _MTN_DAT_PATH.read_bytes()
 
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _mtn_func, _mtn_stpnt, _mtn_settings(),
         icu=[1, 2, 35, 36], uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
         dat=_MTN_DAT_PATH,
@@ -112,7 +112,7 @@ def test_saddle_node_homoclinic_matches_real_auto07p():
 
     branch = result.branches[0]
     labeled_point = next(
-        p for p in branch.points if p.point_type == results.PointType.USER_SPECIFIED_VALUE
+        p for p in branch.points if p.point_type == auto.PointType.USER_SPECIFIED_VALUE
     )
     k, gf, psi15, psi16 = labeled_point.parameters
     assert math.isclose(k, 6.61045, rel_tol=1e-4)
@@ -121,7 +121,7 @@ def test_saddle_node_homoclinic_matches_real_auto07p():
     assert math.isclose(psi16, -0.0642344, rel_tol=1e-3)
 
     end_point = branch.points[-1]
-    assert end_point.point_type == results.PointType.END_POINT
+    assert end_point.point_type == auto.PointType.END_POINT
     final_k, final_gf, _, _ = end_point.parameters
     assert math.isclose(final_k, 6.72587, rel_tol=1e-4)
     assert math.isclose(final_gf, 0.0696680, rel_tol=1e-4)

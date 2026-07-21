@@ -31,7 +31,7 @@ equation's exact fold location were held to.
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _U_EQUILIBRIUM = 3.0
@@ -47,8 +47,8 @@ def _decay_stpnt(state, parameters, normalized_time):
 
 def _decay_settings():
     return dict(
-        ips=_capi.IPS_TIME_INTEGRATION,
-        ndim=1, nicu=1, npar=_capi.TIME_INDEX, nmx=50,
+        ips=auto.IPS_TIME_INTEGRATION,
+        ndim=1, nicu=1, npar=auto.TIME_INDEX, nmx=50,
         ntst=1, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=1e-5, dsmax=0.5,
@@ -59,9 +59,9 @@ def _decay_settings():
 
 
 def test_every_step_matches_the_exact_implicit_euler_recursion():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _decay_func, _decay_stpnt, _decay_settings(),
-        icu=[_capi.TIME_INDEX],
+        icu=[auto.TIME_INDEX],
     )
     points = result.branches[0].points
     assert len(points) > 10
@@ -82,9 +82,9 @@ def test_every_step_matches_the_exact_implicit_euler_recursion():
 
 
 def test_converges_to_the_known_equilibrium():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _decay_func, _decay_stpnt, _decay_settings(),
-        icu=[_capi.TIME_INDEX],
+        icu=[auto.TIME_INDEX],
     )
     points = result.branches[0].points
     # time increases monotonically (each step advances forward)

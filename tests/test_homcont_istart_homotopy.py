@@ -55,7 +55,7 @@ demos/kpr/kpr.f90 and demos/kpr/c.kpr - not through bifpy).
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 _NDIM = 3
@@ -81,8 +81,8 @@ def _kpr_stpnt(state, parameters, normalized_time):
     parameters[0] = -1.851185124  # lambda
     parameters[1] = -0.15         # kappa
     parameters[2] = 10.0          # 1/epsilon_1
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 0.1  # truncated time interval
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 0.1  # truncated time interval
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = -0.9591016
     parameters[equilibrium_index + 1] = -0.9591016
     parameters[equilibrium_index + 2] = -0.9591016
@@ -98,7 +98,7 @@ def _kpr_settings():
     separately).
     """
     return dict(
-        ips=_capi.IPS_HOMCONT,
+        ips=auto.IPS_HOMCONT,
         ndim=_NDIM, nicu=2, npar=15,
         nbc=0, nint=0, nmx=35,
         ntst=15, ncol=4, iad=1,
@@ -115,9 +115,9 @@ def _kpr_settings():
 
 
 def test_istart_3_matches_real_auto07p():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _kpr_func, _kpr_stpnt, _kpr_settings(),
-        icu=[_capi.HOMCONT_ORBIT_LENGTH_INDEX, _HOMOTOPY_OMEGA_INDEX],
+        icu=[auto.HOMCONT_ORBIT_LENGTH_INDEX, _HOMOTOPY_OMEGA_INDEX],
         uzr={_HOMOTOPY_OMEGA_INDEX: 0.0},
     )
     branch = result.branches[0]
@@ -130,14 +130,14 @@ def test_istart_3_matches_real_auto07p():
     #    1  1 EP   1  1.00000E-01  ...  -9.42699E-06
     #    1 29 UZ   2  1.90018E+01  ...   4.43601E-09
     #    1 35 EP   3  2.05528E+01  ...   3.19182E-03
-    uz_points = [point for point in branch.points if point.point_type == results.PointType.USER_SPECIFIED_VALUE]
+    uz_points = [point for point in branch.points if point.point_type == auto.PointType.USER_SPECIFIED_VALUE]
     assert len(uz_points) == 1
     uz_point = uz_points[0]
-    assert math.isclose(uz_point.all_parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1], 19.0018, rel_tol=1e-3)
+    assert math.isclose(uz_point.all_parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1], 19.0018, rel_tol=1e-3)
     assert math.isclose(uz_point.all_parameters[_HOMOTOPY_OMEGA_INDEX - 1], 0.0, abs_tol=1e-6)
 
     end_point = branch.points[-1]
-    assert math.isclose(end_point.all_parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1], 20.5528, rel_tol=1e-3)
+    assert math.isclose(end_point.all_parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1], 20.5528, rel_tol=1e-3)
     assert math.isclose(end_point.all_parameters[_HOMOTOPY_OMEGA_INDEX - 1], 0.0031918, rel_tol=1e-1)
 
 
@@ -148,9 +148,9 @@ def test_orbit_grows_from_the_tiny_initial_displacement():
     connection - checked directly, not just at the two reference
     points above.
     """
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _kpr_func, _kpr_stpnt, _kpr_settings(),
-        icu=[_capi.HOMCONT_ORBIT_LENGTH_INDEX, _HOMOTOPY_OMEGA_INDEX],
+        icu=[auto.HOMCONT_ORBIT_LENGTH_INDEX, _HOMOTOPY_OMEGA_INDEX],
         uzr={_HOMOTOPY_OMEGA_INDEX: 0.0},
     )
     branch = result.branches[0]

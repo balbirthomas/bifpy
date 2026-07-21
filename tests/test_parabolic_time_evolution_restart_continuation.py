@@ -30,7 +30,7 @@ point restarted from, not merely assumed).
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _DIFFUSION_COEFFICIENT = 1.0
@@ -55,18 +55,18 @@ def _exact_cosine_mode(x, t):
 
 
 def _cosine_mode_stpnt(state, parameters, normalized_time):
-    parameters[_capi.TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _DOMAIN_LENGTH * normalized_time
     state[0], state[1] = _exact_cosine_mode(x, 0.0)
 
 
 def _periodic_settings(nmx):
     return dict(
-        ips=_capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
-        ndim=1, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ips=auto.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=nmx,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -78,9 +78,9 @@ def _periodic_settings(nmx):
 
 
 def test_periodic_time_evolution_restart_continues_and_matches_closed_form():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _cosine_mode_func, _cosine_mode_stpnt, _periodic_settings(nmx=5),
-        icu=[_capi.TIME_INDEX],
+        icu=[auto.TIME_INDEX],
     )
     # the *last* labeled point, not the first - see this module's own
     # docstring for why that distinction matters here
@@ -88,8 +88,8 @@ def test_periodic_time_evolution_restart_continues_and_matches_closed_form():
     assert point.boundary_value_solution.tangent is not None
     starting_time = point.parameters[0]
 
-    restarted = _process.restart_continuation(
-        _cosine_mode_func, _periodic_settings(nmx=15), icu=[_capi.TIME_INDEX],
+    restarted = auto.restart_continuation(
+        _cosine_mode_func, _periodic_settings(nmx=15), icu=[auto.TIME_INDEX],
         restart_point=point, isw=1,
     )
     final_point = next(
@@ -127,10 +127,10 @@ def _exact_sine_mode(x, t):
 
 
 def _sine_mode_stpnt(state, parameters, normalized_time):
-    parameters[_capi.TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
-    parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _DOMAIN_LENGTH * normalized_time
     state[0], state[1] = _exact_sine_mode(x, 0.0)
 
@@ -141,22 +141,22 @@ def _sine_mode_bcnd(state_at_left, state_at_right, parameters):
 
 def _user_bc_settings(nmx):
     settings = _periodic_settings(nmx)
-    settings["ips"] = _capi.IPS_PARABOLIC_TIME_EVOLUTION
+    settings["ips"] = auto.IPS_PARABOLIC_TIME_EVOLUTION
     settings["nbc"] = 2
     return settings
 
 
 def test_user_supplied_bc_time_evolution_restart_continues_and_matches_closed_form():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _sine_mode_func, _sine_mode_stpnt, _user_bc_settings(nmx=5),
-        icu=[_capi.TIME_INDEX], bcnd=_sine_mode_bcnd,
+        icu=[auto.TIME_INDEX], bcnd=_sine_mode_bcnd,
     )
     point = next(p for p in reversed(result.branches[0].points) if p.boundary_value_solution is not None)
     assert point.boundary_value_solution.tangent is not None
     starting_time = point.parameters[0]
 
-    restarted = _process.restart_continuation(
-        _sine_mode_func, _user_bc_settings(nmx=15), icu=[_capi.TIME_INDEX],
+    restarted = auto.restart_continuation(
+        _sine_mode_func, _user_bc_settings(nmx=15), icu=[auto.TIME_INDEX],
         restart_point=point, isw=1, bcnd=_sine_mode_bcnd,
     )
     final_point = next(

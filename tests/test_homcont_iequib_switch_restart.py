@@ -57,7 +57,7 @@ widening).
 import math
 import pathlib
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _mtn_func(state, parameters):
@@ -77,16 +77,16 @@ def _mtn_stpnt(state, parameters, normalized_time):
     parameters[1] = 0.06729762
     parameters[2] = 0.01
     parameters[3] = 0.5
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 1046.178
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 1046.178
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 5.738626
     parameters[equilibrium_index + 1] = 0.5108401
 
 
 def _mtn_settings():
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=4, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=4, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=30,
         ntst=100, ncol=4, iad=1,
         ilp=0, isp=0, iads=1, itmx=10, itnw=7, nwtn=3, jac=0,
@@ -102,13 +102,13 @@ def _mtn_settings():
 def test_iequib_switch_restart_matches_real_auto07p():
     mtn_dat_path = pathlib.Path(__file__).parent / "data" / "mtn.dat"
 
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _mtn_func, _mtn_stpnt, _mtn_settings(),
         icu=[1, 2, 35, 36], uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
         dat=mtn_dat_path,
     )
     uz_point = next(
-        p for p in result.branches[0].points if p.point_type == results.PointType.USER_SPECIFIED_VALUE
+        p for p in result.branches[0].points if p.point_type == auto.PointType.USER_SPECIFIED_VALUE
     )
     assert uz_point.homoclinic_orbit is not None
     assert uz_point.homoclinic_orbit.tangent is not None
@@ -126,7 +126,7 @@ def test_iequib_switch_restart_matches_real_auto07p():
     restart_settings["dsmax"] = 0.5
     restart_settings["ds"] = 0.02
 
-    restarted = _process.restart_continuation(
+    restarted = auto.restart_continuation(
         _mtn_func, restart_settings, icu=[1, 2, 29, 30], restart_point=uz_point,
         uzr={29: 0.0, 30: 0.0}, ipsi=[9, 10], isw=1,
     )
@@ -146,7 +146,7 @@ def test_iequib_switch_restart_matches_real_auto07p():
     assert math.isclose(psi10, 0.0031836, rel_tol=1e-2)
 
     end_point = branch.points[-1]
-    assert end_point.point_type == results.PointType.END_POINT
+    assert end_point.point_type == auto.PointType.END_POINT
     final_k, final_gf, final_psi9, final_psi10 = end_point.parameters
     assert math.isclose(final_k, 15.0379, rel_tol=1e-4)
     assert math.isclose(final_gf, 0.0942805, rel_tol=1e-4)
@@ -158,5 +158,5 @@ def test_iequib_switch_restart_matches_real_auto07p():
     # directly rather than assumed, the same way real Auto-07p and
     # bifpy both only ever report an END_POINT here, never a UZ one
     assert all(
-        point.point_type != results.PointType.USER_SPECIFIED_VALUE for point in branch.points
+        point.point_type != auto.PointType.USER_SPECIFIED_VALUE for point in branch.points
     )

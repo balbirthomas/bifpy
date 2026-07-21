@@ -1,5 +1,5 @@
 """End-to-end test of codimension-2 point detection (docs/TODO.md's
-"Task #90"): bifpy.results.PointType already defines BOGDANOV_TAKENS,
+"Task #90"): bifpy.auto.PointType already defines BOGDANOV_TAKENS,
 CUSP, ZERO_HOPF and GENERALIZED_HOPF, and bifpy._parsing's ITP-code
 table (_POINT_TYPE_BY_CODE) already maps Auto-07p's own raw codes for
 all of them - but until this file, none had ever actually been
@@ -13,7 +13,7 @@ internal consistency).
 Each of the four follows the same recipe: continue an equilibrium
 family in one parameter to find an ordinary codimension-1 special
 point (a FOLD or a HOPF_BIFURCATION), then restart that point as a
-*locus* in two parameters (bifpy._process.restart_continuation) and
+*locus* in two parameters (bifpy.auto.restart_continuation) and
 continue it until it reaches a codimension-2 point - where a second
 condition becomes true simultaneously with the first:
 
@@ -90,7 +90,7 @@ within a reasonable number of steps in each case).
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _cusp_func(state, parameters):
@@ -107,7 +107,7 @@ def _cusp_stpnt(state, parameters, normalized_time):
 
 def _cusp_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=1, nicu=1, npar=2, nmx=100,
         ntst=5, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -119,8 +119,8 @@ def _cusp_settings():
 
 def test_cusp_point():
     settings = _cusp_settings()
-    result = _process.run_continuation(_cusp_func, _cusp_stpnt, settings, icu=[1])
-    fold = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.FOLD)
+    result = auto.run_continuation(_cusp_func, _cusp_stpnt, settings, icu=[1])
+    fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 1.0)
 
     # continuing the fold locus with a negative ds moves lambda towards
@@ -129,10 +129,10 @@ def test_cusp_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = -0.01
-    locus = _process.restart_continuation(_cusp_func, restart_settings, icu=[1, 2], restart_point=fold)
+    locus = auto.restart_continuation(_cusp_func, restart_settings, icu=[1, 2], restart_point=fold)
     branch = locus.branches[0]
 
-    cusp_points = [p for p in branch.points if p.point_type == results.PointType.CUSP]
+    cusp_points = [p for p in branch.points if p.point_type == auto.PointType.CUSP]
     assert len(cusp_points) == 1
     cusp_point = cusp_points[0]
     assert math.isclose(cusp_point.all_parameters[0], 0.0, abs_tol=1e-9)
@@ -158,7 +158,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
 
 def _bautin_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=2, nicu=1, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -170,8 +170,8 @@ def _bautin_settings():
 
 def test_generalized_hopf_point():
     settings = _bautin_settings()
-    result = _process.run_continuation(_bautin_func, _bautin_stpnt, settings, icu=[1])
-    hopf = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.HOPF_BIFURCATION)
+    result = auto.run_continuation(_bautin_func, _bautin_stpnt, settings, icu=[1])
+    hopf = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.HOPF_BIFURCATION)
     assert math.isclose(hopf.all_parameters[0], 0.0, abs_tol=1e-5)
 
     # continuing the Hopf locus with a negative ds moves a towards 0,
@@ -181,10 +181,10 @@ def test_generalized_hopf_point():
     restart_settings["ds"] = -0.05
     restart_settings["dsmax"] = 0.05
     restart_settings["dsmin"] = 0.0005
-    locus = _process.restart_continuation(_bautin_func, restart_settings, icu=[1, 2], restart_point=hopf)
+    locus = auto.restart_continuation(_bautin_func, restart_settings, icu=[1, 2], restart_point=hopf)
     branch = locus.branches[0]
 
-    gh_points = [p for p in branch.points if p.point_type == results.PointType.GENERALIZED_HOPF]
+    gh_points = [p for p in branch.points if p.point_type == auto.PointType.GENERALIZED_HOPF]
     assert len(gh_points) == 1
     gh_point = gh_points[0]
     assert math.isclose(gh_point.all_parameters[0], 0.0, abs_tol=1e-10)
@@ -212,7 +212,7 @@ def _fold_hopf_stpnt(state, parameters, normalized_time):
 
 def _fold_hopf_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=3, nicu=1, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -224,8 +224,8 @@ def _fold_hopf_settings():
 
 def test_zero_hopf_point():
     settings = _fold_hopf_settings()
-    result = _process.run_continuation(_fold_hopf_func, _fold_hopf_stpnt, settings, icu=[2])
-    fold = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.FOLD)
+    result = auto.run_continuation(_fold_hopf_func, _fold_hopf_stpnt, settings, icu=[2])
+    fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 0.0, abs_tol=1e-9)
 
     # continuing the fold locus with a positive ds moves mu towards 0,
@@ -235,10 +235,10 @@ def test_zero_hopf_point():
     restart_settings["ds"] = 0.05
     restart_settings["dsmax"] = 0.05
     restart_settings["dsmin"] = 0.0005
-    locus = _process.restart_continuation(_fold_hopf_func, restart_settings, icu=[2, 1], restart_point=fold)
+    locus = auto.restart_continuation(_fold_hopf_func, restart_settings, icu=[2, 1], restart_point=fold)
     branch = locus.branches[0]
 
-    zero_hopf_points = [p for p in branch.points if p.point_type == results.PointType.ZERO_HOPF]
+    zero_hopf_points = [p for p in branch.points if p.point_type == auto.PointType.ZERO_HOPF]
     assert len(zero_hopf_points) == 1
     zero_hopf_point = zero_hopf_points[0]
     assert math.isclose(zero_hopf_point.all_parameters[0], 0.0, abs_tol=1e-6)
@@ -267,7 +267,7 @@ def _bt_stpnt(state, parameters, normalized_time):
 
 def _bt_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=2, nicu=1, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -279,8 +279,8 @@ def _bt_settings():
 
 def test_bogdanov_takens_point():
     settings = _bt_settings()
-    result = _process.run_continuation(_bt_func, _bt_stpnt, settings, icu=[1])
-    hopf = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.HOPF_BIFURCATION)
+    result = auto.run_continuation(_bt_func, _bt_stpnt, settings, icu=[1])
+    hopf = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.HOPF_BIFURCATION)
     assert math.isclose(hopf.all_parameters[0], 0.0, abs_tol=1e-5)
 
     # continuing the Hopf locus with a positive ds moves beta2 towards
@@ -295,10 +295,10 @@ def test_bogdanov_takens_point():
     restart_settings["ds"] = 0.02
     restart_settings["dsmax"] = 0.02
     restart_settings["dsmin"] = 0.0002
-    locus = _process.restart_continuation(_bt_func, restart_settings, icu=[1, 2], restart_point=hopf)
+    locus = auto.restart_continuation(_bt_func, restart_settings, icu=[1, 2], restart_point=hopf)
     branch = locus.branches[0]
 
-    bt_points = [p for p in branch.points if p.point_type == results.PointType.BOGDANOV_TAKENS]
+    bt_points = [p for p in branch.points if p.point_type == auto.PointType.BOGDANOV_TAKENS]
     assert len(bt_points) == 1
     bt_point = bt_points[0]
     assert math.isclose(bt_point.all_parameters[0], 0.0, abs_tol=1e-6)

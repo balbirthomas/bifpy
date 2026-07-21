@@ -38,7 +38,7 @@ have a simple closed form for their own numeric value):
 import math
 import pathlib
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 _MU = 1.0
@@ -71,8 +71,8 @@ def _exact_adjoint(mu, q1, q2):
 
 def _twisted_stpnt(state, parameters, normalized_time):
     parameters[0] = _MU
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0
     parameters[equilibrium_index + 1] = 0.0
     t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
@@ -83,8 +83,8 @@ def _twisted_stpnt(state, parameters, normalized_time):
 
 def _twisted_settings():
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=1,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -100,9 +100,9 @@ def _twisted_settings():
 
 
 def test_ipsi_monitoring_does_not_perturb_the_converged_orbit():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _twisted_stpnt, _twisted_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX], ipsi=[9, 10],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], ipsi=[9, 10],
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     orbit = point.homoclinic_orbit
@@ -125,14 +125,14 @@ def test_ipsi_monitoring_does_not_perturb_the_converged_orbit():
 def test_ifixed_adds_a_genuine_boundary_condition():
     settings = _twisted_settings()
     settings["nicu"] = 3
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _twisted_stpnt, settings,
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX, 15], ifixed=[9],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX, 15], ifixed=[9],
         keep_output=True,
     )
     branch = result.branches[0]
     assert len(branch.points) >= 1
-    assert branch.points[0].point_type != results.PointType.ABNORMAL_TERMINATION
+    assert branch.points[0].point_type != auto.PointType.ABNORMAL_TERMINATION
 
     fort7_text = pathlib.Path(result.output_directory, "fort.7").read_text()
     assert "IFIXED=[9]" in fort7_text

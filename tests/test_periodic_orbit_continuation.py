@@ -23,7 +23,7 @@ import math
 
 import pytest
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 _STARTING_ANGULAR_FREQUENCY = 1.0
 
@@ -42,7 +42,7 @@ def _stpnt(state, parameters, normalized_time):
     # from 0 to 1 - the exact shape of this system's periodic orbit,
     # regardless of omega, used here as bifpy's starting guess.
     parameters[0] = _STARTING_ANGULAR_FREQUENCY
-    parameters[_capi.PERIOD_INDEX - 1] = (
+    parameters[auto.PERIOD_INDEX - 1] = (
         2 * math.pi / _STARTING_ANGULAR_FREQUENCY
     )
     state[0] = math.cos(2 * math.pi * normalized_time)
@@ -56,7 +56,7 @@ def _default_settings():
     each field means.
     """
     return dict(
-        ips=_capi.IPS_PERIODIC_ORBIT,
+        ips=auto.IPS_PERIODIC_ORBIT,
         ndim=2, nicu=2, npar=1, nmx=30,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -67,8 +67,8 @@ def _default_settings():
 
 
 def test_periodic_orbit_continuation_follows_exact_circle():
-    icu = [1, _capi.PERIOD_INDEX]
-    result = _process.run_continuation(_func, _stpnt, _default_settings(), icu=icu)
+    icu = [1, auto.PERIOD_INDEX]
+    result = auto.run_continuation(_func, _stpnt, _default_settings(), icu=icu)
 
     assert len(result.branches) == 1
     branch = result.branches[0]
@@ -77,7 +77,7 @@ def test_periodic_orbit_continuation_follows_exact_circle():
     for point in branch.points:
         omega = point.parameters[0]
         # state holds each state variable's maximum around the cycle
-        # (see bifpy.results.SolutionPoint.state) - both should be 1,
+        # (see bifpy.auto.SolutionPoint.state) - both should be 1,
         # the exact radius of the circular orbit, for every omega.
         assert math.isclose(point.state[0], 1.0, abs_tol=1e-6)
         assert math.isclose(point.state[1], 1.0, abs_tol=1e-6)
@@ -99,10 +99,10 @@ def test_periodic_orbit_continuation_follows_exact_circle():
 
         # This orbit (x^2 + y^2 = 1 in a rotating frame with positive
         # radial growth outside and decay inside the unit circle) is
-        # stable for every omega - see bifpy.results.SolutionPoint's
+        # stable for every omega - see bifpy.auto.SolutionPoint's
         # note on Auto-07p's own sign convention for point_number for
         # why this needs its own check.
-        assert point.stability == results.Stability.STABLE
+        assert point.stability == auto.Stability.STABLE
 
         # Auto-07p also writes branch_number negative, unconditionally,
         # for every point of a periodic orbit's branch - a bookkeeping
@@ -138,7 +138,7 @@ def test_invalid_ips_is_rejected_before_starting_a_subprocess():
     settings["ips"] = 999
 
     with pytest.raises(ValueError, match="999"):
-        _process.run_continuation(
+        auto.run_continuation(
             _func, _stpnt, settings,
-            icu=[1, _capi.PERIOD_INDEX],
+            icu=[1, auto.PERIOD_INDEX],
         )

@@ -46,7 +46,7 @@ approximately for a sufficiently long one.
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _BISTABILITY_PARAMETER = 0.5
@@ -67,14 +67,14 @@ def _bistable_reaction_func(state, parameters):
 
 
 def _bistable_reaction_stpnt(state, parameters, normalized_time):
-    parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _INITIAL_DOMAIN_LENGTH
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _INITIAL_DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     x = _INITIAL_DOMAIN_LENGTH * normalized_time
     state[0], state[1] = _exact_profile(x - _INITIAL_DOMAIN_LENGTH / 2)
 
 
 def _bistable_reaction_bcnd(state_at_left, state_at_right, parameters):
-    domain_length = parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
+    domain_length = parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
     left_u, _ = _exact_profile(0 - domain_length / 2)
     right_u, _ = _exact_profile(domain_length - domain_length / 2)
     return [state_at_left[0] - left_u, state_at_right[0] - right_u]
@@ -82,8 +82,8 @@ def _bistable_reaction_bcnd(state_at_left, state_at_right, parameters):
 
 def _settings():
     return dict(
-        ips=_capi.IPS_PARABOLIC_STATIONARY_STATE,
-        ndim=1, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ips=auto.IPS_PARABOLIC_STATIONARY_STATE,
+        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=2, nint=0, nmx=10,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -95,9 +95,9 @@ def _settings():
 
 
 def test_stationary_front_matches_closed_form_at_every_mesh_point():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _bistable_reaction_func, _bistable_reaction_stpnt, _settings(),
-        icu=[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX],
+        icu=[auto.PARABOLIC_DOMAIN_LENGTH_INDEX],
         bcnd=_bistable_reaction_bcnd,
     )
 
@@ -108,7 +108,7 @@ def test_stationary_front_matches_closed_form_at_every_mesh_point():
     for point in labeled_points:
         profile = point.boundary_value_solution
         assert profile is not None
-        domain_length = point.all_parameters[_capi.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
+        domain_length = point.all_parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
         for normalized_position, state in zip(profile.normalized_time, profile.state):
             x = domain_length * normalized_position
             expected_u, expected_v = _exact_profile(x - domain_length / 2)

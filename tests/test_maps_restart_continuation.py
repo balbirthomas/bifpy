@@ -40,7 +40,7 @@ an extra internal consistency check.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _func(state, parameters):
@@ -57,7 +57,7 @@ def _stpnt(state, parameters, normalized_time):
 
 def _settings():
     return dict(
-        ips=_capi.IPS_MAP,
+        ips=auto.IPS_MAP,
         ndim=1, nicu=1, npar=2, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=0, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -70,7 +70,7 @@ def _settings():
 
 def test_restart_continuation_traces_the_period_doubling_locus():
     settings = _settings()
-    result = _process.run_continuation(_func, _stpnt, settings, icu=[1])
+    result = auto.run_continuation(_func, _stpnt, settings, icu=[1])
 
     # Auto-07p's own automatic branch-switching (see test_maps.py's
     # own docstring) lands on the nontrivial fixed point's family as
@@ -80,7 +80,7 @@ def test_restart_continuation_traces_the_period_doubling_locus():
     assert len(result.branches) >= 2
     period_doubling = next(
         point for point in result.branches[1].points
-        if point.point_type == results.PointType.PERIOD_DOUBLING
+        if point.point_type == auto.PointType.PERIOD_DOUBLING
     )
     assert math.isclose(period_doubling.parameters[0], 3.0, abs_tol=1e-5)
     assert period_doubling.tangent is not None
@@ -90,7 +90,7 @@ def test_restart_continuation_traces_the_period_doubling_locus():
     restart_settings["nicu"] = 2
     icu2 = [1, 2]
 
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _func, restart_settings, icu=icu2, restart_point=period_doubling,
     )
 

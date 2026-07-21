@@ -44,7 +44,7 @@ directly at every restarted point below, not just the first.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 _DIFFUSION_COEFFICIENT = 1.0
@@ -59,16 +59,16 @@ def _saddle_node_reaction_func(state, parameters):
 
 def _saddle_node_reaction_stpnt(state, parameters, normalized_time):
     parameters[0] = 1.0
-    parameters[_capi.WAVE_SPEED_INDEX - 1] = _WAVE_SPEED
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.WAVE_SPEED_INDEX - 1] = _WAVE_SPEED
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     state[0] = -1.0  # u = -sqrt(r), the branch approaching the fold from r=1 downward
     state[1] = 0.0
 
 
 def _settings(nmx, nicu):
     return dict(
-        ips=_capi.IPS_PARABOLIC_WAVES,
-        ndim=1, nicu=nicu, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ips=auto.IPS_PARABOLIC_WAVES,
+        ndim=1, nicu=nicu, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=nmx,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -80,11 +80,11 @@ def _settings(nmx, nicu):
 
 
 def _find_fold():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_node_reaction_func, _saddle_node_reaction_stpnt, _settings(nmx=30, nicu=1),
         icu=[1],
     )
-    return next(p for p in result.branches[0].points if p.point_type == results.PointType.FOLD)
+    return next(p for p in result.branches[0].points if p.point_type == auto.PointType.FOLD)
 
 
 def test_fold_is_found_at_the_exact_closed_form_value():
@@ -94,9 +94,9 @@ def test_fold_is_found_at_the_exact_closed_form_value():
 
 def test_fold_locus_stays_exactly_at_r_equals_zero_as_wave_speed_varies():
     fold = _find_fold()
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _saddle_node_reaction_func, _settings(nmx=20, nicu=2),
-        icu=[1, _capi.WAVE_SPEED_INDEX], restart_point=fold, isw=2,
+        icu=[1, auto.WAVE_SPEED_INDEX], restart_point=fold, isw=2,
     )
     points = locus.branches[0].points
     assert len(points) > 5

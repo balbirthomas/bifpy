@@ -32,7 +32,7 @@ side.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _sphere_constraint_func(state, parameters):
@@ -54,8 +54,8 @@ def _sphere_constraint_fopt(state, parameters):
 
 def _sphere_constraint_settings():
     return dict(
-        ips=_capi.IPS_OPTIMIZATION,
-        ndim=1, nicu=2, npar=_capi.OBJECTIVE_FUNCTION_INDEX,
+        ips=auto.IPS_OPTIMIZATION,
+        ndim=1, nicu=2, npar=auto.OBJECTIVE_FUNCTION_INDEX,
         nbc=0, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -67,9 +67,9 @@ def _sphere_constraint_settings():
 
 
 def _run():
-    return _process.run_continuation(
+    return auto.run_continuation(
         _sphere_constraint_func, _sphere_constraint_stpnt, _sphere_constraint_settings(),
-        icu=[_capi.OBJECTIVE_FUNCTION_INDEX, 1],
+        icu=[auto.OBJECTIVE_FUNCTION_INDEX, 1],
         fopt=_sphere_constraint_fopt,
     )
 
@@ -79,7 +79,7 @@ def test_fold_found_at_the_exact_lagrange_multiplier_extremum():
     branch = result.branches[0]
     assert len(branch.points) > 5
 
-    fold_points = [point for point in branch.points if point.point_type == results.PointType.FOLD]
+    fold_points = [point for point in branch.points if point.point_type == auto.PointType.FOLD]
     assert len(fold_points) == 1
     fold = fold_points[0]
 

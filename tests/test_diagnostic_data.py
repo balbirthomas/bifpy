@@ -1,7 +1,7 @@
 """End-to-end test of Auto-07p's fort.9 diagnostic data (eigenvalues
 for equilibria, Floquet multipliers for periodic orbits), exposed via
 the settings["iid"] AUTO-constant and
-bifpy.results.SolutionPoint.eigenvalues/.floquet_multipliers.
+bifpy.auto.SolutionPoint.eigenvalues/.floquet_multipliers.
 
 Two models, each with an exactly known closed form for this data:
 
@@ -33,7 +33,7 @@ tests below check explicitly.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _hopf_normal_form_func(state, parameters):
@@ -53,7 +53,7 @@ def _hopf_normal_form_stpnt(state, parameters, normalized_time):
 
 def _hopf_normal_form_settings(iid):
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=2, nicu=1, npar=1, nmx=20,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -65,7 +65,7 @@ def _hopf_normal_form_settings(iid):
 
 
 def test_eigenvalues_populated_for_every_point_when_iid_is_set():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _hopf_normal_form_func, _hopf_normal_form_stpnt, _hopf_normal_form_settings(iid=2), icu=[1],
     )
 
@@ -91,13 +91,13 @@ def test_eigenvalues_populated_for_every_point_when_iid_is_set():
         # Hopf bifurcation itself (p = 0), where the real part is only
         # ever numerically close to zero, not exactly on one side
         if p < -1e-4:
-            assert point.stability == results.Stability.STABLE
+            assert point.stability == auto.Stability.STABLE
         elif p > 1e-4:
-            assert point.stability == results.Stability.UNSTABLE
+            assert point.stability == auto.Stability.UNSTABLE
 
 
 def test_eigenvalues_absent_when_iid_left_at_default():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _hopf_normal_form_func, _hopf_normal_form_stpnt, _hopf_normal_form_settings(iid=0), icu=[1],
     )
     for point in result.branches[0].points:
@@ -115,14 +115,14 @@ def _circle_func(state, parameters):
 
 def _circle_stpnt(state, parameters, normalized_time):
     parameters[0] = 1.0
-    parameters[_capi.PERIOD_INDEX - 1] = 2 * math.pi
+    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi
     state[0] = math.cos(2 * math.pi * normalized_time)
     state[1] = math.sin(2 * math.pi * normalized_time)
 
 
 def test_floquet_multipliers_populated_for_every_point():
     settings = dict(
-        ips=_capi.IPS_PERIODIC_ORBIT,
+        ips=auto.IPS_PERIODIC_ORBIT,
         ndim=2, nicu=2, npar=1, nmx=10,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -131,8 +131,8 @@ def test_floquet_multipliers_populated_for_every_point():
         epsl=1e-7, epsu=1e-7, epss=1e-5,
         iid=2, iplt=0,
     )
-    icu = [1, _capi.PERIOD_INDEX]
-    result = _process.run_continuation(_circle_func, _circle_stpnt, settings, icu=icu)
+    icu = [1, auto.PERIOD_INDEX]
+    result = auto.run_continuation(_circle_func, _circle_stpnt, settings, icu=icu)
 
     branch = result.branches[0]
     assert len(branch.points) > 3
@@ -150,4 +150,4 @@ def test_floquet_multipliers_populated_for_every_point():
         # this orbit is stable - every multiplier has absolute value
         # at most 1
         assert all(abs(value) <= 1.0 + 1e-6 for value in point.floquet_multipliers)
-        assert point.stability == results.Stability.STABLE
+        assert point.stability == auto.Stability.STABLE

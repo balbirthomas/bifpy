@@ -79,7 +79,7 @@ solver tolerance (~1e-6, matching this test's own epsl/epsu/epss).
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _sspg_func(state, parameters):
@@ -102,7 +102,7 @@ def _sspg_bcnd(state_at_left, state_at_right, parameters):
 
 def _sspg_settings(npar=2):
     return dict(
-        ips=_capi.IPS_GENERAL_BVP,
+        ips=auto.IPS_GENERAL_BVP,
         ndim=2, nicu=1, npar=npar, nbc=2, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=7, nwtn=5, jac=0,
@@ -118,11 +118,11 @@ def _predicted_s(m):
 
 
 def test_branch_point_is_found_at_the_exact_closed_form_value():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _sspg_func, _sspg_stpnt, _sspg_settings(), icu=[1], bcnd=_sspg_bcnd,
     )
     bp = next(
-        p for p in result.branches[0].points if p.point_type == results.PointType.BRANCH_POINT
+        p for p in result.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT
     )
     m, s = bp.parameters[0], 4.0
     assert math.isclose(s, _predicted_s(m), rel_tol=1e-6)
@@ -131,11 +131,11 @@ def test_branch_point_is_found_at_the_exact_closed_form_value():
 
 
 def test_restart_continuation_traces_the_branch_point_locus():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _sspg_func, _sspg_stpnt, _sspg_settings(), icu=[1], bcnd=_sspg_bcnd,
     )
     bp = next(
-        p for p in result.branches[0].points if p.point_type == results.PointType.BRANCH_POINT
+        p for p in result.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT
     )
 
     restart_settings = _sspg_settings(npar=40)
@@ -145,13 +145,13 @@ def test_restart_continuation_traces_the_branch_point_locus():
     # first call: only generates starting data for the locus (a short
     # sub-run - the same "generating starting data" two-call pattern
     # already established for fold-of-BVP continuation)
-    generated = _process.restart_continuation(
+    generated = auto.restart_continuation(
         _sspg_func, restart_settings, icu=icu2, restart_point=bp, bcnd=_sspg_bcnd,
     )
     starting_point = next(point for point in generated.branches[0].points if point.is_labeled)
 
     # second call, from that new point: traces the real locus
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _sspg_func, restart_settings, icu=icu2, restart_point=starting_point, bcnd=_sspg_bcnd,
     )
 

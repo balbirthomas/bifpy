@@ -61,7 +61,7 @@ figures in every case.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _fold_flip_func(state, parameters):
@@ -80,7 +80,7 @@ def _fold_flip_stpnt(state, parameters, normalized_time):
 
 def _map_settings(ndim, npar):
     return dict(
-        ips=_capi.IPS_MAP,
+        ips=auto.IPS_MAP,
         ndim=ndim, nicu=1, npar=npar, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -92,8 +92,8 @@ def _map_settings(ndim, npar):
 
 def test_fold_flip_point():
     settings = _map_settings(ndim=2, npar=3)
-    result = _process.run_continuation(_fold_flip_func, _fold_flip_stpnt, settings, icu=[2])
-    fold = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.FOLD)
+    result = auto.run_continuation(_fold_flip_func, _fold_flip_stpnt, settings, icu=[2])
+    fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 0.25, rel_tol=1e-5)
 
     # continuing the fold locus with a negative ds moves lam towards
@@ -103,10 +103,10 @@ def test_fold_flip_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = -0.01
-    locus = _process.restart_continuation(_fold_flip_func, restart_settings, icu=[2, 3], restart_point=fold)
+    locus = auto.restart_continuation(_fold_flip_func, restart_settings, icu=[2, 3], restart_point=fold)
     branch = locus.branches[0]
 
-    points = [p for p in branch.points if p.point_type == results.PointType.FOLD_FLIP]
+    points = [p for p in branch.points if p.point_type == auto.PointType.FOLD_FLIP]
     assert len(points) == 1
     point = points[0]
     assert math.isclose(point.all_parameters[1], 0.25, rel_tol=1e-5)
@@ -137,8 +137,8 @@ def _fold_torus_stpnt(state, parameters, normalized_time):
 
 def test_fold_torus_point():
     settings = _map_settings(ndim=3, npar=3)
-    result = _process.run_continuation(_fold_torus_func, _fold_torus_stpnt, settings, icu=[2])
-    fold = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.FOLD)
+    result = auto.run_continuation(_fold_torus_func, _fold_torus_stpnt, settings, icu=[2])
+    fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 0.25, rel_tol=1e-5)
 
     # a positive ds moves s towards 1 here (the opposite sign from
@@ -148,10 +148,10 @@ def test_fold_torus_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
-    locus = _process.restart_continuation(_fold_torus_func, restart_settings, icu=[2, 3], restart_point=fold)
+    locus = auto.restart_continuation(_fold_torus_func, restart_settings, icu=[2, 3], restart_point=fold)
     branch = locus.branches[0]
 
-    points = [p for p in branch.points if p.point_type == results.PointType.FOLD_TORUS]
+    points = [p for p in branch.points if p.point_type == auto.PointType.FOLD_TORUS]
     assert len(points) == 1
     point = points[0]
     assert math.isclose(point.all_parameters[1], 0.25, rel_tol=1e-5)
@@ -178,8 +178,8 @@ def _flip_torus_stpnt(state, parameters, normalized_time):
 
 def test_flip_torus_point():
     settings = _map_settings(ndim=3, npar=2)
-    result = _process.run_continuation(_flip_torus_func, _flip_torus_stpnt, settings, icu=[1])
-    pd = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.PERIOD_DOUBLING)
+    result = auto.run_continuation(_flip_torus_func, _flip_torus_stpnt, settings, icu=[1])
+    pd = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.PERIOD_DOUBLING)
     assert math.isclose(pd.all_parameters[0], -1.0, abs_tol=1e-5)
 
     # continuing the flip locus with a positive ds moves s towards 1
@@ -187,10 +187,10 @@ def test_flip_torus_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
-    locus = _process.restart_continuation(_flip_torus_func, restart_settings, icu=[1, 2], restart_point=pd)
+    locus = auto.restart_continuation(_flip_torus_func, restart_settings, icu=[1, 2], restart_point=pd)
     branch = locus.branches[0]
 
-    points = [p for p in branch.points if p.point_type == results.PointType.FLIP_TORUS]
+    points = [p for p in branch.points if p.point_type == auto.PointType.FLIP_TORUS]
     assert len(points) == 1
     point = points[0]
     assert math.isclose(point.all_parameters[0], -1.0, rel_tol=1e-5)
@@ -220,8 +220,8 @@ def _torus_torus_stpnt(state, parameters, normalized_time):
 
 def test_torus_torus_point():
     settings = dict(_map_settings(ndim=4, npar=2), ilp=0)
-    result = _process.run_continuation(_torus_torus_func, _torus_torus_stpnt, settings, icu=[1])
-    torus = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.TORUS)
+    result = auto.run_continuation(_torus_torus_func, _torus_torus_stpnt, settings, icu=[1])
+    torus = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.TORUS)
     assert math.isclose(torus.all_parameters[0], 1.0, rel_tol=1e-4)
 
     # continuing the first block's torus locus with a positive ds
@@ -229,10 +229,10 @@ def test_torus_torus_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
-    locus = _process.restart_continuation(_torus_torus_func, restart_settings, icu=[1, 2], restart_point=torus)
+    locus = auto.restart_continuation(_torus_torus_func, restart_settings, icu=[1, 2], restart_point=torus)
     branch = locus.branches[0]
 
-    points = [p for p in branch.points if p.point_type == results.PointType.TORUS_TORUS]
+    points = [p for p in branch.points if p.point_type == auto.PointType.TORUS_TORUS]
     assert len(points) == 1
     point = points[0]
     assert math.isclose(point.all_parameters[0], 1.0, rel_tol=1e-4)
@@ -257,8 +257,8 @@ def _resonance_stpnt(state, parameters, normalized_time):
 
 def test_strong_resonance_points():
     settings = dict(_map_settings(ndim=2, npar=2), ilp=0)
-    result = _process.run_continuation(_resonance_func, _resonance_stpnt, settings, icu=[1])
-    torus = next(p for b in result.branches for p in b.points if p.point_type == results.PointType.TORUS)
+    result = auto.run_continuation(_resonance_func, _resonance_stpnt, settings, icu=[1])
+    torus = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.TORUS)
     assert math.isclose(torus.all_parameters[0], 1.0, rel_tol=1e-4)
 
     # s stays pinned near 1 throughout either direction (the torus
@@ -273,12 +273,12 @@ def test_strong_resonance_points():
         restart_settings["nicu"] = 2
         restart_settings["ds"] = ds
         restart_settings["nmx"] = 400
-        locus = _process.restart_continuation(_resonance_func, restart_settings, icu=[1, 2], restart_point=torus)
+        locus = auto.restart_continuation(_resonance_func, restart_settings, icu=[1, 2], restart_point=torus)
         branch = locus.branches[0]
         for point in branch.points:
             if point.point_type in (
-                results.PointType.RESONANCE_1_1, results.PointType.RESONANCE_1_2,
-                results.PointType.RESONANCE_1_3, results.PointType.RESONANCE_1_4,
+                auto.PointType.RESONANCE_1_1, auto.PointType.RESONANCE_1_2,
+                auto.PointType.RESONANCE_1_3, auto.PointType.RESONANCE_1_4,
             ):
                 found.setdefault(point.point_type, point)
 
@@ -286,10 +286,10 @@ def test_strong_resonance_points():
     # RESONANCE_1_1 - 0.0, approached from below via wraparound near
     # 2*pi, rather than exactly 0.0 directly.
     expected_theta = {
-        results.PointType.RESONANCE_1_4: math.pi / 2,
-        results.PointType.RESONANCE_1_3: 2 * math.pi / 3,
-        results.PointType.RESONANCE_1_2: math.pi,
-        results.PointType.RESONANCE_1_1: 0.0,
+        auto.PointType.RESONANCE_1_4: math.pi / 2,
+        auto.PointType.RESONANCE_1_3: 2 * math.pi / 3,
+        auto.PointType.RESONANCE_1_2: math.pi,
+        auto.PointType.RESONANCE_1_1: 0.0,
     }
     assert set(found) == set(expected_theta)
     for point_type, point in found.items():

@@ -1,6 +1,6 @@
 """End-to-end test of Auto-07p's own branch-switching from a located
 extremum onto the family with nonzero adjoint variables - the manual's
-own "ops" demo Run 4 (bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's
+own "ops" demo Run 4 (bifpy.auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's
 own docstring; see also tests/test_optimization_of_periodic_solutions.py
 for Run 3, locating a single-parameter extremum, verified separately
 and earlier).
@@ -10,7 +10,7 @@ settings: bifpy._parsing never attached a labeled IPS=15 point's own
 full (primal, adjoint) shape or tangent data at all (a deliberate
 choice when this problem type first landed, since a general
 BoundaryValueSolution would have silently misrepresented the doubled
-state - see bifpy.results.OptimalityOrbit's own docstring for the full
+state - see bifpy.auto.OptimalityOrbit's own docstring for the full
 reasoning and the new type that fixes this) - without that tangent
 data, restarting from an IPS=15 point (needed for branch-switching, or
 for continuing the resulting locus further, the manual's own Runs 4-6)
@@ -84,7 +84,7 @@ demo's own qualitative behavior (both grow together, moving away from
 the branch point) - with no further code changes needed anywhere.
 """
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _ops_func(state, parameters):
@@ -110,7 +110,7 @@ def _ops_stpnt_equilibrium(state, parameters, normalized_time):
 
 def _equilibrium_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=3, nicu=1, npar=4, nbc=0, nint=0, nmx=25,
         ntst=15, ncol=4, iad=3,
         ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -123,7 +123,7 @@ def _equilibrium_settings():
 
 def _periodic_settings():
     return dict(
-        ips=_capi.IPS_PERIODIC_ORBIT,
+        ips=auto.IPS_PERIODIC_ORBIT,
         ndim=3, nicu=2, npar=4, nbc=0, nint=0, nmx=150,
         ntst=15, ncol=4, iad=3,
         ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -142,7 +142,7 @@ def _fopt(state, parameters):
 
 def _optimization_settings():
     return dict(
-        ips=_capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
+        ips=auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
         ndim=3, nicu=7, npar=31, nbc=0, nint=0, nmx=25,
         ntst=15, ncol=4, iad=3,
         ilp=0, isp=2, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -153,21 +153,21 @@ def _optimization_settings():
     )
 
 
-_ICU_OPTIMIZATION = [3, _capi.PERIOD_INDEX, 12, 22, -22, -23, -31]
+_ICU_OPTIMIZATION = [3, auto.PERIOD_INDEX, 12, 22, -22, -23, -31]
 
 
 def _locate_branch_point():
-    equilibrium_result = _process.run_continuation(
+    equilibrium_result = auto.run_continuation(
         _ops_func, _ops_stpnt_equilibrium, _equilibrium_settings(), icu=[3],
     )
     hopf = next(
         p for p in equilibrium_result.branches[0].points
-        if p.point_type == results.PointType.HOPF_BIFURCATION
+        if p.point_type == auto.PointType.HOPF_BIFURCATION
     )
 
-    periodic_orbit_result = _process.restart_continuation(
-        _ops_func, _periodic_settings(), icu=[3, _capi.PERIOD_INDEX], restart_point=hopf,
-        source_ips=_capi.IPS_EQUILIBRIUM, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
+    periodic_orbit_result = auto.restart_continuation(
+        _ops_func, _periodic_settings(), icu=[3, auto.PERIOD_INDEX], restart_point=hopf,
+        source_ips=auto.IPS_EQUILIBRIUM, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
     )
     # any labeled point works as a restart point for locating the
     # extremum (see tests/test_optimization_of_periodic_solutions.py's
@@ -177,16 +177,16 @@ def _locate_branch_point():
     # a specific point.
     restart_point = next(
         p for p in periodic_orbit_result.branches[0].points
-        if p.is_labeled and p.point_type == results.PointType.FOLD
+        if p.is_labeled and p.point_type == auto.PointType.FOLD
     )
 
-    extremum_result = _process.restart_continuation(
+    extremum_result = auto.restart_continuation(
         _ops_func, _optimization_settings(), icu=_ICU_OPTIMIZATION, restart_point=restart_point,
-        source_ips=_capi.IPS_PERIODIC_ORBIT, isw=1, fopt=_fopt,
+        source_ips=auto.IPS_PERIODIC_ORBIT, isw=1, fopt=_fopt,
     )
     return next(
         p for p in extremum_result.branches[0].points
-        if p.point_type == results.PointType.BRANCH_POINT
+        if p.point_type == auto.PointType.BRANCH_POINT
     )
 
 
@@ -214,9 +214,9 @@ def _switched_settings():
 
 
 def _switch_branches(branch_point):
-    result = _process.restart_continuation(
+    result = auto.restart_continuation(
         _ops_func, _switched_settings(), icu=_ICU_OPTIMIZATION, restart_point=branch_point,
-        source_ips=_capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=-1, fopt=_fopt,
+        source_ips=auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=-1, fopt=_fopt,
     )
     return result.branches[0].points
 
@@ -265,11 +265,11 @@ def test_locus_continues_further_with_a_reconfigured_icu():
     further_settings["itmx"] = 8
     further_settings["epsl"] = 1e-7
     further_settings["epsu"] = 1e-7
-    icu_locus = [3, 2, _capi.PERIOD_INDEX, 22, -22, -23, -31]
+    icu_locus = [3, 2, auto.PERIOD_INDEX, 22, -22, -23, -31]
 
-    further_result = _process.restart_continuation(
+    further_result = auto.restart_continuation(
         _ops_func, further_settings, icu=icu_locus, restart_point=switched_endpoint,
-        source_ips=_capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=1, fopt=_fopt,
+        source_ips=auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=1, fopt=_fopt,
     )
     points = further_result.branches[0].points
     assert len(points) > 2
@@ -288,4 +288,4 @@ def test_locus_continues_further_with_a_reconfigured_icu():
     assert p2_values[-1] > p2_at_switched_endpoint
 
     for point in points:
-        assert point.point_type != results.PointType.ABNORMAL_TERMINATION
+        assert point.point_type != auto.PointType.ABNORMAL_TERMINATION

@@ -30,7 +30,7 @@ closed-form check.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 _BRATU_CRITICAL_LAMBDA = 3.513830719
 
@@ -53,7 +53,7 @@ def _bratu_bcnd(state_at_left, state_at_right, parameters):
 
 def _bratu_settings():
     return dict(
-        ips=_capi.IPS_GENERAL_BVP,
+        ips=auto.IPS_GENERAL_BVP,
         ndim=2, nicu=1, npar=1, nbc=2, nint=0, nmx=100,
         ntst=10, ncol=4, iad=3,
         ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -65,7 +65,7 @@ def _bratu_settings():
 
 
 def test_fold_found_at_the_known_critical_lambda():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _bratu_func, _bratu_stpnt, _bratu_settings(), icu=[1], bcnd=_bratu_bcnd,
     )
     branch = result.branches[0]
@@ -73,7 +73,7 @@ def test_fold_found_at_the_known_critical_lambda():
 
     fold_points = [
         point for point in branch.points
-        if point.point_type == results.PointType.FOLD
+        if point.point_type == auto.PointType.FOLD
     ]
     assert len(fold_points) == 1
     lam = fold_points[0].parameters[0]
@@ -81,7 +81,7 @@ def test_fold_found_at_the_known_critical_lambda():
 
 
 def test_two_solution_branches_bracket_the_fold():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _bratu_func, _bratu_stpnt, _bratu_settings(), icu=[1], bcnd=_bratu_bcnd,
     )
     branch = result.branches[0]
@@ -95,7 +95,7 @@ def test_two_solution_branches_bracket_the_fold():
     lambdas = [point.parameters[0] for point in branch.points]
     fold_index = next(
         index for index, point in enumerate(branch.points)
-        if point.point_type == results.PointType.FOLD
+        if point.point_type == auto.PointType.FOLD
     )
     assert all(b >= a for a, b in zip(lambdas[:fold_index], lambdas[1:fold_index + 1]))
     assert lambdas[fold_index + 5] < lambdas[fold_index]

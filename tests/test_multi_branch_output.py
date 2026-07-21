@@ -28,7 +28,7 @@ for the bug this test guards against.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _func(state, parameters):
@@ -44,7 +44,7 @@ def _stpnt(state, parameters, normalized_time):
 
 def _default_settings():
     return dict(
-        ips=_capi.IPS_EQUILIBRIUM,
+        ips=auto.IPS_EQUILIBRIUM,
         ndim=1, nicu=1, npar=1, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -55,7 +55,7 @@ def _default_settings():
 
 
 def test_pitchfork_bifurcation_produces_correctly_grouped_branches():
-    result = _process.run_continuation(_func, _stpnt, _default_settings(), icu=[1])
+    result = auto.run_continuation(_func, _stpnt, _default_settings(), icu=[1])
 
     assert len(result.branches) > 1
 
@@ -76,9 +76,9 @@ def test_pitchfork_bifurcation_produces_correctly_grouped_branches():
         assert math.isclose(point.state[0], 0.0, abs_tol=1e-6)
         p = point.parameters[0]
         if p < -1e-5:
-            assert point.stability == results.Stability.STABLE
+            assert point.stability == auto.Stability.STABLE
         elif p > 1e-5:
-            assert point.stability == results.Stability.UNSTABLE
+            assert point.stability == auto.Stability.UNSTABLE
 
     other_branches = [b for b in result.branches if b is not trivial_branch]
     assert other_branches
@@ -92,4 +92,4 @@ def test_pitchfork_bifurcation_produces_correctly_grouped_branches():
             p = point.parameters[0]
             assert p > -1e-6
             assert math.isclose(abs(point.state[0]), math.sqrt(max(p, 0.0)), abs_tol=1e-4)
-            assert point.stability == results.Stability.STABLE
+            assert point.stability == auto.Stability.STABLE

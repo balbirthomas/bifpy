@@ -34,7 +34,7 @@ to heteroclinic orbits.
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _HALF_TRUNCATION_LENGTH = 15.0
@@ -62,8 +62,8 @@ _RIGHT_GUESS = (math.pi - 0.05, -0.03)  # deliberately not the true equilibrium 
 
 def _pendulum_stpnt(state, parameters, normalized_time):
     parameters[0] = 1.0
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
-    left_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    left_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     right_index = left_index + 2
     parameters[left_index], parameters[left_index + 1] = _LEFT_GUESS
     parameters[right_index], parameters[right_index + 1] = _RIGHT_GUESS
@@ -73,8 +73,8 @@ def _pendulum_stpnt(state, parameters, normalized_time):
 
 def _pendulum_settings(nmx):
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 3,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 3,
         nbc=0, nint=0, nmx=nmx,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -90,11 +90,11 @@ def _pendulum_settings(nmx):
 
 
 def test_iequib_negative_2_solves_for_both_equilibria_once_continuation_advances():
-    left_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    left_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     right_index = left_index + 2
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(nmx=3),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     points = [p for p in result.branches[0].points if p.all_parameters is not None]
     assert len(points) >= 2

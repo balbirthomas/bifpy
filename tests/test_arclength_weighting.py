@@ -22,7 +22,7 @@ still satisfies the model's own equations to a tight tolerance.
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 def test_thu_reweights_a_fast_state_variable():
@@ -43,7 +43,7 @@ def test_thu_reweights_a_fast_state_variable():
         parameters[0] = 0.001 ** 2
 
     settings = dict(
-        ips=_capi.IPS_ALGEBRAIC_SYSTEM,
+        ips=auto.IPS_ALGEBRAIC_SYSTEM,
         ndim=2, nicu=1, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -52,8 +52,8 @@ def test_thu_reweights_a_fast_state_variable():
         epsl=1e-7, epsu=1e-7, epss=1e-5,
     )
 
-    unweighted = _process.run_continuation(func, stpnt, settings, icu=[1])
-    reweighted = _process.run_continuation(func, stpnt, settings, icu=[1], thu={2: 1e-6})
+    unweighted = auto.run_continuation(func, stpnt, settings, icu=[1])
+    reweighted = auto.run_continuation(func, stpnt, settings, icu=[1], thu={2: 1e-6})
 
     for result in (unweighted, reweighted):
         for point in result.branches[0].points:
@@ -88,7 +88,7 @@ def test_thl_reweights_a_large_magnitude_parameter():
         parameters[0] = 1e6 * 0.001 ** 2
 
     settings = dict(
-        ips=_capi.IPS_ALGEBRAIC_SYSTEM,
+        ips=auto.IPS_ALGEBRAIC_SYSTEM,
         ndim=1, nicu=1, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -97,8 +97,8 @@ def test_thl_reweights_a_large_magnitude_parameter():
         epsl=1e-7, epsu=1e-7, epss=1e-5,
     )
 
-    unweighted = _process.run_continuation(func, stpnt, settings, icu=[1])
-    reweighted = _process.run_continuation(func, stpnt, settings, icu=[1], thl={1: 1e-6})
+    unweighted = auto.run_continuation(func, stpnt, settings, icu=[1])
+    reweighted = auto.run_continuation(func, stpnt, settings, icu=[1], thl={1: 1e-6})
 
     for result in (unweighted, reweighted):
         for point in result.branches[0].points:

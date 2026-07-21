@@ -66,7 +66,7 @@ cos(p1*pi*0)=1).
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _func(state, parameters):
@@ -93,7 +93,7 @@ def _icnd(state, state_at_previous_step, tangent, tangent_at_previous_step, para
 
 def _settings():
     return dict(
-        ips=_capi.IPS_GENERAL_BVP,
+        ips=auto.IPS_GENERAL_BVP,
         ndim=2, nicu=2, npar=2, nbc=2, nint=1, nmx=30,
         ntst=40, ncol=4, iad=3,
         ilp=1, isp=1, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
@@ -111,7 +111,7 @@ def test_integral_constraint_pins_the_eigenfunction_amplitude_to_the_closed_form
     # predicted to stay fixed at exactly 1 throughout (see this
     # module's own docstring for why)
     icu = [2, 1]
-    result = _process.run_continuation(_func, _stpnt, _settings(), icu=icu, bcnd=_bcnd, icnd=_icnd)
+    result = auto.run_continuation(_func, _stpnt, _settings(), icu=icu, bcnd=_bcnd, icnd=_icnd)
 
     branch = result.branches[0]
     assert len(branch.points) > 10

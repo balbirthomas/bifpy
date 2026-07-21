@@ -1,5 +1,5 @@
 """End-to-end test of HomCont's heteroclinic orbits
-(bifpy._capi.IPS_HOMCONT with settings["iequib"]=-1) - "heteroclinic
+(bifpy.auto.IPS_HOMCONT with settings["iequib"]=-1) - "heteroclinic
 orbits to hyperbolic equilibria; the equilibria are specified
 explicitly in PVLS" (Auto-07p manual, HomCont chapter, section
 "IEQUIB"), the last remaining item from this session's HomCont
@@ -39,7 +39,7 @@ that IEQUIB=-1's own two equilibria are set via PVLS, not STPNT -
 confirmed directly in auto/src/homcont.f90's own FBHO ("IF
 ((IEQUIB==0).OR.(IEQUIB==-1)) THEN CALL PVLS(NDM,U0,PAR)"). The left
 equilibrium goes at PAR(12)/PAR(13)
-(bifpy._capi.HOMCONT_EQUILIBRIUM_STATE_INDEX), the right at
+(bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX), the right at
 PAR(14)/PAR(15) (HOMCONT_EQUILIBRIUM_STATE_INDEX + NDIM) - the second
 range confirmed directly from FBHO's own "XEQUIB2(I)=PAR(NDM+11+I)"
 for IEQUIB<0.
@@ -47,7 +47,7 @@ for IEQUIB<0.
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _HALF_TRUNCATION_LENGTH = 15.0
@@ -71,13 +71,13 @@ def _exact_orbit(k, t):
 
 def _pendulum_stpnt(state, parameters, normalized_time):
     parameters[0] = 1.0
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
     t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
     state[0], state[1] = _exact_orbit(1.0, t)
 
 
 def _pendulum_pvls(state, parameters):
-    left_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    left_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     right_index = left_index + 2  # NDIM=2 - see this module's own docstring
     parameters[left_index] = -math.pi
     parameters[left_index + 1] = 0.0
@@ -87,8 +87,8 @@ def _pendulum_pvls(state, parameters):
 
 def _pendulum_settings():
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 3,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 3,
         nbc=0, nint=0, nmx=1,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -104,9 +104,9 @@ def _pendulum_settings():
 
 
 def test_heteroclinic_orbit_matches_closed_form_at_every_mesh_point():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     orbit = point.homoclinic_orbit
@@ -122,13 +122,13 @@ def test_heteroclinic_orbit_matches_closed_form_at_every_mesh_point():
 
 
 def test_pvls_reports_the_two_distinct_equilibria():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
 
-    left_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    left_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     right_index = left_index + 2
     assert math.isclose(point.all_parameters[left_index], -math.pi, abs_tol=1e-9)
     assert math.isclose(point.all_parameters[left_index + 1], 0.0, abs_tol=1e-9)
@@ -137,9 +137,9 @@ def test_pvls_reports_the_two_distinct_equilibria():
 
 
 def test_orbit_approaches_each_saddle_at_its_own_end():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     orbit = point.homoclinic_orbit

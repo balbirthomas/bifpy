@@ -2,7 +2,7 @@
 "dat" AUTO-constant - manual, "Starting Strategies", mechanism (ii)):
 supplying a cold start's whole starting-orbit shape directly, instead
 of computing it point by point in stpnt. See
-bifpy._parsing.write_dat_file and bifpy._process.run_continuation's own
+bifpy._parsing.write_dat_file and bifpy.auto.run_continuation's own
 docstrings for the exact mechanism (reverse-engineered directly from
 STPNUB, auto/src/toolboxbv.f90 - the routine that reads it back in).
 
@@ -43,7 +43,7 @@ at a coarser mesh.
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _MU = 1.0
@@ -69,8 +69,8 @@ def _exact_orbit(mu, t):
 
 def _saddle_homoclinic_stpnt(state, parameters, normalized_time):
     parameters[0] = _MU
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0
     parameters[equilibrium_index + 1] = 0.0
     t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
@@ -84,16 +84,16 @@ def _saddle_homoclinic_stpnt_parameters_only(state, parameters, normalized_time)
     # so a real model needs no special-casing to also support dat=;
     # this variant just demonstrates that state can be left untouched.
     parameters[0] = _MU
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0
     parameters[equilibrium_index + 1] = 0.0
 
 
 def _saddle_homoclinic_settings(ntst=80):
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=1,
         ntst=ntst, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -107,9 +107,9 @@ def _saddle_homoclinic_settings(ntst=80):
 
 
 def _cold_start_orbit():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     return point
@@ -130,9 +130,9 @@ def test_dat_accepts_an_orbit_object_from_an_earlier_run():
     first_point = _cold_start_orbit()
     orbit = first_point.homoclinic_orbit
 
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt_parameters_only,
-        _saddle_homoclinic_settings(), icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        _saddle_homoclinic_settings(), icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
         dat=orbit,
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
@@ -153,9 +153,9 @@ def test_dat_accepts_a_plain_times_states_pair():
     times = list(orbit.normalized_time)
     states = [list(s) for s in orbit.state]
 
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt_parameters_only,
-        _saddle_homoclinic_settings(), icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        _saddle_homoclinic_settings(), icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
         dat=(times, states),
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)

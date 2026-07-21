@@ -1,5 +1,5 @@
 """End-to-end test of HomCont's twisted homoclinic orbits
-(bifpy._capi.IPS_HOMCONT with settings["itwist"]=1) - "the computation
+(bifpy.auto.IPS_HOMCONT with settings["itwist"]=1) - "the computation
 of orientation" (Auto-07p manual, HomCont chapter), the last remaining
 item from this session's HomCont research (see docs/TODO.md).
 
@@ -64,7 +64,7 @@ above rather than an accidental close match.
 
 import math
 
-from bifpy import _capi, _process
+from bifpy import auto
 
 
 _MU = 1.0
@@ -98,8 +98,8 @@ def _exact_adjoint(mu, q1, q2):
 
 def _saddle_homoclinic_stpnt(state, parameters, normalized_time):
     parameters[0] = _MU
-    parameters[_capi.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
-    equilibrium_index = _capi.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0      # the saddle equilibrium is the origin
     parameters[equilibrium_index + 1] = 0.0
     t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
@@ -110,8 +110,8 @@ def _saddle_homoclinic_stpnt(state, parameters, normalized_time):
 
 def _saddle_homoclinic_settings():
     return dict(
-        ips=_capi.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=_capi.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ips=auto.IPS_HOMCONT,
+        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=1,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -127,9 +127,9 @@ def _saddle_homoclinic_settings():
 
 
 def test_orbit_and_adjoint_match_closed_form_at_every_mesh_point():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     orbit = point.homoclinic_orbit
@@ -156,9 +156,9 @@ def test_adjoint_forcing_parameter_converges_to_zero():
     # exactly 0 for this model, confirming the closed-form derivation
     # (the homogeneous adjoint solution above already satisfies the
     # boundary conditions with no forcing needed).
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
-        icu=[1, _capi.HOMCONT_ORBIT_LENGTH_INDEX],
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
     point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     assert math.isclose(point.all_parameters[9], 0.0, abs_tol=1e-8)

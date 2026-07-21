@@ -56,7 +56,7 @@ IPS_PERIODIC_ORBIT's own automatic periodicity+phase handling) by
 rescaling time so Auto-07p's normalized_time in [0, 1] sweeps exactly
 one period: state's own ODEs are multiplied through by the period T
 (itself a second free parameter, alongside omega), which is stored at
-PAR(11) (bifpy._capi.PERIOD_INDEX) to match the Auto-07p manual's own
+PAR(11) (bifpy.auto.PERIOD_INDEX) to match the Auto-07p manual's own
 advisory reservation of that slot for IPS=2/7/12 alike. A general BVP
 recast of an autonomous periodic orbit is structurally under-determined
 without a phase condition (translation invariance in time makes the
@@ -81,13 +81,13 @@ symmetric model might need.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _circle_bvp_func(state, parameters):
     x, y = state[0], state[1]
     omega = parameters[0]
-    period = parameters[_capi.PERIOD_INDEX - 1]
+    period = parameters[auto.PERIOD_INDEX - 1]
     return [
         period * (x - omega * y - x * (x ** 2 + y ** 2)),
         period * (omega * x + y - y * (x ** 2 + y ** 2)),
@@ -97,7 +97,7 @@ def _circle_bvp_func(state, parameters):
 def _circle_bvp_stpnt(state, parameters, normalized_time):
     omega = 1.0
     parameters[0] = omega
-    parameters[_capi.PERIOD_INDEX - 1] = 2 * math.pi / omega
+    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi / omega
     theta = 2 * math.pi * normalized_time
     state[0] = math.cos(theta)
     state[1] = math.sin(theta)
@@ -113,8 +113,8 @@ def _circle_bvp_bcnd(state_at_left, state_at_right, parameters):
 
 def _circle_bvp_settings():
     return dict(
-        ips=_capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
-        ndim=2, nicu=2, npar=_capi.PERIOD_INDEX, nbc=3, nint=0, nmx=30,
+        ips=auto.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+        ndim=2, nicu=2, npar=auto.PERIOD_INDEX, nbc=3, nint=0, nmx=30,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.05, dsmin=0.001, dsmax=0.2,
@@ -125,8 +125,8 @@ def _circle_bvp_settings():
 
 
 def test_floquet_multipliers_and_stability_match_closed_form_for_general_bvp_recast():
-    icu = [1, _capi.PERIOD_INDEX]
-    result = _process.run_continuation(
+    icu = [1, auto.PERIOD_INDEX]
+    result = auto.run_continuation(
         _circle_bvp_func, _circle_bvp_stpnt, _circle_bvp_settings(), icu=icu, bcnd=_circle_bvp_bcnd,
     )
 
@@ -145,7 +145,7 @@ def test_floquet_multipliers_and_stability_match_closed_form_for_general_bvp_rec
         # IPS_PERIODIC_ORBIT formulation gets automatically
         assert math.isclose(period * omega, 2 * math.pi, rel_tol=1e-6)
 
-        assert point.stability == results.Stability.STABLE
+        assert point.stability == auto.Stability.STABLE
 
         assert point.floquet_multipliers is not None
         assert len(point.floquet_multipliers) == 2

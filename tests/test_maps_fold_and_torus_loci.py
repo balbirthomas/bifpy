@@ -58,7 +58,7 @@ applies to why func returns the next iterate directly).
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _fold_func(state, parameters):
@@ -75,7 +75,7 @@ def _fold_stpnt(state, parameters, normalized_time):
 
 def _fold_settings():
     return dict(
-        ips=_capi.IPS_MAP,
+        ips=auto.IPS_MAP,
         ndim=1, nicu=1, npar=2, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -96,11 +96,11 @@ def test_restart_continuation_traces_the_map_fold_locus():
     # starts at the trivial fixed point u=0, c=0 and grows c towards
     # the fold at c=0.25 (mu fixed at 1) - see this module's own
     # docstring for the closed form.
-    result = _process.run_continuation(_fold_func, _fold_stpnt, settings, icu=[2])
+    result = auto.run_continuation(_fold_func, _fold_stpnt, settings, icu=[2])
 
     fold = next(
         point for branch in result.branches for point in branch.points
-        if point.point_type == results.PointType.FOLD
+        if point.point_type == auto.PointType.FOLD
     )
     assert math.isclose(fold.parameters[0], _predicted_fold_c(1.0), rel_tol=1e-5)
     assert math.isclose(fold.state[0], 0.5, abs_tol=1e-4)
@@ -112,7 +112,7 @@ def test_restart_continuation_traces_the_map_fold_locus():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     icu2 = [2, 1]  # c (the original run's own parameter) first, then mu
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _fold_func, restart_settings, icu=icu2, restart_point=fold,
     )
 
@@ -128,7 +128,7 @@ def test_restart_continuation_traces_the_map_fold_locus():
         # the extended (fold-condition-augmented) system, not FOLD
         # again - the same distinction test_restart_continuation.py's
         # own cusp-fold-locus test already documents
-        assert point.point_type in (results.PointType.REGULAR, results.PointType.END_POINT)
+        assert point.point_type in (auto.PointType.REGULAR, auto.PointType.END_POINT)
 
     labeled_points = branch.labeled_points
     assert labeled_points
@@ -159,7 +159,7 @@ def _torus_stpnt(state, parameters, normalized_time):
 
 def _torus_settings():
     return dict(
-        ips=_capi.IPS_MAP,
+        ips=auto.IPS_MAP,
         ndim=2, nicu=1, npar=2, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=0, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
@@ -174,11 +174,11 @@ def test_restart_continuation_traces_the_map_torus_locus():
     settings = _torus_settings()
     # a is held fixed at 1 for the cold-start run (icu=[1]), so the
     # torus bifurcation must be found exactly at r=1.
-    result = _process.run_continuation(_torus_func, _torus_stpnt, settings, icu=[1])
+    result = auto.run_continuation(_torus_func, _torus_stpnt, settings, icu=[1])
 
     torus = next(
         point for branch in result.branches for point in branch.points
-        if point.point_type == results.PointType.TORUS
+        if point.point_type == auto.PointType.TORUS
     )
     assert math.isclose(torus.parameters[0], 1.0, abs_tol=1e-4)
     assert torus.map_multipliers is not None
@@ -195,7 +195,7 @@ def test_restart_continuation_traces_the_map_torus_locus():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     icu2 = [1, 2]
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _torus_func, restart_settings, icu=icu2, restart_point=torus,
     )
 
@@ -206,7 +206,7 @@ def test_restart_continuation_traces_the_map_torus_locus():
     for point in branch.points:
         r, a = point.parameters
         assert math.isclose(r * a, 1.0, abs_tol=1e-4)
-        assert point.point_type in (results.PointType.REGULAR, results.PointType.END_POINT)
+        assert point.point_type in (auto.PointType.REGULAR, auto.PointType.END_POINT)
 
     labeled_points = branch.labeled_points
     assert labeled_points

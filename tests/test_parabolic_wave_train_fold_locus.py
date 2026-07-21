@@ -33,7 +33,7 @@ previously hardcoded a NULL stpnt pointer unconditionally, assuming
 "Auto-07p never calls stpnt for a restart" - true for every restart
 this project had tried before this one, false here. Fixed by adding an
 optional stpnt parameter to bifpy._worker.restart/
-bifpy._process.restart_continuation, wired through exactly like every
+bifpy.auto.restart_continuation, wired through exactly like every
 other callback, safe to pass even where Auto-07p never ends up calling
 it. See bifpy._worker.restart's own docstring for the full
 explanation.
@@ -71,7 +71,7 @@ numerical limit of this specific fold, not a bifpy defect.
 
 import math
 
-from bifpy import _capi, _process, results
+from bifpy import auto
 
 
 def _wav_func(state, parameters):
@@ -94,15 +94,15 @@ def _wav_stpnt(state, parameters, normalized_time):
     parameters[6] = 0.2
     state[0] = 62.7662
     state[1] = 88.8308
-    parameters[_capi.WAVE_SPEED_INDEX - 1] = 0.05
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = 1.0
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX] = 5.0
+    parameters[auto.WAVE_SPEED_INDEX - 1] = 0.05
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = 1.0
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX] = 5.0
 
 
 def _reduced_pde_settings():
     return dict(
-        ips=_capi.IPS_PARABOLIC_WAVES,
-        ndim=2, nicu=1, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nmx=500,
+        ips=auto.IPS_PARABOLIC_WAVES,
+        ndim=2, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nmx=500,
         ntst=25, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.5, dsmin=0.1, dsmax=5.0,
@@ -114,8 +114,8 @@ def _reduced_pde_settings():
 
 def _wave_train_settings(nmx, ilp):
     return dict(
-        ips=_capi.IPS_PARABOLIC_WAVE_TRAIN,
-        ndim=2, nicu=2, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nbc=0, nint=0, nmx=nmx,
+        ips=auto.IPS_PARABOLIC_WAVE_TRAIN,
+        ndim=2, nicu=2, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nbc=0, nint=0, nmx=nmx,
         ntst=25, ncol=4, iad=3,
         ilp=ilp, isp=0, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=1.0,
@@ -126,23 +126,23 @@ def _wave_train_settings(nmx, ilp):
 
 
 def _find_wave_train_fold():
-    result = _process.run_continuation(
+    result = auto.run_continuation(
         _wav_func, _wav_stpnt, _reduced_pde_settings(), icu=[3],
     )
     hopf = next(
         p for branch in result.branches for p in branch.points
-        if p.point_type == results.PointType.HOPF_BIFURCATION
+        if p.point_type == auto.PointType.HOPF_BIFURCATION
     )
     assert math.isclose(hopf.parameters[0], 635.591, rel_tol=1e-4)
 
-    wave_train = _process.restart_continuation(
+    wave_train = auto.restart_continuation(
         _wav_func, _wave_train_settings(nmx=3000, ilp=1),
-        icu=[3, _capi.WAVE_TRAIN_WAVELENGTH_INDEX],
-        restart_point=hopf, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
-        source_ips=_capi.IPS_PARABOLIC_WAVES, stpnt=_wav_stpnt,
+        icu=[3, auto.WAVE_TRAIN_WAVELENGTH_INDEX],
+        restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+        source_ips=auto.IPS_PARABOLIC_WAVES, stpnt=_wav_stpnt,
     )
     return next(
-        p for p in wave_train.branches[0].points if p.point_type == results.PointType.FOLD
+        p for p in wave_train.branches[0].points if p.point_type == auto.PointType.FOLD
     )
 
 
@@ -163,7 +163,7 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
 
     locus_settings = _wave_train_settings(nmx=60, ilp=0)
     locus_settings["nicu"] = 3
-    icu2 = [3, _capi.WAVE_SPEED_INDEX, _capi.WAVE_TRAIN_WAVELENGTH_INDEX]
+    icu2 = [3, auto.WAVE_SPEED_INDEX, auto.WAVE_TRAIN_WAVELENGTH_INDEX]
 
     # Stage 1: Auto-07p's own extended-system setup for a fresh restart
     # at a plain fold of periodic orbits only produces a short
@@ -172,7 +172,7 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
     # own fold-of-orbits locus (tests/test_restart_continuation.py's
     # Bautin test) - IPS_PARABOLIC_WAVE_TRAIN reuses the identical
     # AUTOBV-family machinery.
-    generated = _process.restart_continuation(
+    generated = auto.restart_continuation(
         _wav_func, locus_settings, icu=icu2, restart_point=fold,
     )
     assert len(generated.branches) == 1
@@ -184,7 +184,7 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
 
     # Stage 2: restarting *again*, from stage 1's own output, traces
     # the real locus.
-    locus = _process.restart_continuation(
+    locus = auto.restart_continuation(
         _wav_func, locus_settings, icu=icu2, restart_point=starting_point,
     )
     assert len(locus.branches) == 1
@@ -218,8 +218,8 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
 
     for point in branch.points:
         assert point.point_type in (
-            results.PointType.REGULAR, results.PointType.END_POINT,
-            results.PointType.ABNORMAL_TERMINATION,
+            auto.PointType.REGULAR, auto.PointType.END_POINT,
+            auto.PointType.ABNORMAL_TERMINATION,
         )
 
     labeled_points = branch.labeled_points
