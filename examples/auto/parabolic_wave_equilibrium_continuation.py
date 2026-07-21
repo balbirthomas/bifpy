@@ -70,7 +70,7 @@ def starting_point(state, parameters, normalized_time):
     state is twice func's own length for this problem type - Auto-07p
     internally works with the wave ODE's own extended state (u, and
     its derivative with respect to x - c*t) - see this module's own
-    docstring and bifpy._worker's own docstring for exactly why. Both
+    docstring and bifpy.auto._worker's own docstring for exactly why. Both
     halves are 0 here, matching the trivial equilibrium (u, u') = (0, 0).
     """
     parameters[0] = 0.1

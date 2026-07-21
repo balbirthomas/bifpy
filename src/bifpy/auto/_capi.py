@@ -4,14 +4,14 @@ engine (libbifpy.so/.dylib/.dll - see _library_path()).
 This module is deliberately a close mirror of the C/Fortran boundary:
 its structures and callback signatures match auto/capi/bifpy_capi.f90
 and auto/src/user_c.f90 field for field, and are not meant to be
-used directly by end users of bifpy - see bifpy.problem (once it
-exists) for the Pythonic API built on top of this.
+used directly by end users of bifpy - see bifpy.auto for the public,
+curated API built on top of this.
 
 Because Auto-07p can terminate its whole process on certain
 unrecoverable errors (see auto/patches/support.f90.patch), nothing
 in this module should ever be used in the process bifpy's caller is
 running in - only inside the dedicated subprocess started by
-bifpy._process.run_continuation.
+bifpy.auto._process.run_continuation.
 """
 
 import ctypes
@@ -79,7 +79,7 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS (IPS=15): "Optimization of
 # periodic solutions" (Auto-07p manual, "Description of AUTO-
 # Constants", IPS=15's own entry) - extremizes an integral objective
-# functional (the same fopt callback bifpy._worker already wires up
+# functional (the same fopt callback bifpy.auto._worker already wires up
 # for IPS_OPTIMIZATION, unchanged - see its own docstring) along a
 # family of periodic orbits, by extending the periodic-orbit BVP
 # system with an adjoint/costate system Auto-07p builds and
@@ -90,7 +90,7 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # COLD START IS NOT POSSIBLE for this problem type: auto/src/optimization.f90's
 # own STPNPO unconditionally calls READBV (a restart-file reader)
 # regardless of AP%IRS, unlike every other stpnt-equivalent routine
-# bifpy drives. Only bifpy._process.restart_continuation supports it
+# bifpy drives. Only bifpy.auto._process.restart_continuation supports it
 # (see _RESTART_SUPPORTED_IPS_VALUES); run_continuation deliberately
 # rejects it. The manual's own "ops" demo uses this same pattern -
 # IPS=15 always restarts from an existing IPS_PERIODIC_ORBIT solution
@@ -126,7 +126,7 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # then continuing a multi-parameter extremum locus) needs the extremum
 # point's own full (primal, adjoint) shape and tangent data - see
 # bifpy.results.OptimalityOrbit/OptimalityOrbitTangent, attached by
-# bifpy._parsing.attach_optimality_orbits, the same way every other
+# bifpy.auto._parsing.attach_optimality_orbits, the same way every other
 # AUTOBV-family problem type's own restart support works. What IS
 # verified end to end: locating a single-parameter extremum of the
 # objective functional along an existing periodic-orbit family (Run
@@ -136,7 +136,7 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # the same restart_continuation machinery but was not itself verified.
 IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS = 15
 
-# CONVENTION: icu (bifpy._process.run_continuation/restart_continuation's
+# CONVENTION: icu (bifpy.auto._process.run_continuation/restart_continuation's
 # own argument), and every *_INDEX constant below, is always a
 # 1-based index into Auto-07p's own PAR array - the same array
 # bifpy's own parameters/state/all_parameters mirror position-for-
@@ -161,7 +161,7 @@ IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS = 15
 #     parameters" that a 0-based icu could even consistently mean.
 #   - Auto-07p's own manual and its own runtime diagnostics (visible,
 #     for example, in a raised AutoError's own message, or in a kept
-#     run's own stdout.txt - see bifpy._process's keep_output) always
+#     run's own stdout.txt - see bifpy.auto._process's keep_output) always
 #     refer to PAR slots using this same 1-based numbering. Keeping
 #     icu and these constants 1-based means a number bifpy reports
 #     matches the same number Auto-07p's own output and manual use,
@@ -274,7 +274,7 @@ OBJECTIVE_FUNCTION_INDEX = 10
 # reserved-parameter constant above needs).
 #
 # A related, real asymmetry worth knowing about (documented at length
-# in bifpy._worker's own docstring): AUTOPE internally doubles the
+# in bifpy.auto._worker's own docstring): AUTOPE internally doubles the
 # state Auto-07p's own machinery works with, to build the associated
 # travelling-wave ODE (state, and its own derivative with respect to
 # the wave's own travelling coordinate) - stpnt is called with this
@@ -329,7 +329,7 @@ PARABOLIC_PREVIOUS_TIME_INDEX = 12
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to
-# bifpy._process.restart_continuation. Only the values bifpy has
+# bifpy.auto._process.restart_continuation. Only the values bifpy has
 # actually driven end-to-end are named here - Auto-07p's manual
 # documents other values (for example, ISW=3 for a locus of branch
 # points in a system with no relevant symmetry) that
@@ -339,7 +339,7 @@ ISW_SPECIAL_POINT_LOCUS = 2
 """Continues the *locus* of the same kind of special point a restart
 is starting from (for example, a curve of folds in two parameters,
 rather than a plain solution branch in one) - the most common kind of
-restart, and the first one bifpy._process.restart_continuation was
+restart, and the first one bifpy.auto._process.restart_continuation was
 verified against (see tests/test_restart_continuation.py).
 Requires one more free parameter in the restart's icu than was used
 to find the point being restarted from - see the Auto-07p manual's
@@ -352,7 +352,7 @@ bifurcate from it - a genuinely different kind of restart from
 ISW_SPECIAL_POINT_LOCUS above (this synthesizes the bifurcating
 orbit's own initial shape from the equilibrium's Jacobian, rather than
 continuing a locus of the same kind of point), and the one case where
-bifpy._process.restart_continuation's settings["ips"] argument
+bifpy.auto._process.restart_continuation's settings["ips"] argument
 deliberately differs from the restart point's own problem type (see
 that function's docstring and its source_ips argument).
 
@@ -446,7 +446,7 @@ class UserFunctionList(ctypes.Structure):
     """Mirrors the bind(c) derived type `user_function_list` in
     auto/src/user_c.f90: the struct Auto-07p reads its model
     callbacks from. bifpy points its fields at the trampoline
-    functions built by bifpy._worker for the current run.
+    functions built by bifpy.auto._worker for the current run.
     """
 
     _fields_ = [

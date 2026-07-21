@@ -129,7 +129,7 @@ contains
   ! parameter index for the orbit's period, if the period is to vary
   ! (as it does in almost every periodic-orbit continuation). Passed
   ! straight through, unmodified, from bifpy's own Python-side icu -
-  ! see the CONVENTION comment atop bifpy._capi's reserved-index
+  ! see the CONVENTION comment atop bifpy.auto._capi's reserved-index
   ! constants (src/bifpy/_capi.py) for why bifpy's own Python API
   ! keeps this 1-based rather than translating it to a 0-based
   ! convention the way it does for parameters/state themselves.
@@ -140,7 +140,7 @@ contains
   ! restart file is read. In particular, for periodic orbits, this
   ! means the model's stpnt callback must supply an approximate guess
   ! for the whole shape of the orbit itself (see auto/src/user_c.f90
-  ! and bifpy._worker for how stpnt's "t" argument sweeps across one
+  ! and bifpy.auto._worker for how stpnt's "t" argument sweeps across one
   ! period for this problem type) - bifpy does not yet support
   ! Auto-07p's other way of starting a periodic orbit continuation,
   ! automatically switching onto one from a previously-computed Hopf
@@ -157,7 +157,7 @@ contains
   !
   ! settings%use_dat: if nonzero, sets AUTO_CONSTANTS::DATFILE to a
   ! fixed name ("bifpy.dat", expected already written into the current
-  ! working directory by the caller - see bifpy._process.run_continuation's
+  ! working directory by the caller - see bifpy.auto._process.run_continuation's
   ! own docstring) before dispatching to the driver below. This is
   ! Auto-07p's own "Starting Strategies" mechanism (ii) in the manual -
   ! reading a starting orbit's shape from a plain data file instead of
@@ -210,7 +210,7 @@ contains
 
     ! This mirrors the relevant part of the SELECT CASE in AUTOI
     ! (bin/auto.f90) - only the three cases bifpy currently implements
-    ! are here. bifpy._process validates settings["ips"] itself before
+    ! are here. bifpy.auto._process validates settings["ips"] itself before
     ! ever starting this subprocess, so CASE DEFAULT below should be
     ! unreachable in practice; it is a defensive fallback, not the
     ! primary way an unsupported problem type is reported to a caller.
@@ -281,27 +281,27 @@ contains
   ! Parameters" chapter, "Folds and Hopf bifurcations" section).
   !
   ! Supports IPS_ALGEBRAIC_SYSTEM, IPS_EQUILIBRIUM (which share the
-  ! restart file format bifpy._parsing.write_restart_record writes -
+  ! restart file format bifpy.auto._parsing.write_restart_record writes -
   ! see that function's docstring for the format itself, matching
   ! WRTSP8 in auto/src/ae.f90) and IPS_PERIODIC_ORBIT (a different,
   ! unrelated restart file format, written by
-  ! bifpy._parsing.write_periodic_orbit_restart_record, matching
+  ! bifpy.auto._parsing.write_periodic_orbit_restart_record, matching
   ! WRTBV8 in auto/src/bvp.f90) - see its own docstring for a
   ! periodic-orbit-specific wrinkle: Auto-07p forces
   ! a short "generating starting data" sub-run for a fresh restart at
   ! a plain, just-found special point, so tracing an actual locus of
-  ! periodic-orbit special points needs bifpy._process.restart_continuation
+  ! periodic-orbit special points needs bifpy.auto._process.restart_continuation
   ! called twice - once from the original point, then again from that
   ! first call's own labeled output point - not once, unlike the
   ! other two problem types). Auto-07p's own STPNT is never called for
   ! a restart of any of these three - the starting point is read back
-  ! from the restart file instead - so bifpy._worker.restart does not
+  ! from the restart file instead - so bifpy.auto._worker.restart does not
   ! wire one up.
   !
-  ! irs is the label to restart from; the caller (bifpy._process.restart_continuation)
+  ! irs is the label to restart from; the caller (bifpy.auto._process.restart_continuation)
   ! is responsible for having already written a restart file (named
   ! fort.3 in the current working directory) containing a record for
-  ! that exact label, via bifpy._parsing.write_restart_record or
+  ! that exact label, via bifpy.auto._parsing.write_restart_record or
   ! write_periodic_orbit_restart_record as appropriate.
   !
   ! Fails via Auto-07p's own AUTOSTOP() (see bifpy_run's docstring for
@@ -730,7 +730,7 @@ contains
   ! plotting and restart information is to be written... [and]
   ! optionally... the computation to terminate". uzr_indices/uzr_values
   ! are a flattened (index, target value) pair list - the caller
-  ! (bifpy._worker) flattens a Python dict of {parameter_index:
+  ! (bifpy.auto._worker) flattens a Python dict of {parameter_index:
   ! value_or_list_of_values} into this shape itself, one entry per
   ! value regardless of how many parameters or values-per-parameter
   ! were in the original dict, since AUTO_CONSTANTS::INIT3
@@ -771,7 +771,7 @@ contains
   ! THL={11: 0.0} for excluding a periodic orbit's own period from
   ! that metric). thl_indices/thl_values are a flattened (parameter
   ! index, weight) pair list, one entry per key in the caller's
-  ! (bifpy._worker's) own Python dict - unlike IVUZR's own %VAR
+  ! (bifpy.auto._worker's) own Python dict - unlike IVUZR's own %VAR
   ! (an array, since one UZR parameter can have several target
   ! values), IVTHL's %VAR is a single scalar (auto/src/auto_constants.f90's
   ! own INDEXVAR type, not INDEXMVAR), matching THL's own simpler

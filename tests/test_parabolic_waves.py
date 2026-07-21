@@ -67,7 +67,7 @@ def _linear_reaction_stpnt(state, parameters, normalized_time):
     parameters[auto.WAVE_SPEED_INDEX - 1] = _WAVE_SPEED
     parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     # state is twice func's own length for this problem type - see
-    # bifpy._worker's own docstring - both halves are 0 here, matching
+    # bifpy.auto._worker's own docstring - both halves are 0 here, matching
     # the trivial (u, v) = (0, 0) equilibrium for every r.
     state[0] = 0.0
     state[1] = 0.0
@@ -103,7 +103,7 @@ def test_trivial_branch_eigenvalues_match_closed_form():
 
     for point in branch.points:
         r = point.parameters[0]
-        # func's own state is undoubled - see bifpy._worker's own
+        # func's own state is undoubled - see bifpy.auto._worker's own
         # docstring for the asymmetry between func and stpnt here
         assert len(point.state) == 1
         assert point.state[0] == 0.0

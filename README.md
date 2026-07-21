@@ -53,7 +53,7 @@ toolchain is required there regardless).
 ## Platform support
 
 bifpy runs every Auto-07p continuation in a dedicated subprocess (see
-`bifpy._process`'s own module docstring for why, and for the full
+`bifpy.auto._process`'s own module docstring for why, and for the full
 platform rationale summarised here). How that subprocess is started
 differs by platform:
 

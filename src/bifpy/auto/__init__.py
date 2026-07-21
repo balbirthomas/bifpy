@@ -31,8 +31,8 @@ always a 1-based index into Auto-07p's own PAR array, matching the
 Auto-07p manual's own numbering directly - unlike parameters/state/
 all_parameters themselves, which are plain, 0-based Python lists (so
 parameters[PERIOD_INDEX - 1], not parameters[PERIOD_INDEX]). See the
-CONVENTION comment atop bifpy._capi's reserved-index constants for
-why this is deliberate rather than an inconsistency.
+CONVENTION comment atop bifpy.auto._capi's reserved-index constants
+for why this is deliberate rather than an inconsistency.
 
 Example: continuing the algebraic equation f(u, p) = u**2 - p = 0 in p,
 
@@ -63,7 +63,7 @@ kind of continuation bifpy supports - one Python example per Auto-07p
 demo, by design (see examples/auto/README.md for the correspondence).
 """
 
-from bifpy._capi import (
+from bifpy.auto._capi import (
     HOMCONT_EQUILIBRIUM_STATE_INDEX,
     HOMCONT_ORBIT_LENGTH_INDEX,
     IPS_ALGEBRAIC_SYSTEM,
@@ -93,7 +93,7 @@ from bifpy._capi import (
     WAVE_SPEED_INDEX,
     WAVE_TRAIN_WAVELENGTH_INDEX,
 )
-from bifpy._process import AutoError, restart_continuation, run_continuation
+from bifpy.auto._process import AutoError, restart_continuation, run_continuation
 from bifpy.results import (
     BoundaryValueSolution,
     BoundaryValueSolutionTangent,

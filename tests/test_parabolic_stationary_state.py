@@ -10,7 +10,7 @@ computes a genuine, non-constant spatial profile directly: a solution
 of D*u_xx + f(u) = 0 (a standing, non-travelling stationary state)
 over a finite spatial domain [0, L], with boundary conditions supplied
 via bcnd (the same callback general boundary value problems use - see
-bifpy._worker's own docstring): auto/src/parabolic.f90's FNSP builds
+bifpy.auto._worker's own docstring): auto/src/parabolic.f90's FNSP builds
 exactly this ODE (no wave-speed term, unlike FNWS), reusing
 auto/src/toolboxbv.f90's own FNCSBV (the
 identical test-function dispatcher general BVP uses) for its fort.8/

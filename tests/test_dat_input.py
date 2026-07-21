@@ -2,7 +2,7 @@
 "dat" AUTO-constant - manual, "Starting Strategies", mechanism (ii)):
 supplying a cold start's whole starting-orbit shape directly, instead
 of computing it point by point in stpnt. See
-bifpy._parsing.write_dat_file and bifpy.auto.run_continuation's own
+bifpy.auto._parsing.write_dat_file and bifpy.auto.run_continuation's own
 docstrings for the exact mechanism (matching STPNUB,
 auto/src/toolboxbv.f90 - the routine that reads it back in).
 

@@ -66,7 +66,7 @@ platform - on Windows that in practice means a MinGW-family toolchain
 (e.g. MSYS2), since gfortran has no MSVC-based equivalent, and that
 same toolchain also provides GNU Make there. The library's own file
 extension also differs by platform (.so on Linux, .dylib on macOS,
-.dll on Windows - see bifpy._capi._library_path()); ctypes.CDLL loads
+.dll on Windows - see bifpy.auto._capi._library_path()); ctypes.CDLL loads
 each of these identically once the path is right.
 
 The macOS and Windows code paths above have only been exercised on
@@ -87,7 +87,7 @@ import shutil
 import sys
 import tempfile
 
-from bifpy import _capi, _parsing, _worker
+from bifpy.auto import _capi, _parsing, _worker
 
 
 def _multiprocessing_context():
@@ -120,7 +120,7 @@ def _run_process(process, output_dir):
             "bifpy could not send one of func/stpnt/pvls/bcnd/icnd/fopt "
             f"to its subprocess ({error}).\n"
             'On this platform, bifpy starts that subprocess with Python\'s '
-            '"spawn" method (see the bifpy._process module docstring), '
+            '"spawn" method (see the bifpy.auto._process module docstring), '
             "which requires every callback to be a plain, top-level "
             "function defined in an importable module - not a lambda, not "
             "a closure over local variables, and not a function defined "
@@ -145,12 +145,12 @@ _SUPPORTED_IPS_VALUES = (
 
 # The problem types restart_continuation supports. The first three
 # are also the ones run_continuation itself supports, split into two
-# unrelated restart-file formats (see bifpy._parsing.write_restart_record
+# unrelated restart-file formats (see bifpy.auto._parsing.write_restart_record
 # and write_periodic_orbit_restart_record, and bifpy_capi.f90's
 # bifpy_restart, which dispatches on this same split).
 # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS is different: restart-only,
 # with no run_continuation counterpart at all - see its own docstring
-# in bifpy._capi for why (auto/src/optimization.f90's own STPNPO
+# in bifpy.auto._capi for why (auto/src/optimization.f90's own STPNPO
 # always reads a restart file, never a cold start).
 _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
@@ -203,7 +203,7 @@ _DAT_FILENAME = "bifpy.dat"
 def _write_dat_input(dat, output_dir):
     """Writes run_continuation's own dat= parameter into output_dir,
     in whatever shape Auto-07p's STPNUB (auto/src/toolboxbv.f90)
-    expects to find it (see bifpy._parsing.write_dat_file), dispatching
+    expects to find it (see bifpy.auto._parsing.write_dat_file), dispatching
     on dat's own type - see run_continuation's own docstring for the
     three shapes accepted. Returns nothing; writes directly.
     """
@@ -221,7 +221,7 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
     """Raises ValueError if settings["jac"] (Auto-07p's own JAC
     AUTO-constant) is 1 or -1 while one of jac/bcnd_jac/icnd_jac/fopt_jac
     is missing for a routine the problem type actually uses - see
-    bifpy._worker's own module docstring for why each is only needed in
+    bifpy.auto._worker's own module docstring for why each is only needed in
     that case (Auto-07p's own FUNI/BCNI/ICNI/FOPI only ever call the
     corresponding user routine with a nonzero IJAC, expecting analytic
     derivatives back, when JAC != 0). fopt_required is passed by the
@@ -254,7 +254,7 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
             f'settings["jac"]={settings["jac"]!r} (Auto-07p\'s own JAC AUTO-constant) requires '
             f"analytic derivatives from every user routine this problem type actually uses, but "
             f"{', '.join(missing)} {'was' if len(missing) == 1 else 'were'} not supplied. See "
-            "bifpy._worker's own module docstring for each callback's convention."
+            "bifpy.auto._worker's own module docstring for each callback's convention."
         )
 
 
@@ -267,47 +267,47 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     results.
 
     func, stpnt, pvls, bcnd, icnd and fopt are plain Python functions
-    following the conventions documented in bifpy._worker - bcnd/icnd
+    following the conventions documented in bifpy.auto._worker - bcnd/icnd
     are only meaningful for a general boundary value problem
-    (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP or
-    bifpy._capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS), and fopt
+    (settings["ips"] == bifpy.auto._capi.IPS_GENERAL_BVP or
+    bifpy.auto._capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS), and fopt
     only for an optimization problem (settings["ips"] ==
-    bifpy._capi.IPS_OPTIMIZATION). On Linux these may be any callable
+    bifpy.auto._capi.IPS_OPTIMIZATION). On Linux these may be any callable
     (including a lambda or a Jupyter-notebook-cell function); on
     macOS/Windows each must be a plain, top-level function defined in
     an importable module - see this module's own docstring for why.
     settings is a dict with exactly the
-    fields of bifpy._capi.BifpySettings (settings["ips"] selects which
-    kind of problem this is - see bifpy._capi.IPS_*). icu is the list
+    fields of bifpy.auto._capi.BifpySettings (settings["ips"] selects which
+    kind of problem this is - see bifpy.auto._capi.IPS_*). icu is the list
     of parameter indices to continue in - always 1-based, matching
     Auto-07p's own PAR/ICP numbering (see the CONVENTION comment atop
-    bifpy._capi's reserved-index constants for why); subtract 1 from
+    bifpy.auto._capi's reserved-index constants for why); subtract 1 from
     an entry to index parameters/state/all_parameters with it.
 
-    uzr is Auto-07p's own UZR AUTO-constant - see bifpy._worker.run's
+    uzr is Auto-07p's own UZR AUTO-constant - see bifpy.auto._worker.run's
     own docstring for its convention. Points it labels get
     point_type == bifpy.results.PointType.USER_SPECIFIED_VALUE and
     point.is_labeled == True, the same as any other labeled point - no
     special handling needed to read them back.
 
     uzstop is Auto-07p's own separate UZSTOP AUTO-constant - see
-    bifpy._worker.run's own docstring for its convention (the same
+    bifpy.auto._worker.run's own docstring for its convention (the same
     {parameter_index: value_or_values} shape as uzr's own, but every
     entry always stops the run). Points it labels get the same
     PointType.USER_SPECIFIED_VALUE uzr's own do.
 
     ifixed/ipsi are only meaningful for HomCont
-    (settings["ips"] == bifpy._capi.IPS_HOMCONT) - see
-    bifpy._worker.run's own docstring for their conventions.
+    (settings["ips"] == bifpy.auto._capi.IPS_HOMCONT) - see
+    bifpy.auto._worker.run's own docstring for their conventions.
 
     dat is only meaningful for settings["ips"] ==
-    bifpy._capi.IPS_GENERAL_BVP or IPS_HOMCONT - Auto-07p's own "dat"
+    bifpy.auto._capi.IPS_GENERAL_BVP or IPS_HOMCONT - Auto-07p's own "dat"
     AUTO-constant (manual, "Starting Strategies", mechanism (ii)):
     supplies the whole starting orbit's own shape directly, instead of
     computing it point by point in stpnt. stpnt is still called in
     this case too (for parameter values only - Auto-07p itself
     discards whatever state it computes, in favor of dat's own data -
-    see bifpy._worker.run's own docstring), so a model already written
+    see bifpy.auto._worker.run's own docstring), so a model already written
     for a plain stpnt-only cold start needs no changes to also accept
     dat; state can simply be left untouched, or ignored, inside stpnt
     when dat is given. None (the default) means stpnt alone supplies
@@ -317,7 +317,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     - A path (str or os.PathLike): an existing file already in
       Auto-07p's own plain-text format (time, then that point's own
       state, one mesh point per line - see
-      bifpy._parsing.write_dat_file's own docstring for the exact
+      bifpy.auto._parsing.write_dat_file's own docstring for the exact
       format, and Auto-07p's manual for the convention this mirrors).
       Useful for reusing a real Auto-07p demo's own bundled .dat file
       verbatim (see examples/auto/data/mtn.dat) - the file's own bytes
@@ -346,7 +346,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
       convention).
 
     jac/bcnd_jac/icnd_jac/fopt_jac supply analytic derivatives for
-    func/bcnd/icnd/fopt respectively - see bifpy._worker's own module
+    func/bcnd/icnd/fopt respectively - see bifpy.auto._worker's own module
     docstring for the full callback conventions. Only meaningful when
     settings["jac"] (Auto-07p's own JAC AUTO-constant) is 1 or -1;
     settings["jac"]=0, the default, uses finite differencing throughout
@@ -354,11 +354,11 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     existed. When settings["jac"] is 1 or -1, jac itself is always
     required (func is always used); bcnd_jac/icnd_jac are additionally
     required whenever settings["nbc"]/settings["nint"] are positive, and
-    fopt_jac whenever settings["ips"] == bifpy._capi.IPS_OPTIMIZATION -
+    fopt_jac whenever settings["ips"] == bifpy.auto._capi.IPS_OPTIMIZATION -
     see the ValueError this function raises for a missing one.
 
     thl/thu are Auto-07p's own THL/THU AUTO-constants - see
-    bifpy._worker.run's own docstring for their conventions.
+    bifpy.auto._worker.run's own docstring for their conventions.
 
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
@@ -457,7 +457,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         # universal sense (see that type's own docstring for why, the
         # same reasoning HomoclinicOrbit already has over reusing
         # PeriodicOrbit) - unlike HomoclinicOrbit, its own tangent data
-        # is kept, needed for bifpy._process.restart_continuation.
+        # is kept, needed for bifpy.auto._process.restart_continuation.
         solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
             pathlib.Path(output_dir) / "fort.8"
         )
@@ -486,7 +486,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
 
 def _attach_fort9_data(result, output_dir, settings):
     """Parses fort.9 (Auto-07p writes one whenever settings["iid"] is
-    at least 1 - see bifpy._capi.BifpySettings.iid) and attaches its
+    at least 1 - see bifpy.auto._capi.BifpySettings.iid) and attaches its
     per-point eigenvalue, Floquet-multiplier or map-multiplier data to
     result (see
     bifpy.results.SolutionPoint.eigenvalues/.floquet_multipliers/.map_multipliers),
@@ -495,7 +495,7 @@ def _attach_fort9_data(result, output_dir, settings):
 
     Harmless, not just a fast path, when settings["iid"] was left at
     its default (0): fort.9 will not exist, and
-    bifpy._parsing.parse_fort9_eigenvalues/parse_fort9_floquet_multipliers
+    bifpy.auto._parsing.parse_fort9_eigenvalues/parse_fort9_floquet_multipliers
     both return {} for a missing file, so this ends up attaching
     nothing rather than raising.
 
@@ -569,7 +569,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     state IPS_PARABOLIC_WAVE_TRAIN needs) - does call it, to fill in
     exactly the new, extra state components; any changes it makes to
     parameters are silently discarded by Auto-07p itself. See
-    bifpy._worker.restart's own docstring for the full explanation -
+    bifpy.auto._worker.restart's own docstring for the full explanation -
     passing the model's own ordinary stpnt (the same one
     run_continuation would use) here is always safe, even where
     Auto-07p never calls it.
@@ -584,7 +584,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     continuing a locus for the first two problem types needs one more
     entry in icu than restart_point's own run used; a periodic-orbit
     locus needs the model's own period parameter
-    (bifpy._capi.PERIOD_INDEX) included explicitly
+    (bifpy.auto._capi.PERIOD_INDEX) included explicitly
     as a third entry, not left to be added automatically).
 
     restart_point must be a labeled bifpy.results.SolutionPoint (see
@@ -600,12 +600,12 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     matters.
 
     isw selects what kind of restart Auto-07p performs - see
-    bifpy._capi.ISW_SPECIAL_POINT_LOCUS (the default, for continuing a
+    bifpy.auto._capi.ISW_SPECIAL_POINT_LOCUS (the default, for continuing a
     locus of special points) and ISW_HOPF_TO_PERIODIC_ORBIT (for the
     Hopf branch-switch described below) for what each value means.
 
     uzr/uzstop are Auto-07p's own UZR/UZSTOP AUTO-constants - see
-    run_continuation's own docstring (and bifpy._worker.run's) for
+    run_continuation's own docstring (and bifpy.auto._worker.run's) for
     their conventions. ifixed/ipsi are only meaningful for HomCont -
     see the same docstrings.
 
@@ -707,7 +707,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
 
     bcnd/icnd follow the same convention as run_continuation's own -
     only meaningful for settings["ips"] ==
-    bifpy._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+    bifpy.auto._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
     required whenever the run being restarted from used them (a
     general-BVP restart re-evaluates the same boundary/integral
     conditions the original run did, so they must be supplied again
@@ -715,7 +715,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
 
     fopt follows the same convention as run_continuation's own - only
     meaningful for settings["ips"] ==
-    bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, the one
+    bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, the one
     problem type restart_continuation supports that run_continuation
     itself never can (see that constant's own docstring for why a
     cold start is impossible for it).
@@ -723,7 +723,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     jac/bcnd_jac/icnd_jac follow the same convention as
     run_continuation's own. fopt_jac also follows the same convention,
     but is required (when settings["jac"] is 1 or -1) whenever
-    settings["ips"] == bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
+    settings["ips"] == bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
     - the problem type fopt itself is required for here (see fopt's own
     docstring above for why that differs from run_continuation's own
     IPS_OPTIMIZATION check).
@@ -736,7 +736,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     Raises ValueError immediately, without starting a subprocess, if
     settings["ips"] is not a problem type restart_continuation
     currently supports, if restart_point is missing the tangent
-    data this needs (see bifpy._parsing.write_restart_record and
+    data this needs (see bifpy.auto._parsing.write_restart_record and
     write_periodic_orbit_restart_record), or if settings["jac"] is 1 or
     -1 while jac/bcnd_jac/icnd_jac/fopt_jac are missing wherever
     Auto-07p would actually need them (see above).
@@ -902,7 +902,7 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
                                 ifixed, ipsi, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
                                 thl, thu, uzstop):
     # See _run_in_subprocess above - identical reasoning, just driving
-    # bifpy._worker.restart instead of bifpy._worker.run.
+    # bifpy.auto._worker.restart instead of bifpy.auto._worker.run.
     sys.stdout.flush()
     sys.stderr.flush()
     with open(stdout_path, "w") as captured:

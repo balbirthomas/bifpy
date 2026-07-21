@@ -14,7 +14,7 @@ identical model/settings completely independently of bifpy.
 
 Restarting from an IPS_PARABOLIC_WAVES (IPS=11) Hopf point directly
 into IPS_PARABOLIC_WAVE_TRAIN (IPS=12, via ISW_HOPF_TO_PERIODIC_ORBIT)
-needs bifpy._worker.restart's own optional stpnt parameter, not a NULL
+needs bifpy.auto._worker.restart's own optional stpnt parameter, not a NULL
 pointer: real Auto-07p's own STPNT trampoline (called from
 auto/src/io.f90's READLB: "IF(NDM>NDMRD) THEN ! system is extended;
 call STPNT for extension") fills in exactly the new, extra state
@@ -24,7 +24,7 @@ the state dimension - IPS=12's own doubled (u, du/dxi) wave-ODE state
 restart record provides (NDMRD) - discarding any parameter changes
 STPNT makes. Passing a NULL stpnt pointer here crashes with a SIGSEGV,
 since Auto-07p's own dispatch calls it regardless. See
-bifpy._worker.restart's own docstring for the full explanation.
+bifpy.auto._worker.restart's own docstring for the full explanation.
 
 The model (ported directly from demos/wav/wav.f90, a real, working
 Auto-07p demo, here exercised with ILP=1 turned on for its own

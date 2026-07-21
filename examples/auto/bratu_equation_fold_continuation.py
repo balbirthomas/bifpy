@@ -9,7 +9,7 @@ general boundary value problems: models defined not just by an
 equation of motion (func, the same callback every other problem type
 bifpy supports also uses) but also by conditions the solution must
 satisfy at the two ends of its domain (bcnd, new to this problem
-type - see bifpy._worker's own docstring for its calling convention).
+type - see bifpy.auto._worker's own docstring for its calling convention).
 
 The model, Bratu's equation, is a classic nonlinear boundary value
 problem:

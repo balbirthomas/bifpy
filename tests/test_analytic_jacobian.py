@@ -1,6 +1,6 @@
 """End-to-end test of Auto-07p's own JAC=1 analytic-derivative
-support: the jac= callback in bifpy._worker, its trampoline's writes
-into Auto-07p's own DFDU/DFDP buffers, and bifpy._process's fail-fast
+support: the jac= callback in bifpy.auto._worker, its trampoline's writes
+into Auto-07p's own DFDU/DFDP buffers, and bifpy.auto._process's fail-fast
 validation when settings["jac"] requires a callback that was not
 supplied.
 
@@ -168,7 +168,7 @@ def test_analytic_jacobian_matches_finite_differencing():
 
 def test_missing_jac_callback_raises_before_starting_subprocess():
     """settings["jac"]=1 without a jac= callback must be rejected
-    immediately (bifpy._process._check_jac_callbacks), not silently
+    immediately (bifpy.auto._process._check_jac_callbacks), not silently
     left to hand Auto-07p's own Newton corrector uninitialized
     derivative memory.
     """

@@ -5,7 +5,7 @@ problem types bifpy supports.
 
 Optimization continues the extrema of an objective function (fopt - a
 new callback, unlike every problem type before it, see
-bifpy._worker's own docstring for its convention) subject to an
+bifpy.auto._worker's own docstring for its convention) subject to an
 algebraic constraint (func, unchanged) - Auto-07p tracks the
 objective's own value in its reserved PAR(10) (see
 bifpy.auto.OBJECTIVE_FUNCTION_INDEX) and reports a

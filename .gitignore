@@ -19,4 +19,4 @@ __pycache__/
 build/
 dist/
 .venv/
-src/bifpy/_lib/
+src/bifpy/auto/_lib/

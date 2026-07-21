@@ -4,7 +4,7 @@ Auto-07p's other way of starting one, automatically switching onto it
 from a previously-computed Hopf bifurcation point, which bifpy does
 not support yet - see auto/capi/bifpy_capi.f90), the mesh-based
 "normalized_time" convention in the model's stpnt callback, and the
-bifpy._parsing.parse_fort8/attach_periodic_orbits path that recovers a
+bifpy.auto._parsing.parse_fort8/attach_periodic_orbits path that recovers a
 labeled point's full orbit shape.
 
 The model is a standard textbook example of a stable limit cycle,
@@ -89,7 +89,7 @@ def test_periodic_orbit_continuation_follows_exact_circle():
         # the second, trailing continuation parameter, printed by
         # Auto-07p at the end of the fort.7 line rather than
         # alongside the first one, which a previous version of
-        # bifpy._parsing silently dropped entirely for exactly this
+        # bifpy.auto._parsing silently dropped entirely for exactly this
         # reason (an all-"nan" period column was observed in
         # examples/02_periodic_orbit_continuation.py's output, which
         # is what led to this being fixed).

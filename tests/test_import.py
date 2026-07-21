@@ -2,7 +2,7 @@
 correctly: the bifpy package imports, and the vendored Auto-07p engine
 was compiled and bundled as package data where bifpy expects it.
 
-Deliberately imports bifpy._capi directly, not bifpy.auto - this
+Deliberately imports bifpy.auto._capi directly, not bifpy.auto - this
 project's tests otherwise use only the public bifpy/bifpy.auto API.
 This test is a packaging/build sanity check (did the compiled Fortran
 library actually get bundled where bifpy expects it, before anything
@@ -14,7 +14,7 @@ either directly.
 
 import ctypes
 
-from bifpy import _capi
+from bifpy.auto import _capi
 import bifpy
 
 

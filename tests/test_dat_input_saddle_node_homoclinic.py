@@ -14,7 +14,7 @@ invented for this test) - see tests/data/mtn.dat (also copied,
 read-only, to examples/auto/data/mtn.dat for
 examples/auto/saddle_node_homoclinic_continuation.py, the corresponding
 demo port). Neither copy is ever modified: run_continuation's own dat=
-handling (bifpy._process._write_dat_input) only ever opens the given
+handling (bifpy.auto._process._write_dat_input) only ever opens the given
 path for reading, copying its bytes into a fresh per-run temporary
 directory - the file this test/example points at is never itself
 written to, and is additionally marked read-only on disk (chmod 444) as

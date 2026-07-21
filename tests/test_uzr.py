@@ -6,7 +6,7 @@ added here, not in its own file, since it needed no new
 Fortran/trampoline plumbing at all: auto/src/support.f90's INIT3
 builds UZSTOP's own effect by appending to the exact same internal
 IUZ/VUZ arrays UZR's own negative-index convention already produces,
-so bifpy._worker._flatten_uzr simply concatenates uzstop's own
+so bifpy.auto._worker._flatten_uzr simply concatenates uzstop's own
 entries (index negated) with uzr's own before ever building the
 ctypes arrays below - see its own docstring for the full reasoning.
 uzstop exists as its own bifpy parameter (rather than leaving this
@@ -27,7 +27,7 @@ Auto-07p's own AUTO_CONSTANTS::IVUZR - auto/capi/bifpy_capi.f90's own
 populate_ac_uzr has the full reasoning), and along the way surfaced a
 real, general workflow gap worth remembering: rebuilding
 auto/lib/libbifpy.so alone does not update the copy Python actually
-loads (src/bifpy/_lib/libbifpy.so) - the two must be kept in sync by
+loads (src/bifpy/auto/_lib/libbifpy.so) - the two must be kept in sync by
 hand (or via the real build step, setup.py's own BuildFortranLibrary)
 after every Fortran change, not just this one.
 

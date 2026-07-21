@@ -30,7 +30,7 @@ along its own manifold, exactly the defining property of a
 heteroclinic orbit.
 
 Unlike every HomCont test elsewhere in this project, this needs a
-pvls callback (bifpy._worker's own docstring - same signature as
+pvls callback (bifpy.auto._worker's own docstring - same signature as
 stpnt minus normalized_time), not just stpnt: the manual is explicit
 that IEQUIB=-1's own two equilibria are set via PVLS, not STPNT
 (auto/src/homcont.f90's own FBHO: "IF ((IEQUIB==0).OR.(IEQUIB==-1))

@@ -2,7 +2,7 @@
 result objects (see bifpy.results), and writes the one file format
 bifpy needs to hand back to Auto-07p rather than just read: a restart
 record, used to resume a continuation from a point a previous run
-already found (see bifpy._process.restart_continuation).
+already found (see bifpy.auto._process.restart_continuation).
 
 fort.7 is the text file Auto-07p writes describing the bifurcation
 diagram of a continuation run: one line per computed point, plus a
@@ -36,9 +36,9 @@ SolutionPoint (with its tangent, or its periodic_orbit.tangent,
 already populated), each writes a file Auto-07p's own restart
 mechanism (its "IRS" AUTO-constant) can read back in, to resume a
 continuation from exactly that point rather than starting cold - see
-bifpy._process.restart_continuation, the only caller that needs this.
+bifpy.auto._process.restart_continuation, the only caller that needs this.
 
-Nothing outside this module (and bifpy._process, which calls it)
+Nothing outside this module (and bifpy.auto._process, which calls it)
 needs to know anything about these files' text formats.
 
 Example:
@@ -53,7 +53,8 @@ import dataclasses
 import os
 import re
 
-from bifpy import _capi, results
+from bifpy import results
+from bifpy.auto import _capi
 
 
 def _parse_fortran_float(token):
@@ -167,7 +168,7 @@ def _point_type_for_code(type_code: int) -> results.PointType:
     LBTYPE recognises every code in _POINT_TYPE_BY_CODE directly, but
     also a further family of codes it does not enumerate explicitly:
     continuing the *locus* of a special point (for example, a curve of
-    folds in two parameters - see bifpy._process.restart_continuation)
+    folds in two parameters - see bifpy.auto._process.restart_continuation)
     tracks its own point types offset by a multiple of ten from the
     codes above - an END_POINT on such a locus is reported as code 29,
     not the ordinary 9, for instance. LBTYPE handles this by reducing
@@ -220,7 +221,7 @@ def _state_dimension(lines: list[str]) -> int:
     This deliberately does not try to count "U(n)"-looking column
     names in the header line, the way an earlier version of this
     function did: Auto-07p's IPLT setting (see
-    bifpy._capi.BifpySettings.iplt) can make the *solution measure*
+    bifpy.auto._capi.BifpySettings.iplt) can make the *solution measure*
     column - a single extra column, not a state column at all - be
     named "MAX U(n)" or similar, indistinguishable from a genuine
     state column by name alone, whenever IPLT selects one of the
@@ -298,7 +299,7 @@ def _parse_point_line(line: str, state_count: int, stability_is_evaluated: bool)
     label, the value of the first continuation parameter, the solution
     measure, one value per state column, and then the values of any
     remaining continuation parameters (there is more than one
-    whenever icu, the argument to bifpy._process.run_continuation,
+    whenever icu, the argument to bifpy.auto._process.run_continuation,
     has more than one entry - for example, continuing a periodic
     orbit's period alongside a model parameter). Auto-07p only ever
     prints the *first* continuation parameter's value right after the
@@ -549,7 +550,7 @@ def parse_fort8_periodic_orbits(path):
     value problem alike - all written by the same WRTBV8), but this
     function is specifically the PeriodicOrbit-constructing one: it
     reads each record's own period from its reserved PAR slot
-    (bifpy._capi.PERIOD_INDEX), which every problem type reusing it
+    (bifpy.auto._capi.PERIOD_INDEX), which every problem type reusing it
     (see attach_homoclinic_orbits) happens to always have populated,
     but a general boundary value problem is not required to - see
     parse_fort8_boundary_value_solutions instead for that one, which
@@ -583,7 +584,7 @@ def parse_fort8_periodic_orbits(path):
 def parse_fort8_optimality_orbits(path):
     """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
     for optimization-of-periodic-solutions continuations
-    (bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS), and returns a
+    (bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS), and returns a
     pair of dicts, both keyed by a labeled point's label (a whole
     number - see bifpy.results.SolutionPoint.label):
 
@@ -599,7 +600,7 @@ def parse_fort8_optimality_orbits(path):
 
     Reads each record's own period the same way parse_fort8_periodic_orbits
     does (this problem type's own AP%NPAR floor - see
-    bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring
+    bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring
     - already guarantees PERIOD_INDEX is populated) - the only real
     difference from that function is which bifpy.results type each
     record gets wrapped into, since OptimalityOrbit.state is twice as
@@ -640,7 +641,7 @@ def parse_fort8_optimality_orbits(path):
 def parse_fort8_boundary_value_solutions(path):
     """Reads an Auto-07p fort.8 file, in the format Auto-07p writes
     for a general boundary value problem
-    (bifpy._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
+    (bifpy.auto._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS)
     - the exact same format parse_fort8_periodic_orbits reads (see its
     own docstring for why this is nonetheless a separate function) -
     and returns a pair of dicts, both keyed by a labeled point's label
@@ -721,7 +722,7 @@ def attach_optimality_orbits(continuation_result, orbits_by_label, all_parameter
     for every label those dicts actually have data for.
 
     The tangent data on each orbit is kept, not dropped, the same way
-    attach_boundary_value_solutions keeps it - bifpy._process.
+    attach_boundary_value_solutions keeps it - bifpy.auto._process.
     restart_continuation needs it to restart from a located extremum
     at all (in particular, for Auto-07p's own branch-switching onto
     the family with nonzero adjoint variables - see
@@ -763,7 +764,7 @@ def attach_homoclinic_orbits(continuation_result, orbits_by_label, all_parameter
     have data for.
 
     The tangent data on each orbit is kept, not dropped, the same way
-    attach_boundary_value_solutions keeps it - bifpy._process.
+    attach_boundary_value_solutions keeps it - bifpy.auto._process.
     restart_continuation needs it for a HomCont restart the same way
     it needs PeriodicOrbit.tangent for a periodic-orbit one.
 
@@ -815,7 +816,7 @@ def attach_boundary_value_solutions(continuation_result, solutions_by_label, all
     actually have data for.
 
     Unlike attach_homoclinic_orbits, the tangent data on each solution
-    is kept, not dropped - bifpy._process.restart_continuation needs
+    is kept, not dropped - bifpy.auto._process.restart_continuation needs
     it for a general-BVP restart the same way it needs
     PeriodicOrbit.tangent for a periodic-orbit one.
 
@@ -1058,12 +1059,12 @@ def write_restart_record(point, ips, path):
     continuation. Raises ValueError if either is None.
 
     ips is the Auto-07p problem type point belongs to
-    (bifpy._capi.IPS_ALGEBRAIC_SYSTEM or IPS_EQUILIBRIUM - the only
+    (bifpy.auto._capi.IPS_ALGEBRAIC_SYSTEM or IPS_EQUILIBRIUM - the only
     two problem types that share this file format).
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart_continuation, the only caller that needs
     this function: it always writes to a fresh temporary directory's
     fort.3, the file Auto-07p's own restart mechanism reads from by
     default.
@@ -1175,7 +1176,7 @@ def write_periodic_orbit_restart_record(point, ips, path):
     for a labeled point of a periodic-orbit continuation - matching
     WRTBV8 field-for-field. See tests/test_restart_continuation.py for
     an end-to-end check against a known closed-form fold-of-periodic-
-    orbits locus (bifpy._process.restart_continuation's own docstring
+    orbits locus (bifpy.auto._process.restart_continuation's own docstring
     explains why periodic-orbit restarts need two calls).
 
     Unlike write_restart_record's format, the tangent data here is not
@@ -1200,11 +1201,11 @@ def write_periodic_orbit_restart_record(point, ips, path):
     ValueError if any is None.
 
     ips is the Auto-07p problem type point belongs to
-    (bifpy._capi.IPS_PERIODIC_ORBIT).
+    (bifpy.auto._capi.IPS_PERIODIC_ORBIT).
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart_continuation, the only caller that needs
     this function.
     """
     orbit = point.periodic_orbit
@@ -1251,11 +1252,11 @@ def write_optimality_orbit_restart_record(point, ips, path):
     continuation. Raises ValueError if any is None.
 
     ips is the Auto-07p problem type point belongs to
-    (bifpy._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS).
+    (bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS).
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart_continuation, the only caller that needs
     this function.
     """
     orbit = point.optimality_orbit
@@ -1298,12 +1299,12 @@ def write_boundary_value_solution_restart_record(point, ips, path):
     ValueError if any is None.
 
     ips is the Auto-07p problem type point belongs to
-    (bifpy._capi.IPS_GENERAL_BVP or
+    (bifpy.auto._capi.IPS_GENERAL_BVP or
     IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS).
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart_continuation, the only caller that needs
     this function.
     """
     orbit = point.boundary_value_solution
@@ -1343,11 +1344,11 @@ def write_homoclinic_orbit_restart_record(point, ips, path):
     if any is None.
 
     ips is the Auto-07p problem type point belongs to
-    (bifpy._capi.IPS_HOMCONT).
+    (bifpy.auto._capi.IPS_HOMCONT).
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart_continuation, the only caller that needs
     this function.
     """
     orbit = point.homoclinic_orbit
@@ -1589,7 +1590,7 @@ def parse_fort9_eigenvalues(path):
     Auto-07p internally uses to test their stability against the unit
     circle - see maps.f90's PVLSDS, specifically EVV(:)=EXP(EV(:))
     right before the PRINTEIG call - so no further conversion is
-    needed on bifpy's side). bifpy._process._attach_fort9_data calls
+    needed on bifpy's side). bifpy.auto._process._attach_fort9_data calls
     this same function for both problem types, attaching the result to
     SolutionPoint.eigenvalues for equilibria and
     SolutionPoint.map_multipliers for maps.
@@ -1628,7 +1629,7 @@ def attach_fort9_data(
     eigenvalues_by_point/floquet_multipliers_by_point/map_multipliers_by_point
     (see parse_fort9_eigenvalues/parse_fort9_floquet_multipliers, both
     of which also supply map_multipliers_by_point - see
-    bifpy._process._attach_fort9_data, which reuses
+    bifpy.auto._process._attach_fort9_data, which reuses
     parse_fort9_eigenvalues for maps since Auto-07p writes the same
     "Eigenvalue" fort.9 blocks for both problem types), keyed by each
     point's own (branch_number, point_number) - for every point those
@@ -1640,7 +1641,7 @@ def attach_fort9_data(
     never has Floquet or map multipliers; a periodic-orbit continuation
     never has eigenvalues or map multipliers; a map continuation never
     has eigenvalues or Floquet multipliers), so
-    bifpy._process.run_continuation and restart_continuation only ever
+    bifpy.auto._process.run_continuation and restart_continuation only ever
     pass the one that applies.
 
     continuation_result and the dicts are left unmodified - bifpy.results
@@ -1676,7 +1677,7 @@ def attach_fort9_data(
 
 def write_dat_file(normalized_time, state, path):
     """Writes a plain-text starting-orbit data file for Auto-07p's own
-    "dat" AUTO-constant to read (bifpy._process.run_continuation's own
+    "dat" AUTO-constant to read (bifpy.auto._process.run_continuation's own
     dat= parameter), matching STPNUB (auto/src/toolboxbv.f90), the
     routine that reads it back in.
 
@@ -1699,7 +1700,7 @@ def write_dat_file(normalized_time, state, path):
     sequence of that point's own state values, ndim long. Passing an
     orbit object's own .normalized_time/.state attributes directly
     (rather than unpacking them) is exactly what
-    bifpy._process.run_continuation's own dat= parameter does when
+    bifpy.auto._process.run_continuation's own dat= parameter does when
     given such an object.
 
     path is the filesystem path to write to (a string or a

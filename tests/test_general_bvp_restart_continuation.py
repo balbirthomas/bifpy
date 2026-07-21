@@ -5,7 +5,7 @@ equilibrium and periodic-orbit continuations in
 tests/test_restart_continuation.py, now extended to general BVP.
 
 This did not work out of the box, and needed two real, distinct fixes
-along the way (both in bifpy._process/_parsing, not in this test's own
+along the way (both in bifpy.auto._process/_parsing, not in this test's own
 model):
 
   - restart_continuation itself never exposed bcnd/icnd/fopt-style
@@ -15,7 +15,7 @@ model):
     bifpy to remember them from), so bcnd/icnd were added to
     restart_continuation's own signature (fopt was already added for
     IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own restart-only support).
-  - bifpy._parsing.parse_fort8_periodic_orbits could not be reused
+  - bifpy.auto._parsing.parse_fort8_periodic_orbits could not be reused
     as-is for a general BVP's own fort.8 (in the identical WRTBV8
     format IPS_PERIODIC_ORBIT's own is) the way it already was for
     IPS_HOMCONT: it unconditionally reads each record's own "period"

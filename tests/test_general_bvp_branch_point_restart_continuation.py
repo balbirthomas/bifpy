@@ -35,7 +35,7 @@ fold-of-BVP case:
    `SIGSEGV` inside the GC's own object-graph traversal, invoked
    opportunistically mid-bytecode while a ctypes callback several
    Fortran stack frames deep is executing - unrelated to any Auto-07p
-   or bifpy numerical bug). `bifpy._worker`'s own `run`/`restart` entry
+   or bifpy numerical bug). `bifpy.auto._worker`'s own `run`/`restart` entry
    points disable the garbage collector for the (short-lived,
    single-run) subprocess's own lifetime to prevent this - safe, not a
    workaround with a real downside, since whatever the GC would have

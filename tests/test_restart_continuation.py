@@ -1,6 +1,6 @@
 """End-to-end test of the restart continuation path: writing a
 from-scratch (never copied) Auto-07p restart record via
-bifpy._parsing.write_restart_record, the bind(c) shim's bifpy_restart
+bifpy.auto._parsing.write_restart_record, the bind(c) shim's bifpy_restart
 subroutine (auto/capi/bifpy_capi.f90) driving Auto-07p's own IRS
 restart mechanism, and bifpy.auto.restart_continuation tying it
 together - continuing the *locus* of a special point in two

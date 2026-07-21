@@ -1,9 +1,9 @@
 """The code that actually drives Auto-07p, run only inside the
-subprocess started by bifpy._process.run_continuation or
-bifpy._process.restart_continuation - never in the process bifpy's
-caller is running in (see bifpy._capi for why).
+subprocess started by bifpy.auto._process.run_continuation or
+bifpy.auto._process.restart_continuation - never in the process bifpy's
+caller is running in (see bifpy.auto._capi for why).
 
-Two entry points are provided, mirroring bifpy._process's own two
+Two entry points are provided, mirroring bifpy.auto._process's own two
 functions and bifpy_capi.f90's two bind(c) subroutines: run(), a cold
 start, and restart(), which resumes from a point a previous run
 already found (see restart()'s own docstring - in particular, no
@@ -15,7 +15,7 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
 
     func(state, parameters) -> equations
         state and parameters are numpy arrays (parameters always has
-        length bifpy._capi.NPARX, regardless of how many of them the
+        length bifpy.auto._capi.NPARX, regardless of how many of them the
         model actually uses). Returns (or is any sequence convertible
         to) the values of the model's equations, evaluated at state
         and parameters - one value per state variable.
@@ -30,9 +30,9 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         normalized_time sweeping from 0 to 1 across one full period -
         state should be set to a guess of the orbit's shape at that
         point in its cycle, and parameters[10] (Auto-07p's reserved
-        slot for the period - see bifpy._capi.PERIOD_INDEX)
+        slot for the period - see bifpy.auto._capi.PERIOD_INDEX)
         should be set to a guess of the period itself. For a
-        parabolic-wave problem (bifpy._capi.IPS_PARABOLIC_WAVES),
+        parabolic-wave problem (bifpy.auto._capi.IPS_PARABOLIC_WAVES),
         state is twice the length func's own is: Auto-07p internally
         builds the travelling-wave ODE associated with the model
         (state, and its own derivative with respect to the wave's own
@@ -49,7 +49,7 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
 
     bcnd(state_at_left, state_at_right, parameters) -> boundary_residuals
         Only used for a general boundary value problem
-        (bifpy._capi.IPS_GENERAL_BVP). state_at_left/state_at_right
+        (bifpy.auto._capi.IPS_GENERAL_BVP). state_at_left/state_at_right
         are the state at the two ends of the domain (t=0 and t=1);
         return one residual per boundary condition (settings["nbc"]
         of them), each driven to zero the same way func's own
@@ -92,11 +92,11 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         does not use it, only tangent_at_previous_step.
 
     fopt(state, parameters) -> objective_value
-        Only used for an optimization problem (bifpy._capi.IPS_OPTIMIZATION).
+        Only used for an optimization problem (bifpy.auto._capi.IPS_OPTIMIZATION).
         Returns a single number, the objective function's own value at
         state and parameters - Auto-07p continues this value itself
         (in parameters[9], its own reserved slot - see
-        bifpy._capi.OBJECTIVE_FUNCTION_INDEX) and
+        bifpy.auto._capi.OBJECTIVE_FUNCTION_INDEX) and
         reports a fold in it as an extremum of the objective. state
         here has the same length func's own state does (the model's
         true, undecorated state) - a real asymmetry worth knowing
@@ -168,7 +168,7 @@ them:
 settings["jac"]=1 requires every one of these that its problem type
 actually uses (jac always; bcnd_jac/icnd_jac/fopt_jac only when
 settings["nbc"]/settings["nint"] are positive, or the problem type is
-IPS_OPTIMIZATION, respectively) - bifpy._process.run_continuation and
+IPS_OPTIMIZATION, respectively) - bifpy.auto._process.run_continuation and
 restart_continuation check this before ever starting a subprocess (see
 their own docstrings), so a missing one is reported immediately and
 clearly rather than as uninitialized derivative data silently reaching
@@ -187,7 +187,7 @@ import gc
 
 import numpy as np
 
-from bifpy import _capi
+from bifpy.auto import _capi
 
 
 def _as_array(pointer, length):
@@ -406,27 +406,27 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
-    dedicated to this one run - see bifpy._process.run_continuation.
+    dedicated to this one run - see bifpy.auto._process.run_continuation.
 
     func and stpnt are required and follow the conventions documented
     in this module's docstring. settings is a dict with exactly the
-    fields of bifpy._capi.BifpySettings (in particular, settings["ips"]
-    selects which kind of problem this is - see bifpy._capi.IPS_*).
+    fields of bifpy.auto._capi.BifpySettings (in particular, settings["ips"]
+    selects which kind of problem this is - see bifpy.auto._capi.IPS_*).
     icu is the list of parameter indices to continue in, the first
     being the active (primary) continuation parameter. Always
     1-based, matching Auto-07p's own PAR/ICP numbering directly (not
     an index into any 0-based, model-relative list of just this
     model's own parameters) - see the CONVENTION comment at the top
-    of bifpy._capi's reserved-index constants for why, and subtract 1
+    of bifpy.auto._capi's reserved-index constants for why, and subtract 1
     from any entry to index parameters/state/all_parameters with it
     directly.
 
     bcnd/icnd are only meaningful for a general boundary value problem
-    (settings["ips"] == bifpy._capi.IPS_GENERAL_BVP) with
+    (settings["ips"] == bifpy.auto._capi.IPS_GENERAL_BVP) with
     settings["nbc"]/settings["nint"] greater than 0 respectively - see
     this module's own docstring for their conventions. fopt is only
     meaningful for an optimization problem (settings["ips"] ==
-    bifpy._capi.IPS_OPTIMIZATION) - also see this module's own
+    bifpy.auto._capi.IPS_OPTIMIZATION) - also see this module's own
     docstring. Any of the three left as None (Auto-07p never calls it)
     otherwise.
 
@@ -463,7 +463,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     _flatten_uzr's own docstring).
 
     ifixed/ipsi are only meaningful for HomCont (settings["ips"] ==
-    bifpy._capi.IPS_HOMCONT) - Auto-07p's own IFIXED/IPSI AUTO-
+    bifpy.auto._capi.IPS_HOMCONT) - Auto-07p's own IFIXED/IPSI AUTO-
     constants (see the manual's HomCont chapter): optional lists of
     test-function indices (auto/src/homcont.f90's own PSIHO test
     functions). ifixed names extra defining conditions to hold fixed
@@ -488,13 +488,13 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     parameters/state variables respectively in the pseudo-arclength
     stepsize metric (every entry defaults to a weight of 1.0; an entry
     here overrides just that one). thl is {parameter_index: weight} -
-    for example, thl={bifpy._capi.PERIOD_INDEX: 0.0}, the manual's own
+    for example, thl={bifpy.auto._capi.PERIOD_INDEX: 0.0}, the manual's own
     recommended setting for periodic-orbit continuation, to keep a
     periodic orbit's own period from dominating the stepsize metric
     and limiting how large a step can be taken near an orbit of
     infinite period. thu is {state_index: weight}, 0-indexed like
     state itself (not 1-based the way thl's own parameter_index is -
-    see the CONVENTION comment atop bifpy._capi's reserved-index
+    see the CONVENTION comment atop bifpy.auto._capi's reserved-index
     constants for why parameter indices are 1-based elsewhere in this
     module; state indices never have been). None (the default, for
     both) means every weight stays at Auto-07p's own default of 1.0,
@@ -510,12 +510,12 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     "dat" AUTO-constant - see bifpy_run's own comment in
     auto/capi/bifpy_capi.f90). If True, the caller must already have
     written a starting-orbit data file named "bifpy.dat" into the
-    current working directory (see bifpy._parsing.write_dat_file) -
+    current working directory (see bifpy.auto._parsing.write_dat_file) -
     stpnt is still called as usual (for parameter values; whatever
     state it computes is discarded in favor of the file's own data,
     Auto-07p's own real behavior, not bifpy's). False (the default)
     means stpnt alone supplies the whole starting orbit, as for every
-    problem type before this one. bifpy._process.run_continuation is
+    problem type before this one. bifpy.auto._process.run_continuation is
     the only caller that should ever need this directly - it decides
     use_dat and writes the file itself from its own dat= parameter,
     in the parent process, before this function's own subprocess ever
@@ -523,7 +523,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run - in practice, this should not happen, since
-    bifpy._process.run_continuation validates settings["ips"] before
+    bifpy.auto._process.run_continuation validates settings["ips"] before
     ever starting the subprocess that calls this function.
     """
     # Auto-07p's own general boundary value problem machinery can call
@@ -602,7 +602,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     found (Auto-07p's own "IRS" restart mechanism), rather than
     starting cold from a stpnt callback - see run() above for that.
     Must only be called inside a subprocess dedicated to this one run
-    - see bifpy._process.restart_continuation, the only caller that
+    - see bifpy.auto._process.restart_continuation, the only caller that
     should ever need this function directly.
 
     func is required and follows the same convention as run()'s.
@@ -610,7 +610,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     stpnt is optional and, for most restarts, genuinely never called:
     Auto-07p reads the starting point back from a restart file (fort.3
     in the current working directory, which the caller must already
-    have written - see bifpy._parsing.write_restart_record) instead.
+    have written - see bifpy.auto._parsing.write_restart_record) instead.
     But there is one real exception (auto/src/io.f90's own READLB:
     "IF(NDM>NDMRD) THEN ! system is extended; call STPNT for
     extension"): when a restart's own target system has a genuinely
@@ -640,7 +640,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     settings and icu follow the same convention as run()'s. irs is the
     label to restart from (must match a label already present in
     fort.3). isw selects what kind of restart Auto-07p performs (see
-    bifpy._capi.ISW_SPECIAL_POINT_LOCUS for the most common case).
+    bifpy.auto._capi.ISW_SPECIAL_POINT_LOCUS for the most common case).
 
     uzr/uzstop/ifixed/ipsi follow the same conventions as run()'s own.
 
@@ -652,7 +652,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run for a reason other than Auto-07p's own
     AUTOSTOP error path (in practice, this should not happen, since
-    bifpy._process.restart_continuation validates settings["ips"]
+    bifpy.auto._process.restart_continuation validates settings["ips"]
     itself before ever starting the subprocess that calls this
     function).
     """

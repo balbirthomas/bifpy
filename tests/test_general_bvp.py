@@ -11,7 +11,7 @@ the demo correspondence), written as a first-order system:
     v'(x) = -lambda * exp(u(x))
 
 with boundary conditions u(0) = 0, u(1) = 0 supplied via a bcnd
-callback (see bifpy._worker's own docstring for its convention) - the
+callback (see bifpy.auto._worker's own docstring for its convention) - the
 new callback this problem type needs, unlike every problem type bifpy
 supported before it.
 

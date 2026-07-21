@@ -31,4 +31,4 @@ where = ["src"]
 # platform-specific BUILT_LIBRARY name, and auto/Makefile's SOEXT) -
 # listed explicitly for all three rather than a single "_lib/*" glob,
 # so an unexpected stray file in _lib/ is not silently packaged too.
-bifpy = ["_lib/*.so", "_lib/*.dylib", "_lib/*.dll"]
+"bifpy.auto" = ["_lib/*.so", "_lib/*.dylib", "_lib/*.dll"]

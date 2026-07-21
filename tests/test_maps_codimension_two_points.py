@@ -4,7 +4,7 @@ FOLD_FLIP, FOLD_TORUS, FLIP_TORUS, TORUS_TORUS, and the four strong resonances
 dynamical systems (IPS_MAP), unlike tests/test_codimension_two_points.py's
 own four (CUSP, GENERALIZED_HOPF, ZERO_HOPF, BOGDANOV_TAKENS), which
 are all for equilibria of ODEs. No code changes needed here either -
-bifpy._parsing._POINT_TYPE_BY_CODE already mapped every one of these
+bifpy.auto._parsing._POINT_TYPE_BY_CODE already mapped every one of these
 raw Auto-07p codes correctly; this file is purely verification.
 
 Each combines two of tests/test_maps_fold_and_torus_loci.py's own

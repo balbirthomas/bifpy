@@ -11,7 +11,7 @@ IPS_OPTIMIZATION, Auto-07p's problem type for continuing the extrema
 of an objective function.
 
 Optimization introduces one new callback beyond func and stpnt: fopt
-(the objective function itself, see bifpy._worker's own docstring for
+(the objective function itself, see bifpy.auto._worker's own docstring for
 its convention) - func still just defines an algebraic constraint the
 state and parameters must satisfy, exactly the way
 algebraic_continuation.py's own func does. Auto-07p tracks the

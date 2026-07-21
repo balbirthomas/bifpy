@@ -51,7 +51,7 @@ underlying ODE is exactly linear, so no other real p1 lets Newton's
 method reduce the residual - continuing p2 never needs to move p1 away
 from the eigenvalue it started at).
 
-This test also directly confirms what bifpy._parsing reports as a
+This test also directly confirms what bifpy.auto._parsing reports as a
 general-BVP point's own `state` field: it is fort.7's own "MAX U(i)"
 column value for each state component independently - the maximum of
 |U(i)| over the whole mesh - not the state at any single physical

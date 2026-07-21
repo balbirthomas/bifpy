@@ -1,14 +1,14 @@
-"""Regression tests for bifpy._process's own choice of multiprocessing
+"""Regression tests for bifpy.auto._process's own choice of multiprocessing
 start method: "fork" on Linux, "spawn" everywhere else (macOS,
-Windows) - see bifpy._process's own module docstring for the full
+Windows) - see bifpy.auto._process's own module docstring for the full
 platform rationale. This machine is Linux, so the "spawn" behaviour
 intended for macOS/Windows is exercised here by directly forcing
-bifpy._process._multiprocessing_context to return a spawn context,
+bifpy.auto._process._multiprocessing_context to return a spawn context,
 rather than by actually running on a different platform - "spawn"
 itself is available on Linux too (just not bifpy's default there), so
 this is a real, not simulated, exercise of that code path.
 
-Deliberately imports bifpy._process directly throughout, not
+Deliberately imports bifpy.auto._process directly throughout, not
 bifpy.auto - this project's tests otherwise use only the public
 bifpy/bifpy.auto API. fork vs. spawn is genuinely unobservable through
 the public API alone - run_continuation returns byte-identical results
@@ -24,7 +24,7 @@ import tempfile
 
 import pytest
 
-from bifpy import _capi, _process
+from bifpy.auto import _capi, _process
 
 
 def _func(state, parameters):

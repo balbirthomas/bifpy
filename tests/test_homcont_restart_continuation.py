@@ -24,7 +24,7 @@ is already numerically delicate at ds=0.1/dsmax=0.5 in real, unpatched
 Auto-07p too, not a bifpy limitation). The restarted run's own points
 are checked against the same closed form used for the very first
 point, confirming the restart file round-trip
-(bifpy._parsing.write_homoclinic_orbit_restart_record, reading back
+(bifpy.auto._parsing.write_homoclinic_orbit_restart_record, reading back
 HomoclinicOrbit.tangent) produces a genuinely continued, not merely
 re-read, orbit family.
 """

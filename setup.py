@@ -37,7 +37,7 @@ else:
     _LIBRARY_NAME = "libbifpy.so"
 
 BUILT_LIBRARY = AUTO_DIR / "lib" / _LIBRARY_NAME
-PACKAGE_LIBRARY_DIR = PROJECT_ROOT / "src" / "bifpy" / "_lib"
+PACKAGE_LIBRARY_DIR = PROJECT_ROOT / "src" / "bifpy" / "auto" / "_lib"
 
 
 class BuildFortranLibrary(build_py):

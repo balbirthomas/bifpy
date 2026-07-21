@@ -1,6 +1,6 @@
 """End-to-end test of codimension-2 point detection: bifpy.auto.PointType
 already defines BOGDANOV_TAKENS, CUSP, ZERO_HOPF and GENERALIZED_HOPF,
-and bifpy._parsing's ITP-code table (_POINT_TYPE_BY_CODE) already maps
+and bifpy.auto._parsing's ITP-code table (_POINT_TYPE_BY_CODE) already maps
 Auto-07p's own raw codes for all of them, and the underlying mechanism
 needs no new code at all - four hand-built, standard textbook normal
 forms are enough to trigger all four, each cross-checked directly

@@ -1,4 +1,4 @@
-"""Regression test confirming bifpy._parsing.parse_fort7 correctly
+"""Regression test confirming bifpy.auto._parsing.parse_fort7 correctly
 separates points into different SolutionBranch objects, one per branch
 Auto-07p itself reports, rather than lumping every computed point into
 a single SolutionBranch regardless of which branch it belongs to.

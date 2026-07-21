@@ -44,7 +44,7 @@ approximately 4.6692.
 Because settings["ilp"]/settings["mxbf"] direct Auto-07p to detect and
 automatically follow bifurcating families it discovers (mxbf is
 always enabled - not currently an exposed setting - see
-bifpy._capi.BifpySettings), a single run_continuation call below
+bifpy.auto._capi.BifpySettings), a single run_continuation call below
 returns *two* branches: the trivial fixed point's own family (where
 the transcritical bifurcation is found), and the nontrivial family
 Auto-07p automatically switches onto there (where the period-doubling

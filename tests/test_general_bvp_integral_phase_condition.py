@@ -1,6 +1,6 @@
 """End-to-end test of a genuine integral phase condition via icnd's
 own state_at_previous_step/tangent_at_previous_step arguments
-(bifpy._worker's _make_icnd_trampoline, extended from icnd(state,
+(bifpy.auto._worker's _make_icnd_trampoline, extended from icnd(state,
 parameters) to icnd(state, state_at_previous_step, tangent,
 tangent_at_previous_step, parameters) to expose Auto-07p's own
 UOLD/UDOT/UPOLD - see auto/src/interfaces.f90's ICNI signature and

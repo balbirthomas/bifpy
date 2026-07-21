@@ -1,7 +1,7 @@
 """End-to-end test of the algebraic-system continuation path: the
 bind(c) shim in auto/capi/bifpy_capi.f90, the Python callback
-trampolines in bifpy._worker, the subprocess isolation in
-bifpy._process, and the fort.7 parser in bifpy._parsing, driving
+trampolines in bifpy.auto._worker, the subprocess isolation in
+bifpy.auto._process, and the fort.7 parser in bifpy.auto._parsing, driving
 Auto-07p's actual continuation algorithm on a model with a known
 analytic solution.
 

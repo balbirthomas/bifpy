@@ -53,7 +53,7 @@ without a phase condition (translation invariance in time makes the
 periodicity-only linearization singular) - Auto-07p's own native
 IPS_PERIODIC_ORBIT machinery adds an integral phase condition
 internally; bifpy's own icnd callback can also build a genuine one
-directly (see bifpy._worker's own module docstring for
+directly (see bifpy.auto._worker's own module docstring for
 state_at_previous_step/tangent_at_previous_step), but this test
 instead uses a simpler boundary residual anchoring the phase directly
 (y(0) = 0, valid since the exact solution's own phase is known exactly
