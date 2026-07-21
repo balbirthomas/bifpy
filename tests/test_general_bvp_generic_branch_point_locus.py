@@ -9,53 +9,38 @@ tests/test_general_bvp_branch_point_restart_continuation.py (one
 additional free parameter, auto-appended by Auto-07p itself - no
 manual index computation needed).
 
-No real Auto-07p demo uses ISW=3 at all (confirmed by grepping every
-demo's own constants files directly) - not even sspg itself, despite
+No real Auto-07p demo uses ISW=3 at all - not even sspg itself, despite
 being named "BPCONT for NON-GENERIC non-periodic BVP" (its own name
 says which case it is). This test reuses sspg's own model anyway
 (closed form already independently derived in
 tests/test_general_bvp_branch_point_restart_continuation.py's own
 docstring: s = m/(1-exp(-m))) - even though sspg is itself a symmetric
-problem, using the more general ISW=3 formulation on it should give
-the mathematically identical answer, just via a differently-shaped
+problem, using the more general ISW=3 formulation on it gives the
+mathematically identical answer, just via a differently-shaped
 extended system (one genuine extra free parameter that a symmetric
-model doesn't actually need, expected to converge to a degenerate
-value) - and it does, confirmed below, matching the closed form to
-~1e-9.
+model doesn't actually need, converging to a degenerate value),
+matching the closed form to ~1e-9.
 
-**A real, gdb/valgrind-confirmed bifpy bug found and fixed along the
-way - not an Auto-07p bug, confirmed by cross-checking against the
-real installed Auto-07p directly**: ISW=3's own extended system (unlike
-ISW=2's) requires the *caller* to explicitly name, in icu, the index of
-one of Auto-07p's own auto-appended internal parameters (its own
-"b" - auto/src/toolboxbv.f90's INITBVP: `ICP(NXP+2)=NPAR+2*NXP+NDIM+1`
-for the non-generic case; the generic case needs the caller to supply
-this index itself, since Auto-07p does not auto-append it there). This
-formula uses NPAR directly - and bifpy's own `build_autoparameters`
-silently widens `ap%npar` to `max(maxval(icu), settings["npar"])`
-*before* Auto-07p's own INITBVP ever runs. A first attempt here picked
-`icu`'s own "b" index by hand-computing the formula against the
-`settings["npar"]` *value passed in* (40) - but since that same `icu`
-entry (45) was itself larger than 40, bifpy's own auto-widening bumped
-the *actual* `ap%npar` Auto-07p used to 45, so INITBVP computed a
-*different* "b" index (50, using the widened 45) than the one named in
-`icu` (45, computed against the un-widened 40) - a genuine mismatch,
-confirmed with a live `valgrind` backtrace to be an actual out-of-bounds
-write (`Invalid write of size 8, 0 bytes after a 392-byte block`,
-inside real Auto-07p's own `READBV`/`STPNBV1`, called from `STPNBBP`),
-not merely a wrong numeric answer - it corrupted memory silently and
-only crashed later (confirmed separately with `gdb`: a `SIGSEGV` deep
-inside CPython's own shutdown-time garbage collection, walking a
-tuple whose memory had been stomped on). Cross-checked directly
-against the real installed Auto-07p running the identical two-stage
-restart (which does *not* auto-widen NPAR from a text constants file
-the way bifpy does) - it reproduces the exact same numbers as bifpy's
-own *correct* usage below, confirming this is a genuine bifpy-side
-footgun in `build_autoparameters`'s own npar-widening convenience
-feature, not an Auto-07p bug: **fixed here by choosing `settings["npar"]`
+**A real footgun in bifpy's own `build_autoparameters`, not an
+Auto-07p bug**: ISW=3's own extended system (unlike ISW=2's) requires
+the *caller* to explicitly name, in icu, the index of one of Auto-07p's
+own auto-appended internal parameters (its own "b" - auto/src/toolboxbv.f90's
+INITBVP: `ICP(NXP+2)=NPAR+2*NXP+NDIM+1` for the non-generic case; the
+generic case needs the caller to supply this index itself, since
+Auto-07p does not auto-append it there). This formula uses NPAR
+directly - and bifpy's own `build_autoparameters` silently widens
+`ap%npar` to `max(maxval(icu), settings["npar"])` *before* Auto-07p's
+own INITBVP ever runs, so hand-computing "b" from the un-widened
+`settings["npar"]` value, when that same computed `icu` entry is
+itself larger than `settings["npar"]`, produces a genuine mismatch:
+bifpy's own auto-widening bumps the *actual* `ap%npar` Auto-07p uses,
+so INITBVP computes a *different* "b" index than the one actually
+named in `icu` - an out-of-bounds write into Auto-07p's own internal
+parameter array, corrupting memory silently, with no guarantee of a
+prompt or clean crash. Avoid this by choosing `settings["npar"]`
 generously large up front (100, comfortably past anything auto-widening
 would ever trigger) and computing the "b" index from *that* fixed
-value** (`NPAR + 2*NXP + NDIM + 1` = `100 + 2*1 + 2 + 1` = `105` for
+value (`NPAR + 2*NXP + NDIM + 1` = `100 + 2*1 + 2 + 1` = `105` for
 this model, `NXP=NBC+NINT-NDIM+1=1`) - avoiding the circular
 npar-depends-on-icu/icu-depends-on-npar reference entirely. Not fixed
 in `build_autoparameters` itself: this is a narrow, already-tricky-to-use

@@ -161,18 +161,17 @@ contains
   ! own docstring) before dispatching to the driver below. This is
   ! Auto-07p's own "Starting Strategies" mechanism (ii) in the manual -
   ! reading a starting orbit's shape from a plain data file instead of
-  ! computing it in stpnt - confirmed by reading STPNUB directly
-  ! (auto/src/toolboxbv.f90): when DATFILE is set, it reads the file's
-  ! own (T, U(1:NDIM)) rows, rescales T to [0,1] itself regardless of
-  ! the file's own raw time units, and resamples onto Auto-07p's own
-  ! mesh - stpnt is still called afterwards (for PAR values only; the
-  ! state it computes is discarded) exactly the same way it always is,
-  ! so no special no-op stpnt is ever needed. Confirmed to apply to
-  ! IPS_GENERAL_BVP directly (STPNUB is its own STPNBV's cold-start
-  ! path) and to IPS_HOMCONT (STPNHO, auto/src/homcont.f90, calls the
-  ! same STPNBV for its own cold start) - no other problem type's own
-  ! starting-point routine reads DATFILE at all (confirmed by grepping
-  ! every driver directly), so use_dat is only meaningful for these two.
+  ! computing it in stpnt: STPNUB (auto/src/toolboxbv.f90) reads the
+  ! file's own (T, U(1:NDIM)) rows when DATFILE is set, rescales T to
+  ! [0,1] itself regardless of the file's own raw time units, and
+  ! resamples onto Auto-07p's own mesh - stpnt is still called
+  ! afterwards (for PAR values only; the state it computes is
+  ! discarded) exactly the same way it always is, so no special no-op
+  ! stpnt is ever needed. Applies to IPS_GENERAL_BVP directly (STPNUB
+  ! is its own STPNBV's cold-start path) and to IPS_HOMCONT (STPNHO,
+  ! auto/src/homcont.f90, calls the same STPNBV for its own cold
+  ! start) - no other problem type's own starting-point routine reads
+  ! DATFILE at all, so use_dat is only meaningful for these two.
   subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
        thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, status) &
@@ -234,17 +233,13 @@ contains
        ! this branch is always taken here), IPS=7 is driven by AUTOPS
        ! (auto/src/periodic.f90), the *same* driver IPS=2 uses - not
        ! AUTOBVP. periodic.f90 already has full, correct
-       ! Floquet-multiplier handling for IPS=7 (its own "IF(IPS/=7)"
-       ! branches throughout) - confirmed by reading the source, and
-       ! independently by cross-checking against the real installed
-       ! Auto-07p (auto-07p Debian package), which reproduces this
-       ! exact behaviour byte-for-byte. A previous local patch
-       ! (auto/patches/toolboxbv.f90.patch, since reverted) added a
-       ! new subroutine to AUTOBVP's own driver to compute these
-       ! independently - unnecessary, since Auto-07p's own real
-       ! dispatch never reaches AUTOBVP for this case at all; this
-       ! call to AUTOPS is the correct fix, not a change to any
-       ! vendored Auto-07p algorithm. See docs/TODO.md.
+       ! Floquet-multiplier handling for IPS=7 built in (its own
+       ! "IF(IPS/=7)" branches throughout). Do not add
+       ! Floquet-multiplier-computing code to AUTOBVP's own driver
+       ! instead - Auto-07p's own real dispatch never reaches AUTOBVP
+       ! for this case at all, so any such addition would simply never
+       ! run; this call to AUTOPS is the correct route, with zero
+       ! changes to any vendored Auto-07p algorithm.
        call autops(ap, icp, icu)
     case (IPS_TIME_INTEGRATION)
        call autoti(ap, icp, icu)
@@ -287,12 +282,12 @@ contains
   !
   ! Supports IPS_ALGEBRAIC_SYSTEM, IPS_EQUILIBRIUM (which share the
   ! restart file format bifpy._parsing.write_restart_record writes -
-  ! see that function's docstring for the format itself,
-  ! reverse-engineered from WRTSP8 in auto/src/ae.f90) and
-  ! IPS_PERIODIC_ORBIT (a different, unrelated restart file format,
-  ! written by bifpy._parsing.write_periodic_orbit_restart_record,
-  ! reverse-engineered from WRTBV8 in auto/src/bvp.f90 - see its own
-  ! docstring for a periodic-orbit-specific wrinkle: Auto-07p forces
+  ! see that function's docstring for the format itself, matching
+  ! WRTSP8 in auto/src/ae.f90) and IPS_PERIODIC_ORBIT (a different,
+  ! unrelated restart file format, written by
+  ! bifpy._parsing.write_periodic_orbit_restart_record, matching
+  ! WRTBV8 in auto/src/bvp.f90) - see its own docstring for a
+  ! periodic-orbit-specific wrinkle: Auto-07p forces
   ! a short "generating starting data" sub-run for a fresh restart at
   ! a plain, just-found special point, so tracing an actual locus of
   ! periodic-orbit special points needs bifpy._process.restart_continuation
@@ -449,10 +444,9 @@ contains
   ! length the caller provides (ifixed_count/ipsi_count, 0 for
   ! "none", the default) - unlike the five scalar HomCont settings
   ! above, INSTRHO needs a single, whitespace-separated VALSTR holding
-  ! every value at once for these two keys (confirmed by reading
-  ! INSTRHO directly: its own IFIXED/IPSI cases do one list-directed
-  ! READ across the whole string), built here from the flat integer
-  ! arrays bifpy_run/bifpy_restart pass through.
+  ! every value at once for these two keys (its own IFIXED/IPSI cases
+  ! do one list-directed READ across the whole string), built here
+  ! from the flat integer arrays bifpy_run/bifpy_restart pass through.
   subroutine setup_and_call_autoho(ap, icp, icu, settings, ifixed_count, ifixed_values, &
        ipsi_count, ipsi_values)
     type(autoparameters), intent(inout) :: ap
@@ -564,9 +558,10 @@ contains
     ! Same reasoning again, but the reserved range is NDIM-dependent
     ! here rather than a fixed slot: HomCont (auto/src/homcont.f90)
     ! reserves PAR(11) for the truncated orbit's own length in time,
-    ! and - confirmed by reading EIGHO's actual call site in STPNHO,
-    ! CALL EIGHO(AP,1,RR,RI,VT,PAR(12),ICP,PAR,NDM) - PAR(12) through
-    ! PAR(11+NDIM) for the equilibrium's own state coordinates
+    ! and PAR(12) through PAR(11+NDIM) for the equilibrium's own state
+    ! coordinates (STPNHO's own call, CALL
+    ! EIGHO(AP,1,RR,RI,VT,PAR(12),ICP,PAR,NDM), reads/writes exactly
+    ! this range)
     ! (settings["iequib"]=0, an equilibrium fixed rather than itself
     ! continued, the only mode bifpy has been tested against, still
     ! needs these written by stpnt). ap%npar must be widened to at
@@ -586,8 +581,8 @@ contains
     ! than IPS=5's own single PAR(10) slot - PAR(10) the objective
     ! functional's own value, PAR(11) the period, PAR(12) the norm of
     ! the adjoint variables, PAR(13)/PAR(14) internal optimality
-    ! variables (confirmed directly: AUTOOP's own ICP(NFPR+1..+3)=
-    ! [10,13,14] construction), and PAR(21-29)/PAR(31) to monitor the
+    ! variables (AUTOOP's own ICP(NFPR+1..+3)=[10,13,14] construction),
+    ! and PAR(21-29)/PAR(31) to monitor the
     ! optimality functionals associated with up to 9 problem
     ! parameters and the period (see the manual's own "Description of
     ! AUTO-Constants" PAR reservation table, IPS=15's own entry - "only
@@ -599,8 +594,8 @@ contains
     ! Different again: FNWS (auto/src/parabolic.f90), the equation
     ! generator for IPS_PARABOLIC_WAVES, reads PAR(10) (the travelling
     ! wave's own speed) and PAR(15) through PAR(14+NDIM) (one diffusion
-    ! coefficient per state variable, confirmed directly from FNWS's
-    ! own PAR(14+I) divisor terms) unconditionally - unlike every
+    ! coefficient per state variable, per FNWS's own PAR(14+I) divisor
+    ! terms) unconditionally - unlike every
     ! floor above, AUTOPE never forces any of these into icp itself
     ! (a model may leave the wave speed fixed rather than continuing
     ! it), but the PAR slots still have to exist for FNWS to safely
@@ -675,7 +670,7 @@ contains
     ! - INITPS (auto/src/periodic.f90), which extends them for the
     ! larger augmented system such a continuation solves, only runs
     ! later, inside AUTOPS/AUTOBV, after this array is already
-    ! allocated. The one extension actually exercised and confirmed
+    ! allocated. The one extension this module actually implements
     ! (a fold of periodic orbits, INITPS's ITP==5 branch) sets
     ! NDIM=2*NDIM, NBC=NDIM (post-extension), NINT=3; other kinds of
     ! periodic-orbit-family restart this module does not implement yet
@@ -692,12 +687,10 @@ contains
     ! (auto/src/toolboxbv.f90's INITBVP, ITP==6 - Dercole's own BPCONT
     ! algorithm) needs far more headroom than the fold-locus case
     ! above: its own auto-appended ICP indices (ICP(NXP+I+2), ICP(2*NXP+
-    ! NDIM+I+1), etc. - confirmed by reading INITBVP directly) can
-    ! reach roughly 3-5x AP%NPAR for a *restart* of an already-once-
-    ! extended locus (confirmed empirically: a small 2-state model
-    ! needed AP%NPAR>=29 and crashed - SIGSEGV, an out-of-bounds ICP
-    ! write, not an Auto-07p-reported error - with only the fold-
-    ! locus-sized headroom above). AP%NPAR itself is already sized by
+    ! NDIM+I+1), etc.) can reach roughly 3-5x AP%NPAR for a *restart* of
+    ! an already-once-extended locus - too little headroom here causes
+    ! a SIGSEGV (an out-of-bounds ICP write, not an Auto-07p-reported
+    ! error), not a clean failure. AP%NPAR itself is already sized by
     ! the caller to fit whatever a given run's own auto-appended
     ! parameters need (Auto-07p's own AUTOSTOP reports the exact
     ! minimum required, same as every other reserved-parameter-range
@@ -746,9 +739,9 @@ contains
   ! - grouping would add complexity for no behavioural difference.
   !
   ! A negative uzr_indices(i) means "stop the run here" (the manual's
-  ! own "preceded by a minus sign" convention) - confirmed by reading
-  ! INIT3 and NAMEIDX (auto/src/support.f90) directly: NAMEIDX parses a
-  ! leading "-" in the index string itself and returns a correspondingly
+  ! own "preceded by a minus sign" convention): NAMEIDX
+  ! (auto/src/support.f90) parses a leading "-" in the index string
+  ! itself and returns a correspondingly
   ! negative index, which INIT3 then copies unchanged into IUZ, so
   ! writing the sign directly into the formatted index string here
   ! (rather than a separate IVUZSTOP entry - Auto-07p's own alternative,
@@ -782,11 +775,10 @@ contains
   ! (an array, since one UZR parameter can have several target
   ! values), IVTHL's %VAR is a single scalar (auto/src/auto_constants.f90's
   ! own INDEXVAR type, not INDEXMVAR), matching THL's own simpler
-  ! one-weight-per-parameter semantics - confirmed directly from
-  ! auto/src/support.f90's INIT3, which reads THL(I) (I indexing an
-  ! entry's *position* in ICP, not its own absolute parameter number)
-  ! by scanning IVTHL for a matching ICP(I), one weight per match, no
-  ! per-parameter list at all.
+  ! one-weight-per-parameter semantics: auto/src/support.f90's INIT3
+  ! reads THL(I) (I indexing an entry's *position* in ICP, not its own
+  ! absolute parameter number) by scanning IVTHL for a matching ICP(I),
+  ! one weight per match, no per-parameter list at all.
   subroutine populate_ac_thl(thl_count, thl_indices, thl_values)
     integer(c_int), intent(in) :: thl_count
     integer(c_int), intent(in) :: thl_indices(thl_count)
@@ -860,14 +852,13 @@ contains
   ! while reading a constants file, and only copies them into an
   ! AUTOPARAMETERS value afterwards, so both are normally always in
   ! sync. bifpy instead builds an AUTOPARAMETERS value directly and
-  ! never touches the module-level scalars at all - discovered by
-  ! finding a real, if mostly cosmetic, bug: fort.8's header line
-  ! (written by WRTBV8 in auto/src/bvp.f90) reads NDIM and IPS from
-  ! these module-level scalars, which were silently left at their
-  ! default of 0 rather than the actual problem being run. This
-  ! subroutine keeps them in sync with ap, to avoid this whole class
-  ! of bug for every field STHD (auto/src/io.f90) and WRTBV8 read
-  ! this way, not just the one that happened to be noticed first.
+  ! never touches the module-level scalars at all - without this
+  ! subroutine keeping them in sync with ap, they would stay at their
+  ! default of 0 instead of the actual problem being run, for every
+  ! field STHD (auto/src/io.f90) and WRTBV8 (auto/src/bvp.f90) read
+  ! this way - for example, fort.8's own header line (written by
+  ! WRTBV8) reads NDIM and IPS directly from these module-level
+  ! scalars.
   subroutine sync_constants_scalars(ap)
     type(autoparameters), intent(in) :: ap
 

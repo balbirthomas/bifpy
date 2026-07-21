@@ -19,9 +19,7 @@ its resource-limited capacity it used this year:
 func below returns this next value directly, u^(k+1) - not a
 residual, unlike every other problem type bifpy supports. Auto-07p's
 own maps.f90 (its FNDS subroutine) subtracts u^(k) internally to form
-the actual equation it solves for a fixed point, f(u, p) - u = 0 - see
-bifpy.auto's IPS_MAP for exactly how this was confirmed from
-Auto-07p's own source rather than assumed.
+the actual equation it solves for a fixed point, f(u, p) - u = 0.
 
 u = 0 (population stays extinct) is a fixed point for every mu (the
 population's own growth rate); its multiplier - the map's own Jacobian

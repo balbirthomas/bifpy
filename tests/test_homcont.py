@@ -1,6 +1,6 @@
 """End-to-end test of HomCont (Auto-07p's IPS_HOMCONT, its IPS=9) -
-bifpy's fifth new problem type, after maps, general BVP, and time
-integration (see tests/test_maps.py, tests/test_general_bvp.py,
+one of bifpy's own problem types, alongside maps, general BVP, and
+time integration (see tests/test_maps.py, tests/test_general_bvp.py,
 tests/test_time_integration.py).
 
 HomCont continues homoclinic orbits: trajectories that leave a saddle
@@ -13,8 +13,8 @@ what that means).
 The model is q1'' = mu*q1 - q1**2 (written below as a first-order
 system, q1'=q2, q2'=mu*q1-q1**2), a classic textbook example with a
 saddle equilibrium at the origin (eigenvalues +/-sqrt(mu)) and an
-EXACT closed-form homoclinic orbit, independently derived (not merely
-asserted) by solving the energy integral (1/2)*q2**2 = (mu/2)*q1**2 -
+EXACT closed-form homoclinic orbit, derived by solving the energy
+integral (1/2)*q2**2 = (mu/2)*q1**2 -
 (1/3)*q1**3 (from integrating q2*q2' = q2*(mu*q1-q1**2) and using the
 boundary condition (q1,q2) -> (0,0) as t -> +/-infinity to fix the
 constant of integration at 0) with a sech**2 ansatz and matching

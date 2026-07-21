@@ -49,21 +49,19 @@ IPS_PARABOLIC_STATIONARY_STATE = 17
 # manual entry sits right next to IPS_GENERAL_BVP's, and
 # auto/src/toolboxbv.f90's AUTOBVP driver comments even say "Two-
 # Parameter Continuation for IPS=4 or IPS=7"), IPS=7 is NOT driven by
-# AUTOBVP for ordinary continuation - confirmed directly from
-# auto/src/main.f90's own top-level dispatch: "IF(IPS==2.OR.
-# (IPS==7.AND.ABS(ISW)<=1)) THEN CALL AUTOPS(...) ELSE CALL
-# AUTOBVP(...)". For the ordinary case (ABS(ISW)<=1), IPS=7 is driven
-# by AUTOPS (auto/src/periodic.f90) - the *same* driver IPS_PERIODIC_ORBIT
-# uses - which already has full, correct Floquet-multiplier handling
-# for IPS=7 built in (its own "IF(IPS/=7)" branches throughout).
-# AUTOBVP is only reached for a genuine locus-of-a-special-point
-# restart (ABS(ISW)>1) - see auto/capi/bifpy_capi.f90's own dispatch,
-# which mirrors main.f90's condition exactly. An earlier local patch
-# (auto/patches/toolboxbv.f90.patch, since reverted - see docs/TODO.md)
-# mistakenly added a new subroutine to AUTOBVP's own driver to compute
-# these independently, based on the wrong assumption that AUTOBVP was
-# the only driver IPS=7 ever reaches; the real fix was routing
-# dispatch to AUTOPS, with zero changes to any vendored Auto-07p
+# AUTOBVP for ordinary continuation: auto/src/main.f90's own top-level
+# dispatch reads "IF(IPS==2.OR.(IPS==7.AND.ABS(ISW)<=1)) THEN CALL
+# AUTOPS(...) ELSE CALL AUTOBVP(...)". For the ordinary case
+# (ABS(ISW)<=1), IPS=7 is driven by AUTOPS (auto/src/periodic.f90) -
+# the *same* driver IPS_PERIODIC_ORBIT uses - which already has full,
+# correct Floquet-multiplier handling for IPS=7 built in (its own
+# "IF(IPS/=7)" branches throughout). AUTOBVP is only reached for a
+# genuine locus-of-a-special-point restart (ABS(ISW)>1) - see
+# auto/capi/bifpy_capi.f90's own dispatch, which mirrors main.f90's
+# condition exactly. Do not add Floquet-multiplier-computing code to
+# AUTOBVP's own driver for the ordinary case - it is never reached
+# there, so any such addition would simply never run; route dispatch
+# to AUTOPS instead, with zero changes to any vendored Auto-07p
 # source. Per the manual's own "Description of AUTO-Constants" PAR
 # reservation table, IPS=7 shares IPS=2's own advisory reservation of
 # PAR(11) (see PERIOD_INDEX) for a period value, relevant if Auto-07p's
@@ -89,18 +87,17 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # ICPO/FFPO/FIPO, all built from func/fopt via finite differences -
 # bifpy needs no new callback type for this).
 #
-# COLD START IS NOT POSSIBLE for this problem type - confirmed by
-# reading auto/src/optimization.f90's own STPNPO, which unconditionally
-# calls READBV (a restart-file reader) regardless of AP%IRS, unlike
-# every other stpnt-equivalent routine bifpy drives. Only
-# bifpy._process.restart_continuation supports it (see
-# _RESTART_SUPPORTED_IPS_VALUES); run_continuation deliberately
-# rejects it. The manual's own "ops" demo confirms this is the
-# intended usage - IPS=15 always restarts from an existing
-# IPS_PERIODIC_ORBIT solution (source_ips=IPS_PERIODIC_ORBIT).
+# COLD START IS NOT POSSIBLE for this problem type: auto/src/optimization.f90's
+# own STPNPO unconditionally calls READBV (a restart-file reader)
+# regardless of AP%IRS, unlike every other stpnt-equivalent routine
+# bifpy drives. Only bifpy._process.restart_continuation supports it
+# (see _RESTART_SUPPORTED_IPS_VALUES); run_continuation deliberately
+# rejects it. The manual's own "ops" demo uses this same pattern -
+# IPS=15 always restarts from an existing IPS_PERIODIC_ORBIT solution
+# (source_ips=IPS_PERIODIC_ORBIT).
 #
-# icu has a DUAL meaning here, confirmed by reading AUTOOP
-# (auto/src/optimization.f90) directly - positive entries are genuine
+# icu has a DUAL meaning here (see AUTOOP, auto/src/optimization.f90) -
+# positive entries are genuine
 # free parameters (auto-appended internally with 3 reserved slots,
 # [10, 13, 14], so do not include those yourself - unlike
 # IPS_OPTIMIZATION/IPS=5's own OBJECTIVE_FUNCTION_INDEX, which the
@@ -134,8 +131,8 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # verified end to end: locating a single-parameter extremum of the
 # objective functional along an existing periodic-orbit family (Run
 # 3), and branch-switching onto the family with nonzero adjoint
-# variables from that extremum (Run 4) - see docs/TODO.md. Continuing
-# the resulting locus further (Runs 5-6) is expected to work through
+# variables from that extremum (Run 4). Continuing the resulting
+# locus further (Runs 5-6) is expected to work through
 # the same restart_continuation machinery but was not itself verified.
 IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS = 15
 
@@ -303,9 +300,9 @@ WAVE_DIFFUSION_COEFFICIENT_INDEX = 15
 #   - WAVE_TRAIN_WAVELENGTH_INDEX (FNWP,
 #     IPS_PARABOLIC_WAVE_TRAIN): the periodic wave train's own
 #     spatial period (wavelength) - continued the same way a periodic
-#     orbit's own period is (see PERIOD_INDEX),
-#     confirmed directly: auto/src/parabolic.f90's IPS=12 dispatch
-#     reuses periodic.f90's own BCPS/ICPS/STPNPS/FNCSPS verbatim -
+#     orbit's own period is (see PERIOD_INDEX): auto/src/parabolic.f90's
+#     IPS=12 dispatch reuses periodic.f90's own BCPS/ICPS/STPNPS/FNCSPS
+#     verbatim -
 #     the exact same periodicity boundary condition, phase condition,
 #     starting-point convention and test-function dispatcher a
 #     periodic orbit continuation (IPS_PERIODIC_ORBIT) uses, just

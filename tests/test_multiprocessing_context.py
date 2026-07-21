@@ -9,14 +9,12 @@ itself is available on Linux too (just not bifpy's default there), so
 this is a real, not simulated, exercise of that code path.
 
 Deliberately imports bifpy._process directly throughout, not
-bifpy.auto - one of two intentional exceptions to this project's own
-standing practice that tests use only the public bifpy/bifpy.auto API
-(see docs/TODO.md's Guidelines section). fork vs. spawn is genuinely
-unobservable through the public API alone - run_continuation returns
-byte-identical results either way, by design - so monkeypatching
-_multiprocessing_context (a private function with no public
-equivalent) to force the untaken branch is the only way to actually
-exercise it at all.
+bifpy.auto - this project's tests otherwise use only the public
+bifpy/bifpy.auto API. fork vs. spawn is genuinely unobservable through
+the public API alone - run_continuation returns byte-identical results
+either way, by design - so monkeypatching _multiprocessing_context (a
+private function with no public equivalent) to force the untaken
+branch is the only way to actually exercise it at all.
 """
 
 import math

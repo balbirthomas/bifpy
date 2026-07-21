@@ -7,11 +7,11 @@ tests/test_parabolic_stationary_state.py).
 This sub-mode computes a genuine, non-constant, *periodic* solution of
 a parabolic PDE's own associated wave ODE, D*u_xx + f(u) = 0 (a
 "standing" wave train, wave speed 0 - the same wave ODE
-IPS_PARABOLIC_WAVES's own FNWS builds, confirmed directly:
-auto/src/parabolic.f90's FNWP calls FNWS itself before scaling by the
-wave train's own spatial period) - and, confirmed by reading
-AUTOPE's own IPS=12 dispatch directly, reuses periodic.f90's own
-BCPS/ICPS/STPNPS/FNCSPS *verbatim* - the exact same periodicity
+IPS_PARABOLIC_WAVES's own FNWS builds: auto/src/parabolic.f90's FNWP
+calls FNWS itself before scaling by the wave train's own spatial
+period) - and reuses periodic.f90's own BCPS/ICPS/STPNPS/FNCSPS
+*verbatim* (AUTOPE's own IPS=12 dispatch calls into them directly) -
+the exact same periodicity
 boundary condition, phase condition, starting-point convention and
 test-function dispatcher IPS_PERIODIC_ORBIT itself uses, just with
 FNWP (wrapping FNWS) in place of plain FUNI. No new callback is
@@ -28,10 +28,7 @@ form periodic (libration) solution
 (k the elliptic modulus, sn a Jacobi elliptic function - see
 scipy.special.ellipj) and exact spatial period (wavelength)
 L = sqrt(D/lambda) * 4*K(k) (K the complete elliptic integral of the
-first kind - see scipy.special.ellipk). Both the profile formula and
-its own derivative were independently verified by finite-difference
-substitution back into the governing ODE before being used here (see
-docs/TODO.md), not merely recalled from memory.
+first kind - see scipy.special.ellipk).
 """
 
 import math

@@ -9,18 +9,18 @@ kind of *stationary* structure of the wave ODE - a constant solution,
 a standing front, a standing wave train), this pair of sub-modes
 marches the *full* PDE, u_t = D*u_xx + f(u), forward in time directly -
 combining implicit Euler in time (the same discretisation
-IPS_TIME_INTEGRATION itself uses, confirmed by reading FNPE directly:
-it reads PAR(ICP(1)) as the current time and PAR(12) as the previous
-time, forming (U-UOLD)/DT exactly the way FNTI does) with orthogonal
-collocation in space (the same machinery every other AUTOBV-based
-problem type this session has used). Auto-07p's own manual carries the
+IPS_TIME_INTEGRATION itself uses: FNPE reads PAR(ICP(1)) as the
+current time and PAR(12) as the previous time, forming (U-UOLD)/DT
+exactly the way FNTI does) with orthogonal collocation in space (the
+same machinery every other AUTOBV-based problem type uses).
+Auto-07p's own manual carries the
 same caveat implicit Euler always does: only first-order accurate, so
 results should be interpreted with that in mind - the tolerances below
 are chosen accordingly, not tightened to machine precision.
 
 IPS=14 imposes periodic boundary conditions internally (BCPS, the same
-routine IPS_PARABOLIC_WAVE_TRAIN reuses - confirmed by reading
-AUTOPE's own dispatch directly); IPS=16 uses a model's own bcnd
+routine IPS_PARABOLIC_WAVE_TRAIN reuses, per AUTOPE's own dispatch);
+IPS=16 uses a model's own bcnd
 callback instead (BCNI, the same interface general boundary value
 problems already use) - both tested here, against different exact
 solutions of the same underlying heat equation, u_t = D*u_xx (f = 0),
@@ -156,9 +156,8 @@ def test_user_supplied_bc_time_evolution_matches_sine_mode_decay():
     # unlike the periodic case above, x=0 is fixed at exactly 0 by
     # this model's own boundary condition, so checking against it
     # would be trivially uninformative - bifpy's own reported state
-    # here is at the domain's own midpoint instead (confirmed
-    # empirically, not assumed), where the sine mode's amplitude is
-    # actually meaningful
+    # here is at the domain's own midpoint instead, where the sine
+    # mode's amplitude is actually meaningful
     max_error = 0.0
     for point in points:
         t = point.parameters[0]

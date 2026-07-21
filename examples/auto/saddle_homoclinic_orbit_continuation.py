@@ -124,7 +124,7 @@ def main():
         nicu=2,                    # continuing in two parameters: mu and the truncated orbit's own length
         npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,  # must fit the equilibrium's own 2 coordinates
         nbc=0, nint=0,             # Auto-07p works these out itself for a HomCont run - see setup_and_call_autoho
-        nmx=1,                     # this example only converges one orbit; see docs/TODO.md for continuing a family
+        nmx=1,                     # this example only converges one orbit, not a family
         ntst=20, ncol=4, iad=3,    # mesh: 20 intervals, 4 collocation points each, re-adapted every 3 steps
         ilp=0,                     # folds are not exercised by this example
         isp=0,                     # nor other special points

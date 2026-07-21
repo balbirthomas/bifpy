@@ -1,13 +1,8 @@
 """End-to-end test of restart_continuation for
 IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC (IPS=14) and
-IPS_PARABOLIC_TIME_EVOLUTION (IPS=16) - the last item in
-docs/TODO.md's "Sub-feature gaps" section, Parabolic PDEs entry:
-"structurally identical to IPS_PARABOLIC_STATIONARY_STATE's own [restart],
-now verified, so high confidence, but never itself independently
-checked."
-
-Confirmed here: both work, the same plain branch-extension (isw=1)
-restart already verified for IPS_PARABOLIC_STATIONARY_STATE in
+IPS_PARABOLIC_TIME_EVOLUTION (IPS=16): both work, via the same plain
+branch-extension (isw=1) restart already verified for
+IPS_PARABOLIC_STATIONARY_STATE in
 tests/test_parabolic_stationary_state_restart_continuation.py's own
 docstring (AUTOPE's own CASE(14)/CASE(16)/CASE(17) all call AUTOBV
 directly, bypassing the extended-system machinery general BVP's own
@@ -22,10 +17,9 @@ points get one, the same convention already documented for
 `IPS_PARABOLIC_WAVE_TRAIN`'s own fold-locus tests) - restarting must
 therefore pick the *last* labeled point of the cold-start run, not
 simply the first one found, to genuinely continue from where that run
-left off rather than restarting the whole evolution over from t=0 (an
-easy mistake to make when first trying this, caught directly by
-checking that the restarted run's own final time is later than the
-point restarted from, not merely assumed).
+left off rather than restarting the whole evolution over from t=0 -
+checked below by confirming the restarted run's own final time is
+later than the point restarted from.
 """
 
 import math

@@ -1,7 +1,7 @@
-"""Regression test for a real bug found while reviewing equilibrium
-continuation: bifpy._parsing.parse_fort7 used to lump every computed
-point into a single SolutionBranch, regardless of which branch
-Auto-07p itself reported it as belonging to.
+"""Regression test confirming bifpy._parsing.parse_fort7 correctly
+separates points into different SolutionBranch objects, one per branch
+Auto-07p itself reports, rather than lumping every computed point into
+a single SolutionBranch regardless of which branch it belongs to.
 
 This matters because Auto-07p does not always compute just one
 branch. Whenever it finds a genuine branch point, it can - on its own,

@@ -7,43 +7,25 @@ tests/test_homcont.py already established and verified
 (q1'=q2, q2'=mu*q1-q1**2, closed form
 q1(t)=(3*mu/2)*sech(sqrt(mu)*t/2)**2).
 
-Both of these were previously left as an open, only partly-understood
-gap (docs/TODO.md's "Nineteenth entry"): raising nmx on this exact
-model hit ABNORMAL_TERMINATION on what looked like the very next step,
-and IEQUIB=1 with a deliberately wrong equilibrium guess produced a
-result "only reconcilable" with a corrector that genuinely solved the
-augmented system (zero residuals, correct orbit endpoints) yet somehow
-still reported the stale, unmoved initial guess in fort.7/fort.8 -
-"genuinely puzzling from source-reading alone" at the time, but
-confirmed byte-for-byte identical between bifpy and the real installed
-Auto-07p (the auto-07p Debian package), so *not* a bifpy defect either
-way - just not yet explained.
+Auto-07p accepts a run's very *first* point directly from stpnt's own
+guess, without visibly applying the auto-appended free-equilibrium
+correction (IEQUIB=1's own PAR(12)/PAR(13)) to what gets reported for
+that point - only from the *second* accepted point onward does genuine
+continuation (and, with it, the equilibrium correction) become visible
+in the output. nmx=1 can therefore never demonstrate either family
+continuation or IEQUIB=1's own "solved for" behavior - both need
+nmx>1.
 
-**Both are resolved by the same underlying fact, found by rerunning
-that exact investigation's own probe model through the real installed
-Auto-07p directly at several nmx values** (not by reading source
-further - this is the kind of question the source alone couldn't
-settle, exactly the situation reference_auto07p_debian_package's own
-memory describes): Auto-07p accepts a run's very *first* point
-directly from stpnt's own guess, without visibly applying the
-auto-appended free-equilibrium correction (IEQUIB=1's own PAR(12)/
-PAR(13)) to what gets reported for that point - only from the
-*second* accepted point onward does genuine continuation (and, with
-it, the equilibrium correction) become visible in the output. nmx=1
-can therefore never demonstrate either family continuation or
-IEQUIB=1's own "solved for" behavior - both need nmx>1. Raising nmx
-past 1 on this model does eventually hit ABNORMAL_TERMINATION, but
-only after several genuine, real continuation steps (confirmed here:
-5 successful steps, mu creeping from 1.0 to about 1.006) - and cross-
-checking the identical model/tuning through the real installed
-Auto-07p directly reproduces the exact same story (successful
-continuation through a comparable number of steps, then MX at a
-closely matching parameter value), confirming this is this specific
-model's own genuine, real Auto-07p-native numerical delicacy
-(homoclinic continuation's well-known exponentially-small-terms
-sensitivity as the truncation length grows, referenced already in the
-"Nineteenth entry"), not a bifpy compatibility gap - consistent with
-[[feedback-bifpy-must-match-real-auto07p]].
+Raising nmx past 1 on this model does eventually hit
+ABNORMAL_TERMINATION, but only after several genuine, real
+continuation steps (5 successful steps here, mu creeping from 1.0 to
+about 1.006) - this is this specific model's own genuine, real
+Auto-07p-native numerical delicacy (homoclinic continuation's
+well-known exponentially-small-terms sensitivity as the truncation
+length grows), not a bifpy compatibility gap: the real,
+separately-installed Auto-07p reproduces the exact same story on the
+identical model (successful continuation through a comparable number
+of steps, then MX at a closely matching parameter value).
 """
 
 import math
@@ -114,8 +96,7 @@ def test_family_continuation_genuinely_advances_and_the_final_orbit_matches_clos
     )
     points = result.branches[0].points
     # this exact model/tuning hits a real, Auto-07p-native numerical
-    # limit after 5 genuine continuation steps (confirmed against the
-    # real installed Auto-07p directly - see this module's own
+    # limit after 5 genuine continuation steps (see this module's own
     # docstring) - not asserting more than that would ever succeed,
     # only that genuine progress happens before it does
     assert len(points) >= 5

@@ -2,86 +2,72 @@
 extremum onto the family with nonzero adjoint variables - the manual's
 own "ops" demo Run 4 (bifpy.auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's
 own docstring; see also tests/test_optimization_of_periodic_solutions.py
-for Run 3, locating a single-parameter extremum, verified separately
-and earlier).
+for Run 3, locating a single-parameter extremum).
 
-This needed a real, previously-missing piece of bifpy, not just
-settings: bifpy._parsing never attached a labeled IPS=15 point's own
-full (primal, adjoint) shape or tangent data at all (a deliberate
-choice when this problem type first landed, since a general
-BoundaryValueSolution would have silently misrepresented the doubled
-state - see bifpy.auto.OptimalityOrbit's own docstring for the full
-reasoning and the new type that fixes this) - without that tangent
-data, restarting from an IPS=15 point (needed for branch-switching, or
+Restarting from an IPS=15 point (needed for branch-switching here, or
 for continuing the resulting locus further, the manual's own Runs 4-6)
-was not possible at all. Added OptimalityOrbit/OptimalityOrbitTangent
-and the matching bifpy._parsing/bifpy._process wiring, the same
-pattern already established for HomoclinicOrbit and
-BoundaryValueSolution.
+needs a labeled point's own full (primal, adjoint) shape and tangent
+data - see bifpy.auto.OptimalityOrbit's own docstring for why this
+needs its own type rather than reusing BoundaryValueSolution, which
+would silently misrepresent the doubled state.
 
 The model, "Demo ops: Optimization of periodic solutions"
 (auto-07p Debian package, `/usr/lib/auto-07p/demos/ops`), is the FHN-
-type relaxation oscillator the real demo itself uses - chosen
-deliberately here, rather than a simpler self-derived model, because
-this is the one place in this project's own optimization-of-periodic-
-solutions research where a *self-derived* model (the extended Bautin
-model tests/test_optimization_of_periodic_solutions.py already uses,
-its own objective functional trivially equal to a continuation
-parameter) turned out NOT to exhibit the phenomenon being tested: its
-own extremum is an ordinary FOLD, not a genuine BRANCH_POINT, so there
-is no "other branch" to switch onto (confirmed empirically while
-researching this test, not assumed) - the real ops model's own richer
-bifurcation structure is what actually produces a branch point at its
-own extremum, matching the real demo's own reported "BP1".
+type relaxation oscillator the real demo itself uses - used here
+rather than a simpler self-derived model because the extended Bautin
+model tests/test_optimization_of_periodic_solutions.py already uses
+does not exhibit the phenomenon being tested: its own extremum is an
+ordinary FOLD, not a genuine BRANCH_POINT, so there is no "other
+branch" to switch onto - the real ops model's own richer bifurcation
+structure is what actually produces a branch point at its own
+extremum, matching the real demo's own reported "BP1".
 
 No exact closed form exists for this model's own extremum or its own
 adjoint-variable growth rate (an FHN oscillator's own periodic-orbit
 family, and the integral objective functional's own extremum along
-it, are not algebraically tractable) - verified instead against the
+it, are not algebraically tractable) - checked instead against the
 qualitative, structural signature Auto-07p's own manual documents this
-feature by, cross-checked directly against the real, installed Auto-07p
-running this exact model (`/usr/lib/auto-07p/demos/ops/ops.auto`, via
-the auto-07p Debian package - see docs/TODO.md): before branch-
-switching, the adjoint system's own norm (PAR(12), bifpy's own
-icu[2]=12 here) is identically zero along the entire extremum-locating
-branch (Run 3); after switching (isw=-1, Run 4), PAR(12) becomes
-genuinely nonzero and grows monotonically away from the branch point,
-while the objective parameter (PAR(3), p3) stays close to its own
-value at the branch point - exactly Auto-07p's own real output shows
-for this same real model (BP1 at PAR(3)~=0.921972, PAR(12)=0 there;
-after Run 4, PAR(3) still ~=0.921972 but PAR(12)=8.17565E-02, nonzero).
+feature by: before branch-switching, the adjoint system's own norm
+(PAR(12), bifpy's own icu[2]=12 here) is identically zero along the
+entire extremum-locating branch (Run 3); after switching (isw=-1, Run
+4), PAR(12) becomes genuinely nonzero and grows monotonically away
+from the branch point, while the objective parameter (PAR(3), p3)
+stays close to its own value at the branch point - matching Auto-07p's
+own real output for this same model (BP1 at PAR(3)~=0.921972,
+PAR(12)=0 there; after Run 4, PAR(3) still ~=0.921972 but
+PAR(12)=8.17565E-02, nonzero).
 
-One real settings wrinkle, found empirically: the real demo's own
-c.ops.4 uses JAC=1 (an analytic Jacobian) - bifpy's func callback never
-supplies one (jac=0 is mandatory throughout this project, the same
-constraint already established for HomCont - see
-tests/test_homcont.py's own docstring), and with jac=0's own finite-
-difference derivatives, this specific branch-switching corrector step
-needs gentler settings than the real demo's own more aggressive ones
-to converge cleanly (a smaller ds/dsmax and more Newton iterations) -
-otherwise Auto-07p reports ABNORMAL_TERMINATION rather than a clean
-END_POINT. This is a tuning difference, not a correctness one: the
-same qualitative signature (PAR(12) growing monotonically from zero)
-is what is actually checked below, not any specific numeric endpoint.
+One real settings wrinkle: the real demo's own c.ops.4 uses JAC=1 (an
+analytic Jacobian) - bifpy's func callback never supplies one (jac=0
+is mandatory throughout this project, the same constraint HomCont has
+- see tests/test_homcont.py's own docstring), and with jac=0's own
+finite-difference derivatives, this specific branch-switching
+corrector step needs gentler settings than the real demo's own more
+aggressive ones to converge cleanly (a smaller ds/dsmax and more
+Newton iterations), or Auto-07p reports ABNORMAL_TERMINATION rather
+than a clean END_POINT. This is a tuning difference, not a correctness
+one: the same qualitative signature (PAR(12) growing monotonically
+from zero) is what is actually checked below, not any specific numeric
+endpoint.
 
-A SECOND real wrinkle, found while verifying that the resulting locus
-can be continued further (the manual's own Run 5, "a 2-parameter
-branch of 1-parameter extrema"): naively restarting again with the
-*same* icu used for the branch-switch (Run 4) does not work - Auto-07p
+A second real wrinkle: continuing the resulting locus further (the
+manual's own Run 5, "a 2-parameter branch of 1-parameter extrema")
+needs a different icu from the one used for the branch-switch (Run 4),
+not the same one reused - naively restarting with Run 4's own icu
 reports a clean run, but the adjoint norm snaps back to exactly zero
-immediately, as if landing back on the trivial branch. This is not a
-bifpy bug: reading the real demo's own `ops.auto` script line by line
-shows Run 5 does not reuse Run 4's own icu at all - it genuinely
-reconfigures which parameters are free (`icp[1:3]=[2,11]`, dropping
-the adjoint norm PAR(12) as an explicitly continued parameter and
-adding a genuine second model parameter, p2, in its place - "a
-2-parameter branch", not "the same 1-parameter branch continued").
-Once the icu is corrected to match (`[3, 2, PERIOD_INDEX, 22, -22,
--23, -31]`, exactly `ops.auto`'s own `icp[1:3]=[2,11]` transformation),
-the exact same restart_continuation machinery traces the further
-locus correctly - genuinely varying both p2 and p3, matching the real
-demo's own qualitative behavior (both grow together, moving away from
-the branch point) - with no further code changes needed anywhere.
+immediately, as if landing back on the trivial branch, since the real
+demo's own `ops.auto` script does not reuse Run 4's own icu for Run 5
+either: it genuinely reconfigures which parameters are free
+(`icp[1:3]=[2,11]`, dropping the adjoint norm PAR(12) as an explicitly
+continued parameter and adding a genuine second model parameter, p2,
+in its place - "a 2-parameter branch", not "the same 1-parameter
+branch continued"). With the icu corrected to match (`[3, 2,
+PERIOD_INDEX, 22, -22, -23, -31]`, exactly `ops.auto`'s own
+`icp[1:3]=[2,11]` transformation), the same restart_continuation
+machinery traces the further locus correctly - genuinely varying both
+p2 and p3, matching the real demo's own qualitative behavior (both
+grow together, moving away from the branch point) - with no further
+code changes needed anywhere.
 """
 
 from bifpy import auto

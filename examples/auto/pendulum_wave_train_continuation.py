@@ -12,11 +12,10 @@ Unlike parabolic_wave_equilibrium_continuation.py's own problem type
 and bistable_front_continuation.py's own (IPS_PARABOLIC_STATIONARY_STATE,
 a non-constant but non-repeating profile over a finite domain), this
 problem type computes a genuinely periodic spatial profile - one that
-repeats every "wavelength" - reusing, confirmed by reading Auto-07p's
-own source directly, bifpy's existing periodic-orbit machinery
-*verbatim*: the same periodicity boundary condition, phase condition
-and starting-point convention periodic_orbit_continuation.py's own
-IPS_PERIODIC_ORBIT already uses, just applied to the wave ODE
+repeats every "wavelength" - reusing bifpy's existing periodic-orbit
+machinery *verbatim*: the same periodicity boundary condition, phase
+condition and starting-point convention periodic_orbit_continuation.py's
+own IPS_PERIODIC_ORBIT already uses, just applied to the wave ODE
 u_x = v, D*v_x = -(c*v + f(u)) (the same one
 parabolic_wave_equilibrium_continuation.py's own docstring derives)
 rather than the model's own equation of motion directly.
@@ -108,7 +107,7 @@ def main():
         nicu=2,                    # continuing in two parameters: the growth rate and the wavelength
         npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,  # must fit the diffusion coefficient's own slot
         nbc=0, nint=0,             # Auto-07p works these out itself for this problem type
-        nmx=3,                     # this example only converges the starting wave train; see docs/TODO.md
+        nmx=3,                     # this example only converges the starting wave train
         ntst=30, ncol=4, iad=3,    # mesh: 30 intervals, 4 collocation points each, re-adapted every 3 steps
         ilp=0,                     # folds are not exercised by this example
         isp=0,                     # nor other special points

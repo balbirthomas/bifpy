@@ -1,9 +1,8 @@
 """End-to-end test of parabolic-wave continuation (Auto-07p's
-IPS_PARABOLIC_WAVES, its IPS=11) - bifpy's seventh new problem type
-this session, after maps, general BVP, time integration, HomCont, and
-optimization (see tests/test_maps.py, tests/test_general_bvp.py,
-tests/test_time_integration.py, tests/test_homcont.py,
-tests/test_optimization.py).
+IPS_PARABOLIC_WAVES, its IPS=11) - see also tests/test_maps.py,
+tests/test_general_bvp.py, tests/test_time_integration.py,
+tests/test_homcont.py, tests/test_optimization.py for the other
+problem types bifpy supports.
 
 This problem type continues *spatially-homogeneous* (constant in
 space) solutions of a parabolic PDE's own associated travelling-wave
@@ -11,17 +10,18 @@ ODE - not a travelling wave profile directly - and reports the
 eigenvalues of that wave ODE's own linearization at each one, the same
 way IPS_EQUILIBRIUM reports eigenvalues of a continuous system's own
 linearization (auto/src/parabolic.f90's FNCSWS reuses
-equilibrium.f90's own FNCSEQF wholesale - confirmed by reading both
-directly). A Hopf-type bifurcation there marks where a genuine,
-non-constant travelling wave (a periodic wave train) would bifurcate
-off - not computed by this problem type itself.
+equilibrium.f90's own FNCSEQF wholesale). A Hopf-type bifurcation
+there marks where a genuine, non-constant travelling wave (a periodic
+wave train) would bifurcate off - not computed by this problem type
+itself.
 
 The model is u_t = D*u_xx + f(u), with f(u) = -r*u (linear decay, r a
-free parameter) - deliberately linear, for the same reason the maps
-milestone's own logistic map and the time-integration milestone's own
-linear decay model were: linearizing Auto-07p's own generated
-equations exactly, by hand, gives a closed form to check every
-reported point against, not just an eventual answer.
+free parameter) - deliberately linear, for the same reason
+tests/test_maps.py's own logistic map and
+tests/test_time_integration.py's own linear decay model are:
+linearizing Auto-07p's own generated equations exactly, by hand, gives
+a closed form to check every reported point against, not just an
+eventual answer.
 
 func returns f(u) alone (the reaction term) - the same convention
 every other problem type's func uses; auto/src/parabolic.f90's own

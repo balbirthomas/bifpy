@@ -100,9 +100,9 @@ def test_iequib_negative_2_solves_for_both_equilibria_once_continuation_advances
     assert len(points) >= 2
 
     # the first point: both equilibria reported exactly at their own
-    # deliberately-wrong stpnt guess, unmoved - the same real,
-    # confirmed behavior test_homcont_family_continuation.py's own
-    # IEQUIB=1 test already established (not re-derived here)
+    # deliberately-wrong stpnt guess, unmoved - the same behavior
+    # test_homcont_family_continuation.py's own IEQUIB=1 test already
+    # establishes (not re-derived here)
     first_point = points[0]
     first_left = first_point.all_parameters[left_index:left_index + 2]
     first_right = first_point.all_parameters[right_index:right_index + 2]

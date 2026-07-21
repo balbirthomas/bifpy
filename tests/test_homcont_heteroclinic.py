@@ -2,9 +2,7 @@
 (bifpy.auto.IPS_HOMCONT with settings["iequib"]=-1) - "heteroclinic
 orbits to hyperbolic equilibria; the equilibria are specified
 explicitly in PVLS" (Auto-07p manual, HomCont chapter, section
-"IEQUIB"), the last remaining item from this session's HomCont
-research besides twisted orbits (settings["itwist"]=1, still open -
-see docs/TODO.md).
+"IEQUIB").
 
 The model is the undamped pendulum, q1'=q2, q2'=-k*sin(q1) (k a free
 parameter, held fixed at 1 throughout - included in icu only because
@@ -19,30 +17,28 @@ hyperbolic, as required.
 
 The classic heteroclinic orbit connecting these two saddles (q1=-pi to
 q1=+pi, "going over the top") has an exact, well-known closed form,
-independently re-derived here (not merely asserted) from the energy
-integral (1/2)*q2**2 - k*cos(q1) = k (the energy at the saddle q1=pi,
-q2=0, with k=1 below) - separating variables and integrating (using
-sec(u)+tan(u) = e^t for u=q1/2, a standard integral) gives:
+derived here from the energy integral (1/2)*q2**2 - k*cos(q1) = k (the
+energy at the saddle q1=pi, q2=0, with k=1 below) - separating
+variables and integrating (using sec(u)+tan(u) = e^t for u=q1/2, a
+standard integral) gives:
 
     q1(t) = 4*arctan(exp(sqrt(k)*t)) - pi
     q2(t) = 2*sqrt(k) / cosh(sqrt(k)*t)
 
-confirmed to solve the original ODE by direct differentiation and by
-substitution back into the energy integral. As t -> -/+infinity,
-q1 -> -/+pi and q2 -> 0, approaching each saddle along its own
-manifold, exactly the defining property of a heteroclinic orbit.
+As t -> -/+infinity, q1 -> -/+pi and q2 -> 0, approaching each saddle
+along its own manifold, exactly the defining property of a
+heteroclinic orbit.
 
 Unlike every HomCont test elsewhere in this project, this needs a
 pvls callback (bifpy._worker's own docstring - same signature as
 stpnt minus normalized_time), not just stpnt: the manual is explicit
-that IEQUIB=-1's own two equilibria are set via PVLS, not STPNT -
-confirmed directly in auto/src/homcont.f90's own FBHO ("IF
-((IEQUIB==0).OR.(IEQUIB==-1)) THEN CALL PVLS(NDM,U0,PAR)"). The left
-equilibrium goes at PAR(12)/PAR(13)
-(bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX), the right at
-PAR(14)/PAR(15) (HOMCONT_EQUILIBRIUM_STATE_INDEX + NDIM) - the second
-range confirmed directly from FBHO's own "XEQUIB2(I)=PAR(NDM+11+I)"
-for IEQUIB<0.
+that IEQUIB=-1's own two equilibria are set via PVLS, not STPNT
+(auto/src/homcont.f90's own FBHO: "IF ((IEQUIB==0).OR.(IEQUIB==-1))
+THEN CALL PVLS(NDM,U0,PAR)"). The left equilibrium goes at
+PAR(12)/PAR(13) (bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX), the
+right at PAR(14)/PAR(15) (HOMCONT_EQUILIBRIUM_STATE_INDEX + NDIM) -
+FBHO's own "XEQUIB2(I)=PAR(NDM+11+I)" for IEQUIB<0 gives that second
+range.
 """
 
 import math

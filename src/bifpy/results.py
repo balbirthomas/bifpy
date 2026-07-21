@@ -278,10 +278,9 @@ class PeriodicOrbit:
     produced by parsing Auto-07p's own output (see bifpy._parsing).
 
     Also reused, unchanged, for a periodic wave train
-    (IPS_PARABOLIC_WAVE_TRAIN) - confirmed by reading
-    auto/src/parabolic.f90's own IPS=12 dispatch, which reuses
-    periodic.f90's BCPS/ICPS/STPNPS/FNCSPS verbatim, the exact
-    machinery IPS_PERIODIC_ORBIT itself uses - since a wave train
+    (IPS_PARABOLIC_WAVE_TRAIN): auto/src/parabolic.f90's own IPS=12
+    dispatch reuses periodic.f90's BCPS/ICPS/STPNPS/FNCSPS verbatim,
+    the exact machinery IPS_PERIODIC_ORBIT itself uses - since a wave train
     genuinely is periodic (it repeats over and over, in space rather
     than in time), unlike a homoclinic or heteroclinic orbit (see
     HomoclinicOrbit instead, deliberately not reused here for exactly
@@ -587,8 +586,8 @@ class OptimalityOrbit:
     state (so state[i][0] is the first state variable's value at that
     phase, and so on, exactly matching PeriodicOrbit.state), the
     second half the adjoint/costate system's own values, in the same
-    order (auto/src/optimization.f90's own AP%NDIM=2*NDIM extension,
-    confirmed by reading its own AUTOOP directly)."""
+    order (auto/src/optimization.f90's own AUTOOP builds this as an
+    AP%NDIM=2*NDIM extension)."""
 
     mesh_interval_count: int
     """How many intervals Auto-07p divided the cycle into for its own
@@ -875,17 +874,15 @@ class SolutionPoint:
     (bifpy._capi.IPS_PARABOLIC_STATIONARY_STATE) - state instead holds
     the largest value each state variable reaches anywhere on that
     mesh (state[0] is the first state variable's own maximum, and so
-    on; fort.7's own "MAX U(i)" columns - confirmed directly for
-    general BVP in tests/test_general_bvp_integral_constraint.py,
-    since this was left unresolved when general BVP first landed), a
-    summary suited to an overview plot, NOT the value at any single
-    physical point (e.g. not state at t=0, and not the same maximum
-    location for different state components in general - each
-    component's own maximum can occur at a different point on the
-    mesh). The full mesh profile itself is only available for a
-    periodic orbit (via periodic_orbit below) - general BVP and
-    IPS_PARABOLIC_STATIONARY_STATE results do not currently get an
-    equivalent full-profile attachment (see docs/TODO.md)."""
+    on; fort.7's own "MAX U(i)" columns), a summary suited to an
+    overview plot, NOT the value at any single physical point (e.g.
+    not state at t=0, and not the same maximum location for different
+    state components in general - each component's own maximum can
+    occur at a different point on the mesh). The full mesh profile
+    itself is available separately: via periodic_orbit below for a
+    periodic orbit, or via boundary_value_solution below for a general
+    boundary value problem or one of the stationary/time-evolution
+    parabolic-PDE sub-modes."""
 
     solution_measure: float
     """A single summary number for this point's solution. Auto-07p's
@@ -898,9 +895,8 @@ class SolutionPoint:
     enum for what each value means and why this is not a plain
     True/False value. Auto-07p itself only ever reports whether every
     eigenvalue/Floquet multiplier was stable, not the individual
-    values - see docs/TODO.md for why bifpy does not yet parse
-    Auto-07p's fort.9, which does have the individual values, for a
-    labeled point."""
+    values; bifpy does not yet parse Auto-07p's fort.9, which does
+    have the individual values, for a labeled point."""
 
     periodic_orbit: PeriodicOrbit | None = None
     """The full computed shape of this point's periodic orbit - its
@@ -933,10 +929,14 @@ class SolutionPoint:
     """The full computed shape of this point's solution - see
     BoundaryValueSolution - if this point belongs to a branch of a
     general boundary value problem
-    (IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS) and
-    Auto-07p kept this particular point's full shape (see is_labeled).
-    None for every other problem type, and for unlabeled points of a
-    general-BVP branch, where only the summary in state is available."""
+    (IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS) or one
+    of the stationary/time-evolution parabolic-PDE sub-modes
+    (IPS_PARABOLIC_STATIONARY_STATE/IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC/
+    IPS_PARABOLIC_TIME_EVOLUTION, which reuse the same underlying
+    general-BVP machinery), and Auto-07p kept this particular point's
+    full shape (see is_labeled). None for every other problem type,
+    and for unlabeled points of one of these branches, where only the
+    summary in state is available."""
 
     tangent: Tangent | None = None
     """The tangent vector to the solution curve at this point, as

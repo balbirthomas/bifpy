@@ -18,7 +18,4 @@ analysed by Auto-07p's Fortran continuation and bifurcation analysis
 routines. bifpy talks to those Fortran routines directly through
 Python's built-in ctypes module, with no generated wrapper code and no
 third party binding tool.
-
-This package is under active development. See docs/TODO.md in the
-project repository for the current project plan and status.
 """

@@ -28,17 +28,16 @@ trivial branch are governed by the *exact same* linear eigenvalue
 problem as the "lin" demo's own already-derived closed form: branch
 points (transcritical bifurcations, where a nontrivial solution
 crosses the trivial one) occur at exactly p1 = n for every positive
-integer n (checked directly below, not merely asserted - confirmed to
-match the real installed Auto-07p's own output to the digit).
+integer n - see the values below, matching the real installed
+Auto-07p's own output to the digit.
 
 The *bifurcating* (nontrivial) branch itself, once switched onto, does
 not have a simple closed form (the quadratic nonlinearity makes this a
 genuinely nonlinear BVP, unlike "lin"'s own exactly-solvable linear
-one) - so, like other numerically-rich features in this project without
-a tractable closed form, it is verified by cross-checking directly
-against the real installed Auto-07p running the identical model and
-settings, matching to 6 significant figures at every UZR-labeled point
-along the switched branch:
+one) - so the values below compare bifpy's own result directly against
+the real, separately-installed Auto-07p running the identical model
+and settings, matching to 6 significant figures at every UZR-labeled
+point along the switched branch:
 
     real Auto-07p:  UZ8  P1=1.18420  P2=3.0   UZ9  P1=1.34135  P2=6.0   UZ10  P1=1.48028  P2=9.0
     bifpy:          UZ   P1=1.184202 P2=3.0   UZ   P1=1.341346 P2=6.0   UZ    P1=1.480275 P2=9.0

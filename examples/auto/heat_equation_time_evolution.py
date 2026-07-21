@@ -14,9 +14,9 @@ time-evolving one.
 This combines two ideas already seen separately elsewhere in this
 directory: implicit-Euler time-stepping (the same discretisation
 time_integration_stationary_solution.py's own IPS_TIME_INTEGRATION
-uses - confirmed by reading Auto-07p's own FNPE directly, which reads
-the current and previous time from Auto-07p's own reserved parameters
-the same way FNTI does) combined with orthogonal collocation in space
+uses - Auto-07p's own FNPE reads the current and previous time from
+Auto-07p's own reserved parameters the same way FNTI does) combined
+with orthogonal collocation in space
 (the same machinery every other boundary-value-style example in this
 directory already uses). Auto-07p's own manual carries the same
 caveat about this that it does for plain time integration: implicit

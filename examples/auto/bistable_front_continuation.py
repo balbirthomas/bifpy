@@ -24,12 +24,12 @@ The reaction, f(u) = u(1-u)(u-a) with a = 1/2 specifically, is the
 classic bistable (Nagumo) equation - u = 0 and u = 1 are both stable
 states, and a = 1/2 is the one value at which a *standing* front (no
 net motion) connecting them exists, rather than one that travels at
-some nonzero speed (confirmed independently: multiplying
-D*u'' + f(u) = 0 by u' and integrating gives the energy identity
-(D/2)*(u')**2 + F(u) = const, and a front connecting the two
-equilibria u=0/u=1 - both places u'=0 - requires F(0) = F(1), which
-solving for this particular f gives exactly a = 1/2). Solving that
-same energy identity with a sech**2 ansatz gives the exact profile:
+some nonzero speed: multiplying D*u'' + f(u) = 0 by u' and integrating
+gives the energy identity (D/2)*(u')**2 + F(u) = const, and a front
+connecting the two equilibria u=0/u=1 - both places u'=0 - requires
+F(0) = F(1), which solving for this particular f gives exactly
+a = 1/2. Solving that same energy identity with a sech**2 ansatz gives
+the exact profile:
 
     u(x) = 1 / (1 + exp(-(x - L/2) / sqrt(2*D)))
 

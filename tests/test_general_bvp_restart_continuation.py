@@ -52,21 +52,18 @@ genuine 2-parameter LOCUS:
 checked directly against Auto-07p's own computed locus below, not
 just asserted from the derivation.
 
-A real wrinkle, discovered by driving a real restart and reading
-Auto-07p's own stdout ("Generating starting data : Restart..."), not
-assumed: exactly the same "generating starting data" two-call pattern
-tests/test_restart_continuation.py's own periodic-orbit locus test
-already documents turns out not to be specific to periodic orbits at
-all - it is a property of Auto-07p's own extended-system machinery in
-general (auto/src/toolboxbv.f90's own INITBVP: ITP==5 means "start a
-new fold-of-BVP locus", producing only a short "generating starting
-data" sub-run ending in one new labeled point; ABS(ITP)/10==5 means
-"continue an already-started one", which actually traces the locus).
-Restarting fresh from a plain FOLD point needs a first call to
-generate that starting point, then a second call from it to trace the
-real locus - the exact same two-call shape already established for
-periodic orbits, now confirmed general across every AUTOBV-family
-problem type this project has tried it for.
+Restarting fresh from a plain FOLD point needs the same "generating
+starting data" two-call pattern tests/test_restart_continuation.py's
+own periodic-orbit locus test already documents - not specific to
+periodic orbits: it is a property of Auto-07p's own extended-system
+machinery in general (auto/src/toolboxbv.f90's own INITBVP: ITP==5
+means "start a new fold-of-BVP locus", producing only a short
+"generating starting data" sub-run ending in one new labeled point;
+ABS(ITP)/10==5 means "continue an already-started one", which
+actually traces the locus). A first call generates that starting
+point, then a second call from it traces the real locus - the exact
+same two-call shape, a general property of every AUTOBV-family
+problem type this project has tried it for, not unique to general BVP.
 """
 
 import math

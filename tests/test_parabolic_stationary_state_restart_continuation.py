@@ -1,8 +1,8 @@
 """End-to-end test of restart_continuation for
 IPS_PARABOLIC_STATIONARY_STATE (IPS=17) - a plain branch extension
-(isw=1), not a locus continuation. Confirmed by reading
-auto/src/parabolic.f90's own AUTOPE directly: CASE(17) (and its two
-siblings, IPS=14/16) calls AUTOBV *directly*, bypassing
+(isw=1), not a locus continuation: auto/src/parabolic.f90's own
+AUTOPE, CASE(17) (and its two siblings, IPS=14/16), calls AUTOBV
+*directly*, bypassing
 toolboxbv.f90's own INITBVP/ISW-dispatch logic general BVP's own
 fold-of-BVP locus continuation needs (see
 tests/test_general_bvp_restart_continuation.py) - so none of these

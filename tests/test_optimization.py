@@ -1,8 +1,7 @@
 """End-to-end test of optimization (Auto-07p's IPS_OPTIMIZATION, its
-IPS=5) - bifpy's sixth new problem type this session, after maps,
-general BVP, time integration, and HomCont (see tests/test_maps.py,
-tests/test_general_bvp.py, tests/test_time_integration.py,
-tests/test_homcont.py).
+IPS=5) - see also tests/test_maps.py, tests/test_general_bvp.py,
+tests/test_time_integration.py, tests/test_homcont.py for the other
+problem types bifpy supports.
 
 Optimization continues the extrema of an objective function (fopt - a
 new callback, unlike every problem type before it, see
@@ -19,9 +18,9 @@ maximize f(x1, p) = x1 + p subject to the unit-circle constraint
 g(x1, p) = x1**2 + p**2 - 1 = 0 - the same "maximize a linear
 functional over a sphere" structure as Auto-07p's own "opt" demo (5
 variables there; 2 here, avoiding its own multi-stage restart
-sequence, which was a materially weaker verification method for
-HomCont's own "kdv" - see docs/TODO.md). By the Cauchy-Schwarz
-inequality (or, equivalently, solving the Lagrange condition
+sequence, which adds indirection without adding verification
+strength). By the Cauchy-Schwarz inequality (or, equivalently, solving
+the Lagrange condition
 grad(f) = lambda*grad(g) directly: 1 = lambda*2*x1 and 1 = lambda*2*p
 force x1 = p, and the constraint then forces x1 = p = +/-1/sqrt(2)),
 the exact extrema are at x1 = p = 1/sqrt(2) (a maximum, f = sqrt(2))

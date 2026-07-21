@@ -157,25 +157,19 @@ _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
     _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
     _capi.IPS_MAP, _capi.IPS_HOMCONT,
-    # The two earlier "genuine Auto-07p-reported failure" attempts
-    # against IPS_PARABOLIC_WAVES (docs/TODO.md's "Eighteenth
-    # milestone") turned out to both be avoidable setup mistakes, not
-    # real Auto-07p limitations: the "branch-point locus" attempt
-    # targeted something Auto-07p's own real dispatch (auto/src/
-    # parabolic.f90's AUTOPE, CASE(11)) never supported in the first
-    # place (only FOLD/Hopf loci, confirmed by reading its own ITP
-    # branches - no branch-point case exists there at all); the
-    # "extend the branch further" attempt's own ABNORMAL_TERMINATION
-    # was not reproduced once retried with correct settings. See
-    # docs/TODO.md for the full re-investigation and what's verified
-    # (IPS_PARABOLIC_WAVES's own fold-locus and plain-extension
-    # restarts; IPS_PARABOLIC_STATIONARY_STATE's own plain-extension
-    # restart) versus wired-but-unverified (IPS_PARABOLIC_WAVE_TRAIN,
-    # IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, IPS_PARABOLIC_TIME_EVOLUTION -
-    # bifpy_restart's own Fortran dispatch already has all five wired,
-    # matching the same "wire it for internal consistency even before
-    # every last combination is separately verified" pattern general
-    # BVP and IPS=7 already established).
+    # IPS_PARABOLIC_WAVES's own real dispatch (auto/src/parabolic.f90's
+    # AUTOPE, CASE(11)) only ever supports FOLD/Hopf loci, not a
+    # branch-point locus - no branch-point case exists there at all, so
+    # restarting one for this problem type always fails; this is a
+    # genuine Auto-07p limitation, not a bifpy one. Of the five
+    # parabolic-PDE problem types below, IPS_PARABOLIC_WAVES's own
+    # fold-locus and plain-extension restarts, and
+    # IPS_PARABOLIC_STATIONARY_STATE's own plain-extension restart, are
+    # independently verified against the real, separately-installed
+    # Auto-07p; IPS_PARABOLIC_WAVE_TRAIN, IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC
+    # and IPS_PARABOLIC_TIME_EVOLUTION are wired the same way (matching
+    # general BVP's and IPS=7's own already-established restart
+    # pattern) but not yet separately verified.
     _capi.IPS_PARABOLIC_WAVES, _capi.IPS_PARABOLIC_WAVE_TRAIN,
     _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
     _capi.IPS_PARABOLIC_TIME_EVOLUTION,
@@ -424,10 +418,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
     if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
         # IPS_PARABOLIC_WAVE_TRAIN reuses periodic.f90's own
-        # BCPS/ICPS/STPNPS/FNCSPS verbatim (confirmed by reading
-        # auto/src/parabolic.f90's own IPS=12 dispatch directly) - its
-        # "period" genuinely is the wave train's own spatial
-        # wavelength, not a time-domain period, but a wave train
+        # BCPS/ICPS/STPNPS/FNCSPS verbatim (auto/src/parabolic.f90's own
+        # IPS=12 dispatch calls into them directly) - its "period"
+        # genuinely is the wave train's own spatial wavelength, not a
+        # time-domain period, but a wave train
         # really is periodic (it repeats), unlike HomCont's own
         # homoclinic_orbit - so PeriodicOrbit is reused as-is here,
         # not given its own separate type.
@@ -513,7 +507,7 @@ def _attach_fort9_data(result, output_dir, settings):
     multipliers (an algebraic system, IPS_ALGEBRAIC_SYSTEM, has no
     associated dynamics or stability at all - Auto-07p's own manual
     is explicit about this - so fort.9 never contains any of these
-    blocks for one, confirmed empirically rather than assumed).
+    blocks for one).
     IPS_MAP and IPS_PARABOLIC_WAVES both reuse parse_fort9_eigenvalues,
     not a separate function - Auto-07p writes the exact same
     "Eigenvalue" fort.9 block for all three problem types (see that
@@ -525,11 +519,10 @@ def _attach_fort9_data(result, output_dir, settings):
     possible: for ordinary continuation, Auto-07p dispatches IPS=7
     through AUTOPS (auto/src/periodic.f90), the exact same driver
     IPS_PERIODIC_ORBIT uses, not AUTOBVP - see
-    auto/capi/bifpy_capi.f90's own dispatch and docs/TODO.md for the
-    full investigation (an earlier local patch to AUTOBVP's own driver
-    reached the same fort.9 format by reimplementing it there, based
-    on a wrong assumption about which driver IPS=7 reaches; reverted
-    once the actual dispatch was traced).
+    auto/capi/bifpy_capi.f90's own dispatch. Do not add
+    Floquet-multiplier handling to AUTOBVP's own driver instead - IPS=7
+    never reaches it for ordinary continuation, so any such addition
+    would simply never run.
     """
     fort9_path = pathlib.Path(output_dir) / "fort.9"
     if settings["ips"] in (_capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES):
@@ -576,11 +569,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     state IPS_PARABOLIC_WAVE_TRAIN needs) - does call it, to fill in
     exactly the new, extra state components; any changes it makes to
     parameters are silently discarded by Auto-07p itself. See
-    bifpy._worker.restart's own docstring for the full explanation
-    (found via a gdb backtrace through a SIGSEGV on a NULL stpnt
-    pointer, not assumed) - passing the model's own ordinary stpnt
-    (the same one run_continuation would use) here is always safe,
-    even where Auto-07p never calls it.
+    bifpy._worker.restart's own docstring for the full explanation -
+    passing the model's own ordinary stpnt (the same one
+    run_continuation would use) here is always safe, even where
+    Auto-07p never calls it.
 
     settings follows the same convention as run_continuation's, and
     settings["ips"] selects the problem type of *this* restart run -
@@ -707,8 +699,8 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         )
 
     This is not a limitation bifpy adds - it is Auto-07p's own
-    behaviour (confirmed against the real demos/plp demo, which uses
-    exactly this two-run pattern) - restart_continuation deliberately
+    behaviour (the real demos/plp demo uses exactly this two-run
+    pattern) - restart_continuation deliberately
     does not hide it behind automatic chaining, so both of Auto-07p's
     own runs (including the intermediate one) stay visible and
     inspectable rather than one being silently thrown away.
@@ -834,8 +826,8 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # two parameters - see
         # tests/test_general_bvp_restart_continuation.py) or a plain
         # branch extension (IPS_PARABOLIC_STATIONARY_STATE and its two
-        # siblings never support a locus continuation at all - see
-        # docs/TODO.md - only extending the same run further, ISW=1).
+        # siblings never support a locus continuation at all - only
+        # extending the same run further, ISW=1).
         solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
             pathlib.Path(output_dir) / "fort.8"
         )
@@ -845,16 +837,15 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # same reasoning, needed again here for a restarted HomCont run
         # (continuing the same orbit family further, ISW=1 - HomCont's
         # own idiomatic restart shape, unlike the ISW=2 locus-
-        # continuation restart every other problem type above uses -
-        # see docs/TODO.md).
+        # continuation restart every other problem type above uses).
         orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )
         result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
     elif settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS:
         # fort.8 is in the same WRTBV8-based format IPS_PERIODIC_ORBIT's
-        # own is (confirmed empirically - AUTOOP dispatches into the
-        # same shared AUTOBV driver), but its own state is AP%NDIM=
+        # own is (AUTOOP dispatches into the same shared AUTOBV driver),
+        # but its own state is AP%NDIM=
         # 2*model_ndim (primal state followed by the adjoint/costate
         # system AUTOOP builds internally - see
         # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring) -
@@ -865,8 +856,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # is also what makes restarting from a point this problem type
         # produces possible at all - in particular, Auto-07p's own
         # branch-switching onto the family with nonzero adjoint
-        # variables (the manual's own "ops" demo Run 4) - see
-        # docs/TODO.md.
+        # variables (the manual's own "ops" demo Run 4).
         orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_optimality_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )

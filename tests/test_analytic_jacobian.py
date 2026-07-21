@@ -1,8 +1,8 @@
-"""End-to-end test of Auto-07p's own JAC=1 analytic-derivative support
-(docs/TODO.md's "Task #86"): the jac= callback in bifpy._worker, its
-trampoline's writes into Auto-07p's own DFDU/DFDP buffers, and
-bifpy._process's fail-fast validation when settings["jac"] requires a
-callback that was not supplied.
+"""End-to-end test of Auto-07p's own JAC=1 analytic-derivative
+support: the jac= callback in bifpy._worker, its trampoline's writes
+into Auto-07p's own DFDU/DFDP buffers, and bifpy._process's fail-fast
+validation when settings["jac"] requires a callback that was not
+supplied.
 
 The model is Auto-07p's own real "plp" demo (a one-cell, two-substrate
 enzyme model - demos/plp/plp.f90 in the Auto-07p git clone), continued
@@ -12,17 +12,14 @@ FUNC, equations and analytic derivatives alike.
 
 Run under bifpy.auto.IPS_EQUILIBRIUM rather than plp's own real
 IPS_ALGEBRAIC_SYSTEM (IPS=1) - both dispatch through the exact same
-AUTOAE-family driver (see bifpy.auto.run_continuation's own
-comment on this), so this makes no difference to the actual
-computation, but a real, separate bifpy gap was found while writing
-this test: bifpy currently never detects Hopf bifurcations (or branch
-points) under IPS_ALGEBRAIC_SYSTEM at all, confirmed independently of
-this model (built a minimal hand-written algebraic-equation demo,
-ran it directly through the separately-installed real Auto-07p with
-IPS=1, which does detect its own Hopf point; the identical bifpy run
-under IPS_ALGEBRAIC_SYSTEM detects nothing) - see docs/TODO.md's own
-Pending Tasks for this, tracked separately from Task #86. Two things
-are checked against each other here:
+AUTOAE-family driver (see bifpy.auto.run_continuation's own comment on
+this), so this makes no difference to the actual computation. This
+substitution is necessary because Hopf/branch-point detection is never
+attempted at all for IPS_ALGEBRAIC_SYSTEM: Auto-07p's own CHECKSP
+(auto/src/support.f90) only checks for HB/BT/ZH/GH/CP when IPS is -1
+(maps), 1 (equilibria), or 11 (parabolic waves) - never IPS=0, plain
+algebraic systems, which have no associated notion of dynamics or
+stability at all. Two things are checked against each other here:
 
 - jac=1 (this module's own analytic jac) must reach the same branch,
   to a tight tolerance, as jac=0 (finite differencing) on the exact
@@ -32,8 +29,7 @@ are checked against each other here:
   bifurcation point, or a different number of points found.
 - Both must match the real, separately-installed Auto-07p binary
   (invoked directly against demos/plp/plp.f90, not through bifpy) run
-  with its own real c.plp.ss constants file (JAC=1) - see this file's
-  own history for the exact reference numbers, reproduced in the
+  with its own real c.plp.ss constants file (JAC=1), reproduced in the
   assertions below.
 """
 
@@ -89,10 +85,10 @@ def _stpnt(state, parameters, normalized_time):
 def _settings(jac):
     """Mirrors demos/plp/c.plp.ss directly (ICP=[4], NPAR=5, ISP=1,
     ITNW=5, NWTN=3, ITMX=8, EPSL=EPSU=1e-9, EPSS=1e-7, DS=0.1,
-    DSMIN=0.01, DSMAX=3.0) - only rl1 differs, standing in for that
-    file's own UZSTOP={4: 6.0} (bifpy has no UZSTOP support yet - see
-    docs/TODO.md's own Task #89 - a plain upper bound on PAR(4) reaches
-    the same stopping point here).
+    DSMIN=0.01, DSMAX=3.0) - only rl1 differs, standing in here for
+    that file's own UZSTOP={4: 6.0}: a plain upper bound on PAR(4)
+    reaches the same stopping point, though not at the exact same
+    value (see _assert_matches_real_auto07p's own comment on this).
     """
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
@@ -129,10 +125,9 @@ def _assert_matches_real_auto07p(branch):
         assert math.isclose(point.state[0], u1, rel_tol=1e-4)
         assert math.isclose(point.state[1], u2, rel_tol=1e-4)
 
-    # rl1=6.0 is a plain upper bound (bifpy has no UZSTOP support yet -
-    # see docs/TODO.md's Task #89), not an exact stopping value the way
-    # the real c.plp.ss's own UZSTOP={4: 6.0} is - so the run overshoots
-    # it somewhat before stopping, unlike the real reference run's own
+    # rl1=6.0 is a plain upper bound, not the exact stopping value the
+    # real c.plp.ss's own UZSTOP={4: 6.0} is - so the run overshoots it
+    # somewhat before stopping, unlike the real reference run's own
     # exact PAR(4)=6.0 - only checked loosely here for that reason.
     end_point = branch.points[-1]
     assert end_point.all_parameters[3] > _REAL_AUTO07P_END_PAR4

@@ -2,15 +2,14 @@
 correctly: the bifpy package imports, and the vendored Auto-07p engine
 was compiled and bundled as package data where bifpy expects it.
 
-Deliberately imports bifpy._capi directly, not bifpy.auto - one of two
-intentional exceptions to this project's own standing practice that
-tests use only the public bifpy/bifpy.auto API (see docs/TODO.md's
-Guidelines section). This test is a packaging/build sanity check (did
-the compiled Fortran library actually get bundled where bifpy expects
-it, before anything tries to load it), not a check of any documented
-model-analysis behaviour - bifpy.auto has no reason to expose the
-library's own file path or its raw ctypes symbol table, since no
-model author ever needs either directly.
+Deliberately imports bifpy._capi directly, not bifpy.auto - this
+project's tests otherwise use only the public bifpy/bifpy.auto API.
+This test is a packaging/build sanity check (did the compiled Fortran
+library actually get bundled where bifpy expects it, before anything
+tries to load it), not a check of any documented model-analysis
+behaviour - bifpy.auto has no reason to expose the library's own file
+path or its raw ctypes symbol table, since no model author ever needs
+either directly.
 """
 
 import ctypes

@@ -3,8 +3,8 @@
 supplying a cold start's whole starting-orbit shape directly, instead
 of computing it point by point in stpnt. See
 bifpy._parsing.write_dat_file and bifpy.auto.run_continuation's own
-docstrings for the exact mechanism (reverse-engineered directly from
-STPNUB, auto/src/toolboxbv.f90 - the routine that reads it back in).
+docstrings for the exact mechanism (matching STPNUB,
+auto/src/toolboxbv.f90 - the routine that reads it back in).
 
 This module covers the two array-like shapes dat= accepts (an object
 with normalized_time/state attributes - i.e. an orbit straight out of
@@ -20,22 +20,21 @@ cold-start run computes a converged orbit the ordinary way (via
 stpnt), then a *second*, entirely separate run_continuation call is
 fed that orbit's own data via dat=, with a stpnt that only sets
 parameters and leaves state alone (state stpnt computes is discarded
-by Auto-07p itself whenever dat is used - confirmed directly from
-STPNUB's own source, not assumed) - directly demonstrating the
+by Auto-07p itself whenever dat is used, per STPNUB's own source) -
+directly demonstrating the
 ergonomic goal dat= exists for: taking an orbit from an earlier bifpy
 run and feeding it straight into a fresh one, with no reshaping.
 
-**A real, quantitatively-confirmed numerical effect worth documenting
-explicitly, not just tolerated with a loose tolerance**: Auto-07p's own
-STPNUB unconditionally resamples dat= data onto its own working mesh
-via ADAPT2 whenever a dat file is used (confirmed independent of the
-iad AUTO-constant - tried iad=0 and iad=3, identical result down to
-every printed digit), introducing a modest, genuine discretization
-error even when the input orbit is already essentially exact - checked
-directly, not assumed: the error scales as roughly O(h^2) in the mesh
-spacing (quartering as ntst doubles: ~6e-3, ~1.5e-3, ~3.7e-4, ~9.3e-5
-for ntst=20/40/80/160 respectively), exactly the signature of a
-genuine resampling/discretization effect, not a bug. The tests below
+**A real, quantitatively significant numerical effect worth
+documenting explicitly, not just tolerated with a loose tolerance**:
+Auto-07p's own STPNUB unconditionally resamples dat= data onto its own
+working mesh via ADAPT2 whenever a dat file is used, independent of
+the iad AUTO-constant, introducing a modest, genuine discretization
+error even when the input orbit is already essentially exact: the
+error scales as roughly O(h^2) in the mesh spacing (quartering as ntst
+doubles: ~6e-3, ~1.5e-3, ~3.7e-4, ~9.3e-5 for ntst=20/40/80/160
+respectively), exactly the signature of a genuine
+resampling/discretization effect, not a bug. The tests below
 use a mesh fine enough (ntst=80) for a tight, still-meaningful
 tolerance, and document why a much looser one would also be legitimate
 at a coarser mesh.

@@ -115,26 +115,24 @@ default finite-differencing - Auto-07p's own JAC AUTO-constant
 Setting settings["jac"] to 1 (or -1 - see each callback's own docstring
 for how they differ) makes Auto-07p call FUNC/BCND/ICND/FOPT with a
 nonzero IJAC value whenever it actually wants derivatives for that
-call - each callback below is only ever invoked when that happens
-(confirmed directly from auto/src/interfaces.f90's own FUNI/BCNI/ICNI
-and auto/src/optimization.f90's own FOPI, not assumed), never on every
-plain equations/residuals/integrand/objective call. Kept as separate
-callbacks (mirroring scipy.integrate.solve_ivp's own fun=/jac= split)
-rather than an extra return value from func/bcnd/icnd/fopt themselves,
-so those four keep returning exactly one type of thing each, always -
-see docs/TODO.md's "Task #86" discussion for the reasoning.
+call - each callback below is only ever invoked when that happens,
+never on every plain equations/residuals/integrand/objective call.
+Kept as separate callbacks (mirroring scipy.integrate.solve_ivp's own
+fun=/jac= split) rather than an extra return value from
+func/bcnd/icnd/fopt themselves, so those four keep returning exactly
+one type of thing each, always.
 
 Each derivative callback only ever needs to supply parameter
 derivatives for the parameters actually being continued in (icu, in
-the same order run()/restart() were themselves given it) - confirmed
-by tracing every real call site that reads DFDP/DBC/DINT's own
-parameter-derivative columns back out (auto/src/solvebv.f90's SBVFUN,
-BCNI, ICNI; auto/src/optimization.f90's FOPI): none of them ever read
-any other parameter's column, even though the underlying Fortran
-buffer is sized for every parameter up to settings["npar"]. This is
-also why, unlike every other callback in this module, these compute
-derivatives with respect to a handful of *chosen* parameters rather
-than always seeing every one of them:
+the same order run()/restart() were themselves given it): Auto-07p
+itself only ever reads DFDP/DBC/DINT's own parameter-derivative
+columns for those parameters (auto/src/solvebv.f90's SBVFUN, BCNI and
+ICNI, and auto/src/optimization.f90's FOPI, never read any other
+column), even though the underlying Fortran buffer is sized for every
+parameter up to settings["npar"]. This is also why, unlike every other
+callback in this module, these compute derivatives with respect to a
+handful of *chosen* parameters rather than always seeing every one of
+them:
 
     jac(state, parameters) -> (d_equations_d_state, d_equations_d_icu)
         Pairs with func. d_equations_d_state is (or is any nested
@@ -180,9 +178,8 @@ that case, so d_equations_d_icu (and bcnd_jac/icnd_jac/fopt_jac's own
 equivalents) may be anything at all - even so, still supply jac/etc.
 themselves whenever the state-derivative part is needed, since
 Auto-07p only skips *parameter* differencing under JAC=-1, not state
-differencing (confirmed from FUNI's own IJC=1 branch when JAC=-1 -
-see the manual's own JAC section, "parameter derivatives may be
-omitted in FUNC").
+differencing - see the manual's own JAC section, "parameter
+derivatives may be omitted in FUNC".
 """
 
 import ctypes
@@ -342,9 +339,8 @@ def _flatten_uzr(uzr, uzstop=None):
     has no effect beyond the redundant check itself.
 
     The returned arrays always hold at least one element, even when
-    count is 0 (no uzr/uzstop given) - confirmed via a live gdb
-    backtrace (not guessed) that passing a genuinely zero-length ctypes
-    array across this bind(c) boundary crashes on return from Fortran,
+    count is 0 (no uzr/uzstop given): a genuinely zero-length ctypes
+    array crashes on return from Fortran across this bind(c) boundary,
     even though the run's own computation completes correctly
     beforehand; Fortran's own "DO I=1,uzr_count" loops
     (auto/capi/bifpy_capi.f90's populate_ac_uzr) already do nothing
@@ -441,9 +437,9 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     (bifpy.results.PointType.USER_SPECIFIED_VALUE) whenever that
     parameter crosses one of the given values during the run. A
     negative parameter_index additionally stops the run at that point
-    (still the same PointType - confirmed empirically, not assumed,
-    that Auto-07p reports both cases identically; only whether the run
-    actually continues past it differs) - the manual's own "preceded
+    (still the same PointType - Auto-07p reports both cases
+    identically; only whether the run actually continues past it
+    differs) - the manual's own "preceded
     by a minus sign" convention. None (the default) means no such
     points are looked for at all, matching Auto-07p's own UZR={}
     default.
@@ -455,12 +451,12 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     manual's own words, "specifies parameter values in the same way as
     UZR... but the computation will always terminate." Mechanically
     identical to writing the same entries into uzr with a negative
-    parameter_index (confirmed directly from auto/src/support.f90's
-    INIT3, which builds UZSTOP's effect by appending to the exact same
-    internal IUZ/VUZ arrays UZR uses, with the index forced negative) -
-    uzstop exists as its own parameter purely so a real Auto-07p
-    demo's own UZSTOP={...} translates directly, with no sign-
-    convention translation needed. None (the default) means no such
+    parameter_index: auto/src/support.f90's INIT3 builds UZSTOP's
+    effect by appending to the exact same internal IUZ/VUZ arrays UZR
+    uses, with the index forced negative - uzstop exists as its own
+    parameter purely so a real Auto-07p demo's own UZSTOP={...}
+    translates directly, with no sign-convention translation needed.
+    None (the default) means no such
     points are looked for at all, matching Auto-07p's own UZSTOP={}
     default; uzr and uzstop may both be given at once (their entries
     are simply combined, uzstop's own always negated - see
@@ -511,8 +507,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
     use_dat is only meaningful for IPS_GENERAL_BVP or IPS_HOMCONT (the
     only two problem types whose own cold-start routine reads Auto-07p's
-    "dat" AUTO-constant - confirmed by reading every driver's own
-    source, not assumed - see bifpy_run's own comment in
+    "dat" AUTO-constant - see bifpy_run's own comment in
     auto/capi/bifpy_capi.f90). If True, the caller must already have
     written a starting-orbit data file named "bifpy.dat" into the
     current working directory (see bifpy._parsing.write_dat_file) -
@@ -531,24 +526,22 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     bifpy._process.run_continuation validates settings["ips"] before
     ever starting the subprocess that calls this function.
     """
-    # Confirmed via gdb (not guessed): Auto-07p's own general boundary
-    # value problem machinery can call a Python callback (func, via
-    # FUNI's own jac=0 finite-difference fallback) extremely deeply
-    # nested and extremely often - branch-point-of-BVP locus
-    # continuation (auto/src/toolboxbv.f90's FIBBP/ICBBP, Dercole's own
-    # BPCONT algorithm) is the first problem type in this project that
-    # calls it often enough to trigger a real CPython bug: its own
-    # cyclic garbage collector, invoked opportunistically mid-bytecode
-    # (_Py_HandlePending) while a ctypes callback is executing many
-    # stack frames deep inside Fortran, corrupts the Python heap and
-    # crashes (SIGSEGV, inside the GC's own object graph traversal,
-    # confirmed via a live gdb backtrace - not an Auto-07p or bifpy
-    # numerical bug). Disabling the GC for this process's own lifetime
-    # is a safe fix, not a workaround with a downside: this function is
-    # only ever called inside a short-lived subprocess dedicated to
-    # exactly one Auto-07p run (see this module's own docstring) -
-    # whatever circular references would have been collected are freed
-    # when that process exits regardless.
+    # Auto-07p's own general boundary value problem machinery can call
+    # a Python callback (func, via FUNI's own jac=0 finite-difference
+    # fallback) extremely deeply nested and extremely often -
+    # branch-point-of-BVP locus continuation (auto/src/toolboxbv.f90's
+    # FIBBP/ICBBP, Dercole's own BPCONT algorithm) is dense enough to
+    # trigger a real CPython bug: its own cyclic garbage collector,
+    # invoked opportunistically mid-bytecode (_Py_HandlePending) while
+    # a ctypes callback is executing many stack frames deep inside
+    # Fortran, corrupts the Python heap and crashes (SIGSEGV, inside
+    # the GC's own object graph traversal - unrelated to any Auto-07p
+    # or bifpy numerical bug). Disabling the GC for this process's own
+    # lifetime is a safe fix, not a workaround with a downside: this
+    # function is only ever called inside a short-lived subprocess
+    # dedicated to exactly one Auto-07p run (see this module's own
+    # docstring) - whatever circular references would have been
+    # collected are freed when that process exits regardless.
     gc.disable()
 
     lib = _capi.load_library()
@@ -618,8 +611,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     Auto-07p reads the starting point back from a restart file (fort.3
     in the current working directory, which the caller must already
     have written - see bifpy._parsing.write_restart_record) instead.
-    But there is one real exception, found via a gdb backtrace through
-    a SIGSEGV on a NULL stpnt pointer (auto/src/io.f90's own READLB:
+    But there is one real exception (auto/src/io.f90's own READLB:
     "IF(NDM>NDMRD) THEN ! system is extended; call STPNT for
     extension"): when a restart's own target system has a genuinely
     larger state dimension than the point being restarted from (for
@@ -627,10 +619,9 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     ODE state, restarting from an IPS_PARABOLIC_WAVES equilibrium's
     plain, undoubled one via ISW_HOPF_TO_PERIODIC_ORBIT), Auto-07p
     calls STPNT itself to fill in exactly the new, extra state
-    components - confirmed directly from READLB's own source, not
-    assumed: it zero-fills the extension first (UX(NDMRD+1:NDM)=0.d0),
-    calls STPNT(NDM, UX, P, 0d0), then keeps only
-    U(NDMRD+1:NDM)=UX(NDMRD+1:NDM) - any changes STPNT makes to
+    components: it zero-fills the extension first
+    (UX(NDMRD+1:NDM)=0.d0), calls STPNT(NDM, UX, P, 0d0), then keeps
+    only U(NDMRD+1:NDM)=UX(NDMRD+1:NDM) - any changes STPNT makes to
     parameters (P) are silently discarded (P is a local copy,
     deallocated right after, never copied back into the real PAR
     array), and even components of U that STPNT is passed are only
@@ -641,10 +632,10 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     pass here too - real Auto-07p's own convention already protects
     the restart's own genuine data from being clobbered, the same way
     a real demo's own STPNT routine (e.g. auto-07p's own "wav" demo)
-    needs no special-casing for this. Omit when not needed (every
-    restart this project has used before this one) - a NULL pointer
-    is safe as long as Auto-07p's own dispatch genuinely never calls
-    it, which READLB's own condition above determines, not bifpy.
+    needs no special-casing for this. Only omit it when READLB's own
+    condition above genuinely does not apply - passing None when it
+    does apply crashes with a SIGSEGV on a NULL stpnt pointer, since
+    Auto-07p's own dispatch calls it regardless of what bifpy passed.
 
     settings and icu follow the same convention as run()'s. irs is the
     label to restart from (must match a label already present in
@@ -665,11 +656,10 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     itself before ever starting the subprocess that calls this
     function).
     """
-    # See run()'s own identical call for why - confirmed via gdb to
-    # fix a real CPython GC-reentrancy crash triggered by branch-
-    # point-of-BVP locus continuation's own very high callback volume,
-    # safe here for the same reason (a short-lived, single-run
-    # subprocess).
+    # See run()'s own identical call for why - fixes a real CPython
+    # GC-reentrancy crash triggered by branch-point-of-BVP locus
+    # continuation's own very high callback volume, safe here for the
+    # same reason (a short-lived, single-run subprocess).
     gc.disable()
 
     lib = _capi.load_library()

@@ -7,12 +7,12 @@ exercised end to end.
 Loosely modeled on Auto-07p's own "lin" demo ("A Linear ODE Eigenvalue
 Problem", manual section 15.4 - see demos/lin/lin.f90 in a local clone
 of the upstream auto-07p repository, and doc/auto.tex's own
-\\label{sec:Demos_lin}, both exact and unambiguous, unlike a PDF-
-extracted copy of the rendered manual - a first attempt at this model
-via PDF extraction silently dropped the minus sign from
-u2' = -(p1*pi)^2 * u1, confirmed by checking both of those primary
-sources directly rather than trusting the extraction), which
-normalizes an eigenfunction's own L2-norm via an integral constraint.
+\\label{sec:Demos_lin}, both exact and unambiguous, unlike a
+PDF-extracted copy of the rendered manual, which can silently drop a
+minus sign - this equation's own u2' = -(p1*pi)^2 * u1 is one such
+case, so use the LaTeX/demo sources directly rather than PDF
+extraction), which normalizes an eigenfunction's own L2-norm via an
+integral constraint.
 Not a literal port of the full 3-run demo (which locates the
 eigenvalue via bifurcation-detection and branch-switching from the
 trivial solution, then normalizes the resulting eigenfunction) - this
@@ -51,14 +51,12 @@ underlying ODE is exactly linear, so no other real p1 lets Newton's
 method reduce the residual - continuing p2 never needs to move p1 away
 from the eigenvalue it started at).
 
-A useful side effect of getting this test working: it empirically
-resolves what bifpy._parsing reports as a general-BVP point's own
-`state` field, left unconfirmed when general BVP first landed
-(see docs/TODO.md). It is fort.7's own "MAX U(i)" column value for
-each state component independently - the maximum of |U(i)| over the
-whole mesh - not the state at any single physical point the way it is
-for other problem types. Confirmed here directly: state[0] (max of
-u1) matches sqrt(2*p2) exactly (u1's own peak, at t=0.5, equals its
+This test also directly confirms what bifpy._parsing reports as a
+general-BVP point's own `state` field: it is fort.7's own "MAX U(i)"
+column value for each state component independently - the maximum of
+|U(i)| over the whole mesh - not the state at any single physical
+point the way it is for other problem types. state[0] (max of u1)
+matches sqrt(2*p2) exactly (u1's own peak, at t=0.5, equals its
 amplitude C), and state[1] (max of u2 = C*p1*pi*cos(p1*pi*t)) matches
 p1*pi*sqrt(2*p2) exactly (u2's own peak, at t=0, since
 cos(p1*pi*0)=1).

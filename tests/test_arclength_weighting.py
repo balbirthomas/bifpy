@@ -1,6 +1,6 @@
-"""End-to-end test of Auto-07p's own THL/THU AUTO-constants (docs/TODO.md's
-"Task #87"): the thl=/thu= parameters in bifpy._process/_worker, their
-flattening in bifpy._worker._flatten_index_value_dict, and the new
+"""End-to-end test of Auto-07p's own THL/THU AUTO-constants: the
+thl=/thu= parameters in bifpy._process/_worker, their flattening in
+bifpy._worker._flatten_index_value_dict, and the
 populate_ac_thl/populate_ac_thu subroutines in auto/capi/bifpy_capi.f90
 that feed AUTO_CONSTANTS::IVTHL/IVTHU - the same module-level state
 Auto-07p's own INIT3 (auto/src/support.f90) reads to build its

@@ -5,13 +5,12 @@ run_continuation/restart_continuation.
 IPSI activates monitoring of the named test functions
 (auto/src/homcont.f90's own PSIHO) without fixing them; IFIXED adds
 each named test function's own value as an extra boundary condition,
-fixed at zero, needing a genuine extra free parameter to compensate -
-confirmed directly by reading INHO (auto/src/homcont.f90): NFIXED
-(the count) is folded into its own NFREE formula the same way IEQUIB/
-ITWIST's own auto-appended parameters are, and Auto-07p reports a
-clear "Insufficient number of parameters in ICP" error (not a crash)
-if the caller's own icu is not widened to match - confirmed
-empirically before writing this test, not assumed.
+fixed at zero, needing a genuine extra free parameter to compensate:
+INHO (auto/src/homcont.f90) folds NFIXED (the count) into its own
+NFREE formula the same way IEQUIB/ITWIST's own auto-appended
+parameters are, and Auto-07p reports a clear "Insufficient number of
+parameters in ICP" error (not a crash) if the caller's own icu is not
+widened to match.
 
 Two different verification standards for the two settings, matched to
 what is actually tractable without a much larger research effort (test
@@ -142,7 +141,6 @@ def test_ifixed_adds_a_genuine_boundary_condition():
     # own nbc=0 setting (echoed separately, further down the same
     # header, as "User-specified constants") - confirms the extra
     # condition genuinely reached the corrector, not just that the
-    # setting was silently accepted. The exact value (5) was confirmed
-    # empirically for this specific model/settings while researching
-    # this test, not derived from a general formula.
+    # setting was silently accepted. The exact value (5) is specific
+    # to this model/settings, not derived from a general formula.
     assert "NBC =   5" in fort7_text

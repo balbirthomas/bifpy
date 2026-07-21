@@ -1,10 +1,9 @@
 """End-to-end test of run_continuation's dat= parameter given a real
 Auto-07p demo's own bundled .dat file (the file-path shape - see
 tests/test_dat_input.py for the array-like shapes) - and, with it, the
-actual target this whole "dat" mechanism was built for: task #77,
-HomCont's IEQUIB=2 ("homoclinic orbits to a saddle-node" - doc/auto.tex's
-own sec:IEQUIB), left open in docs/TODO.md because a saddle-node
-homoclinic orbit's own defining nonlinearity does not appear to admit a
+actual target this whole "dat" mechanism was built for: HomCont's
+IEQUIB=2 ("homoclinic orbits to a saddle-node" - doc/auto.tex's own
+sec:IEQUIB), whose own defining nonlinearity does not appear to admit a
 simple closed form the way every other HomCont model in this project
 has, and the real "mtn" demo that exercises it starts from numerically-
 shooting-generated data (mtn.dat) rather than an analytic stpnt guess.
@@ -23,13 +22,11 @@ a second, OS-enforced guarantee against that.
 
 No closed form is available (that is the whole reason this needs a
 `dat` file rather than an analytic stpnt in the first place), so this
-is verified the same way other numerically-rich, not-closed-form
-features in this project have been: cross-checked directly against the
-real installed Auto-07p running the identical model, settings, and
-mtn.dat file completely independently of bifpy. Confirmed to match
-digit for digit at both the UZR-labeled point (a non-central
-saddle-node homoclinic bifurcation, PSI_15=0) and the run's own end
-point:
+is verified by cross-checking directly against the real installed
+Auto-07p running the identical model, settings, and mtn.dat file
+completely independently of bifpy, matching digit for digit at both
+the UZR-labeled point (a non-central saddle-node homoclinic
+bifurcation, PSI_15=0) and the run's own end point:
 
     real Auto-07p:  UZ4  PAR(1)=6.61045   PAR(2)=0.0693248   PAR(35)~=0   PAR(36)=-0.0642344
                     EP5  PAR(1)=6.72587   PAR(2)=0.0696680
@@ -37,13 +34,10 @@ point:
     bifpy (dat=):   UZ4  PAR(1)=6.6104585 PAR(2)=0.069324818 PAR(35)~=0   PAR(36)=-0.064234397
                     EP5  PAR(1)=6.725872  PAR(2)=0.069668060
 
-(JAC is forced to 0 here, unlike the real demo's own JAC=1 - bifpy's
-own func trampoline never supplies an analytic Jacobian, a constraint
-already established elsewhere in this project's own HomCont work
-(docs/TODO.md's "Nineteenth entry") - confirmed directly against the
-real installed Auto-07p with JAC=0 too, matching to 5-6 significant
-figures, the same as with JAC=1, so this substitution changes nothing
-of substance.)
+(JAC is forced to 0 here, unlike the real demo's own JAC=1, for
+simplicity - the real installed Auto-07p with JAC=0 matches to 5-6
+significant figures, the same as with JAC=1, so this substitution
+changes nothing of substance.)
 """
 
 import math

@@ -2,8 +2,7 @@
 
 Every script in this directory uses bifpy's Auto Python API
 (`bifpy.auto`) directly - see `bifpy/auto/__init__.py`'s own module
-docstring for what that API is and how it relates to the simpler
-Model/Problem API bifpy also intends to provide.
+docstring for what that API is.
 
 The goal for this directory is a working, richly-documented Python
 example for **every demo Auto-07p itself ships** (in the reference
@@ -25,7 +24,7 @@ python examples/auto/<file>.py
 
 This is a genuinely large undertaking (Auto-07p ships over 65 demos,
 spanning problem types bifpy does not support yet) and is being built
-incrementally. See `docs/TODO.md` for the current priority order.
+incrementally.
 
 ## Demo correspondence
 
@@ -47,12 +46,11 @@ incrementally. See `docs/TODO.md` for the current priority order.
 | `bistable_front_continuation.py` | *(none)* | Introductory - a minimal stationary-state continuation (a standing front connecting two bistable states), not tied to a specific demo |
 | `pendulum_wave_train_continuation.py` | *(none)* | Introductory - a minimal wave-train continuation (the pendulum equation's own periodic libration solutions), not tied to a specific demo |
 | `heat_equation_time_evolution.py` | *(none, cf. `bru`)* | Same implicit-Euler-in-time/collocation-in-space technique `bru`'s own `IPS=16` run would use, different (textbook, linear) reaction; also demonstrates `IPS=14`'s own periodic boundary conditions |
-| `saddle_node_homoclinic_continuation.py` | `mtn` | Direct port of the demo's own first run - same model, parameters, settings, and bundled `mtn.dat` starting data (`examples/auto/data/mtn.dat`) as the real demo, except `jac=0` (bifpy's own func never supplies an analytic Jacobian - see `docs/TODO.md`) |
+| `saddle_node_homoclinic_continuation.py` | `mtn` | Direct port of the demo's own first run - same model, parameters, settings, and bundled `mtn.dat` starting data (`examples/auto/data/mtn.dat`) as the real demo, except `jac=0` (this example's own func does not supply an analytic Jacobian) |
 
 ## Remaining Auto-07p demos, not yet ported
 
-Categorized by problem type (see `docs/TODO.md`'s "Demo inventory"
-note for how this was derived - each demo's *first* constants file's
+Categorized by problem type (each demo's *first* constants file's
 `IPS` value; several demos touch more than one `IPS` across their own
 multiple runs). A demo in the "already-supported problem types" list
 does not yet have a bifpy port unless named in the table above -
@@ -82,7 +80,7 @@ including restart_continuation, family continuation, twisted orbits,
 heteroclinic orbits, and `iequib` values that continue the equilibrium
 too - `iequib=1`/`-2`; `iequib=2`, homoclinic orbits to a saddle-node,
 needs a `dat`-file starting guess like `mtn`'s own, see
-saddle_node_homoclinic_continuation.py - see `docs/TODO.md`): `cir`,
+saddle_node_homoclinic_continuation.py): `cir`,
 `fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she`
 
 **Maps** (`IPS` -1), not yet ported (problem type now supported):

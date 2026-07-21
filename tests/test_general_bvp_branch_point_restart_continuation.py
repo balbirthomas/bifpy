@@ -11,38 +11,35 @@ Differential Equations"), naming demos bvp/int/sspg - sspg
 that actually exercises branch-point-of-BVP locus continuation, and is
 the model this test's own closed form is derived from.
 
-This genuinely needed research and two real fixes (both in bifpy's own
-wrapping layer, not in vendored Auto-07p source or this test's own
-model) rather than "just settings", unlike the fold-of-BVP case:
+This needs two things from bifpy's own wrapping layer (not from
+vendored Auto-07p source or this test's own model), unlike the
+fold-of-BVP case:
 
-1. **`auto/capi/bifpy_capi.f90`'s own `allocate_icp` under-allocated
-   `icp`** for this specific extended system. Branch-point-of-BVP
+1. **`auto/capi/bifpy_capi.f90`'s own `allocate_icp` needs enough
+   headroom for this specific extended system.** Branch-point-of-BVP
    continuation (`auto/src/toolboxbv.f90`'s `INITBVP`, `ITP==6`,
    Dercole's own BPCONT algorithm) auto-appends far more ICP entries
-   than the fold case's own doubling - confirmed directly by reading
-   `INITBVP`'s own index arithmetic (`ICP(NXP+I+2)=...`,
-   `ICP(2*NXP+NDIM+I+1)=...`, etc.), and confirmed empirically: this
-   model's own second restart call needed `AP%NPAR>=29` just to avoid
-   Auto-07p's own explicit "NPAR should be at least 29" error, and
-   `allocate_icp`'s own existing headroom (sized for the much smaller
-   fold-locus case) was not enough - a genuine out-of-bounds write,
-   confirmed with a live `gdb` backtrace, not a guess. Fixed by adding
-   an `AP%NPAR`-proportional headroom term to `allocate_icp`'s own
-   sizing formula (see its own comment for the fix).
-2. **A real CPython bug**, also found and confirmed via `gdb`, not
-   guessed: this problem type's own Dercole-algorithm equations
-   (`FIBBP`/`ICBBP`) call the model's `func` callback (via `FUNI`'s
-   own `jac=0` finite-difference fallback) far more densely than any
-   other problem type this project has exercised - densely enough to
-   trigger a genuine CPython garbage-collector reentrancy crash
-   (`SIGSEGV`, inside the GC's own object-graph traversal, invoked
+   than the fold case's own doubling (`INITBVP`'s own
+   `ICP(NXP+I+2)=...`, `ICP(2*NXP+NDIM+I+1)=...`, etc.): this model's
+   own second restart call needs `AP%NPAR>=29` just to satisfy
+   Auto-07p's own explicit "NPAR should be at least 29" requirement,
+   and insufficient headroom here causes a genuine out-of-bounds write
+   (a `SIGSEGV`, not a clean Auto-07p-reported error). `allocate_icp`'s
+   own sizing formula includes an `AP%NPAR`-proportional headroom term
+   to cover this (see its own comment).
+2. **A CPython garbage-collector reentrancy hazard.** This problem
+   type's own Dercole-algorithm equations (`FIBBP`/`ICBBP`) call the
+   model's `func` callback (via `FUNI`'s own `jac=0` finite-difference
+   fallback) far more densely than most other problem types - densely
+   enough to trigger a CPython garbage-collector reentrancy crash (a
+   `SIGSEGV` inside the GC's own object-graph traversal, invoked
    opportunistically mid-bytecode while a ctypes callback several
-   Fortran stack frames deep was executing). Fixed in
-   `bifpy._worker`'s own `run`/`restart` entry points by disabling the
-   garbage collector for the (short-lived, single-run) subprocess's
-   own lifetime - safe, not a workaround with a real downside, since
-   whatever the GC would have collected is freed when that process
-   exits regardless.
+   Fortran stack frames deep is executing - unrelated to any Auto-07p
+   or bifpy numerical bug). `bifpy._worker`'s own `run`/`restart` entry
+   points disable the garbage collector for the (short-lived,
+   single-run) subprocess's own lifetime to prevent this - safe, not a
+   workaround with a real downside, since whatever the GC would have
+   collected is freed when that process exits regardless.
 
 No changes were needed to the restart dispatch itself
 (`_RESTART_SUPPORTED_IPS_VALUES`, `restart_continuation`'s own post-
@@ -72,9 +69,9 @@ s*v1(0), v1(1) = 0) exists exactly when
     s = m / (1 - exp(-m))
 
 - a curve of branch points on the trivial solution, in the (m, s)
-plane, checked directly below (not merely asserted) against every
-point Auto-07p's own restarted locus computes, to within its own
-solver tolerance (~1e-6, matching this test's own epsl/epsu/epss).
+plane, checked below against every point Auto-07p's own restarted
+locus computes, to within its own solver tolerance (~1e-6, matching
+this test's own epsl/epsu/epss).
 """
 
 import math

@@ -1,6 +1,5 @@
-"""End-to-end test of the remaining codimension-2 point kinds for maps
-(docs/TODO.md's "Task #90", continued): FOLD_FLIP, FOLD_TORUS,
-FLIP_TORUS, TORUS_TORUS, and the four strong resonances
+"""End-to-end test of codimension-2 point kinds specific to maps:
+FOLD_FLIP, FOLD_TORUS, FLIP_TORUS, TORUS_TORUS, and the four strong resonances
 (RESONANCE_1_1 through RESONANCE_1_4) - all specific to discrete
 dynamical systems (IPS_MAP), unlike tests/test_codimension_two_points.py's
 own four (CUSP, GENERALIZED_HOPF, ZERO_HOPF, BOGDANOV_TAKENS), which
@@ -23,9 +22,9 @@ the imaginary axis) in place of a continuous system's own eigenvalues:
   c = 1/(4*mu) - the exact model tests/test_maps_fold_and_torus_loci.py
   already verifies) combined with an independent genuine map FLIP
   (multiplier -1, lam*u2 - u2**3 - the standard period-doubling normal
-  form for maps; confirmed directly, not assumed: continuing lam alone
-  through -1 reports PointType.PERIOD_DOUBLING, not BRANCH_POINT, the
-  way the analogous continuous-system normal form would). Continuing
+  form for maps: continuing lam alone through -1 reports
+  PointType.PERIOD_DOUBLING, not BRANCH_POINT, unlike the analogous
+  continuous-system normal form). Continuing
   the fold's own locus in (c, lam), with mu held fixed, reaches
   FOLD_FLIP exactly where lam also crosses -1.
 
@@ -52,11 +51,6 @@ the imaginary axis) in place of a continuous system's own eigenvalues:
   theta = pi/2 (1:4), 2*pi/3 (1:3), pi (1:2), and 0 (equivalently
   2*pi) (1:1) - all four found in the two runs below (one for each ds
   sign), not four separate models.
-
-Every one of these was also cross-checked directly against the real,
-separately-installed Auto-07p (not just bifpy's own internal
-consistency) while developing this file - matching to 5+ significant
-figures in every case.
 """
 
 import math
@@ -142,9 +136,8 @@ def test_fold_torus_point():
     assert math.isclose(fold.all_parameters[1], 0.25, rel_tol=1e-5)
 
     # a positive ds moves s towards 1 here (the opposite sign from
-    # fold_flip's own - found empirically, matching this module's own
-    # docstring note that each locus's own direction was chosen this
-    # way for every point in this file).
+    # fold_flip's own - see this module's own docstring: each locus's
+    # own direction is chosen individually per model in this file).
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01

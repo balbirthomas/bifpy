@@ -1,17 +1,15 @@
-"""End-to-end test of HomCont's ISTART=3 (docs/TODO.md's "Task #88"):
-Auto-07p's own "homotopy" starting method for approaching a homoclinic
-orbit, rather than supplying an explicit orbit guess in stpnt
-(ISTART=2, every other HomCont test in this project) or reading one
-from a restart file.
+"""End-to-end test of HomCont's ISTART=3: Auto-07p's own "homotopy"
+starting method for approaching a homoclinic orbit, rather than
+supplying an explicit orbit guess in stpnt (ISTART=2, every other
+HomCont test in this project) or reading one from a restart file.
 
-Unlike Task #86/#87, this needed no bifpy code changes at all -
-auto/capi/bifpy_capi.f90's setup_and_call_autoho already threads
-settings["istart"] through to Auto-07p's own ISTART AUTO-constant
-completely generically (one INSTRHO('ISTART', ...) call, no special-
-casing for any particular value - confirmed by reading it directly),
-the same way NUNSTAB/NSTAB/IEQUIB/ITWIST already do. This is a pure
-verification task: does ISTART=3 actually work end to end, given a
-model's own stpnt sets up what the homotopy method expects?
+This needs no bifpy code changes at all - auto/capi/bifpy_capi.f90's
+setup_and_call_autoho already threads settings["istart"] through to
+Auto-07p's own ISTART AUTO-constant completely generically (one
+INSTRHO('ISTART', ...) call, no special-casing for any particular
+value), the same way NUNSTAB/NSTAB/IEQUIB/ITWIST already do. This is a
+pure verification test: does ISTART=3 actually work end to end, given
+a model's own stpnt sets up what the homotopy method expects?
 
 THE MODEL AND METHOD: this ports Auto-07p's own real "kpr" demo
 (Koper's extended Van der Pol model - demos/kpr/kpr.f90 in the Auto-07p
@@ -62,7 +60,8 @@ _NDIM = 3
 _IEQUIB = 1
 # IP = 12 + NDIM*IEQUIB (manual's own formula, "Starting Strategies",
 # valid only for IEQUIB in {0, 1} - the well-defined case for ISTART=3;
-# see docs/TODO.md's own note on IEQUIB<0/IEQUIB=2 being unsupported).
+# IEQUIB<0/IEQUIB=2 are not fully implemented for this starting method,
+# per the manual's own "Restrictions on HomCont Constants" section).
 _HOMOTOPY_DISTANCE_INDEX = 12 + _NDIM * _IEQUIB       # PAR(15): eps_0
 _HOMOTOPY_OMEGA_INDEX = _HOMOTOPY_DISTANCE_INDEX + 2  # PAR(17): omega_1 (NUNSTAB=1)
 
@@ -93,9 +92,8 @@ def _kpr_stpnt(state, parameters, normalized_time):
 def _kpr_settings():
     """Mirrors demos/kpr/c.kpr directly (ICP=[11, 17], NTST=15, IAD=1,
     ITMX=10, ITNW=7, EPSL=EPSU=1e-7, EPSS=1e-5, DS=0.1, DSMIN=0.001,
-    DSMAX=2.0) - jac=0 (not the real file's JAC=1, unrelated to this
-    task - see docs/TODO.md's own Task #86, already verified
-    separately).
+    DSMAX=2.0) - jac=0 (not the real file's JAC=1: analytic derivatives
+    are unrelated to what this test verifies).
     """
     return dict(
         ips=auto.IPS_HOMCONT,

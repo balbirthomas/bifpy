@@ -62,14 +62,14 @@ def _parse_fortran_float(token):
     format drops the "E" before a 3-digit exponent when a value is
     extremely small (denormalized, near the smallest representable
     double, ~1e-308) and the field has no room for both - producing
-    text like "2.22507-308" instead of "2.22507E-308". Confirmed
-    against real fort.9 output (an eigenvalue's own imaginary part,
-    reported as an essentially-zero denormalized value rather than a
-    clean 0.0, after a restart re-linearized a point), not a
-    hypothetical case - used everywhere this module parses a floating
-    point value out of Auto-07p's own text output (fort.7, fort.8 and
-    fort.9 alike), since all three share the same underlying
-    fixed-width Fortran formatting and so share the same risk.
+    text like "2.22507-308" instead of "2.22507E-308". A real case, not
+    a hypothetical one: an eigenvalue's own imaginary part can be
+    reported this way, as an essentially-zero denormalized value
+    rather than a clean 0.0, after a restart re-linearized a point.
+    Used everywhere this module parses a floating point value out of
+    Auto-07p's own text output (fort.7, fort.8 and fort.9 alike), since
+    all three share the same underlying fixed-width Fortran formatting
+    and so share the same risk.
     """
     try:
         return float(token)
@@ -101,11 +101,10 @@ _STABILITY_AWARE_IPS_VALUES = frozenset({-1, 1, 2, 7, 11, 12})
 # Auto-07p's own function LBTYPE (auto/src/support.f90) maps a raw
 # numeric point-type code onto one of a small set of short labels
 # (e.g. "BP", "LP"). This dictionary is bifpy's equivalent, mapping
-# each such code directly to a bifpy.results.PointType. It was built
-# by tracing through LBTYPE's logic by hand and cross-checking it
-# against Auto-07p's manual (its "Output Files" chapter). Multiple
-# raw codes can map to the same PointType, since Auto-07p reuses a
-# code for the same underlying idea across different kinds of
+# each such code directly to a bifpy.results.PointType - see Auto-07p's
+# manual (its own "Output Files" chapter) for what each raw code means.
+# Multiple raw codes can map to the same PointType, since Auto-07p
+# reuses a code for the same underlying idea across different kinds of
 # problems (for example, code 2 and code 5 both mean FOLD - a fold in
 # an algebraic system and a fold in a system of ODEs, respectively).
 _POINT_TYPE_BY_CODE = {
@@ -1039,13 +1038,11 @@ def write_restart_record(point, ips, path):
     """Writes one Auto-07p restart-file record for point to path, in
     exactly the format Auto-07p's own WRTSP8 (auto/src/ae.f90) writes
     for a labeled point of an algebraic or equilibrium continuation -
-    reverse-engineered field-for-field from that routine and from
-    FINDLB/READSOL (auto/src/io.f90), the routines that read it back
-    in, and confirmed by driving a real continuation from a
-    from-scratch (never copied) file built this way, matching Auto-07p's
-    own analytic answer for a fold-locus continuation of the cusp
-    normal form to 5 significant figures (see
-    tests/test_restart_continuation.py).
+    matching WRTSP8 field-for-field, and matching what FINDLB/READSOL
+    (auto/src/io.f90, the routines that read it back in) expect. See
+    tests/test_restart_continuation.py for an end-to-end check against
+    Auto-07p's own analytic answer for a fold-locus continuation of the
+    cusp normal form, matching to 5 significant figures.
 
     Every field this function writes is a real, meaningful value from
     point (and ips) - none are placeholders or omitted for being
@@ -1175,28 +1172,24 @@ def write_restart_record(point, ips, path):
 def write_periodic_orbit_restart_record(point, ips, path):
     """Writes one Auto-07p restart-file record for point to path, in
     exactly the format Auto-07p's own WRTBV8 (auto/src/bvp.f90) writes
-    for a labeled point of a periodic-orbit continuation -
-    reverse-engineered field-for-field from that routine, confirmed by
-    driving a real two-stage restart continuation (see
-    bifpy._process.restart_continuation for why periodic-orbit
-    restarts need two calls) from a from-scratch (never copied) file
-    built this way, matching a known closed-form fold-of-periodic-
-    orbits locus (see tests/test_restart_continuation.py).
+    for a labeled point of a periodic-orbit continuation - matching
+    WRTBV8 field-for-field. See tests/test_restart_continuation.py for
+    an end-to-end check against a known closed-form fold-of-periodic-
+    orbits locus (bifpy._process.restart_continuation's own docstring
+    explains why periodic-orbit restarts need two calls).
 
     Unlike write_restart_record's format, the tangent data here is not
     optional: Auto-07p's own extended-system setup for this problem
-    family uses it directly (confirmed empirically - omitting or
-    zeroing it converges to a different, incorrect point), so
-    point.periodic_orbit.tangent must be populated, not just
-    point.all_parameters. Also unlike that format: each mesh point's
-    row (of the main state, and of the state-tangent) must be written
-    on its own line(s), never combined with an adjacent mesh point's
-    values onto the same physical line, even when a row's own value
-    count would not otherwise fill a line - confirmed by inspecting a
-    real WRTBV8-written file directly, since Auto-07p's own reader
-    reads one mesh point per list-directed READ statement, which
-    starts a fresh line every time regardless of how many values the
-    previous statement's line had left over.
+    family uses it directly, so omitting or zeroing it converges to a
+    different, incorrect point - point.periodic_orbit.tangent must be
+    populated, not just point.all_parameters. Also unlike that format:
+    each mesh point's row (of the main state, and of the state-tangent)
+    must be written on its own line(s), never combined with an
+    adjacent mesh point's values onto the same physical line, even
+    when a row's own value count would not otherwise fill a line:
+    Auto-07p's own reader reads one mesh point per list-directed READ
+    statement, which starts a fresh line every time regardless of how
+    many values the previous statement's line had left over.
 
     point must be a labeled point (see
     bifpy.results.SolutionPoint.is_labeled) whose periodic_orbit,
@@ -1246,10 +1239,8 @@ def write_optimality_orbit_restart_record(point, ips, path):
     This is what makes Auto-07p's own branch-switching at a located
     extremum possible at all (the manual's own "ops" demo Run 4,
     isw=ISW_SPECIAL_POINT_LOCUS negated - a plain restart_continuation
-    call with a negative isw): without this, there was no way to
-    restart from a point this problem type itself produced, since
-    bifpy._process.attach_optimality_orbits previously discarded this
-    data entirely (see docs/TODO.md).
+    call with a negative isw): without this, there is no way to
+    restart from a point this problem type itself produced.
 
     point must be a labeled point (see
     bifpy.results.SolutionPoint.is_labeled) whose optimality_orbit,
@@ -1394,12 +1385,11 @@ def _write_mesh_restart_record(orbit, point, ips, path):
     parameter_count = len(point.all_parameters)
     active_parameter_count = len(orbit.tangent.active_parameters)
 
-    # Matches WRTBV8's own NROWPR arithmetic exactly (see bvp.f90),
-    # empirically confirmed against a real generated file: each mesh
-    # point's row of the main state and of the state-tangent occupies
-    # its own line(s) - mesh_point_count * ceil(.../7) lines each - not
-    # a single wrap across the whole block, unlike a flat vector such
-    # as PAR or RLDOT.
+    # Matches WRTBV8's own NROWPR arithmetic exactly (see bvp.f90):
+    # each mesh point's row of the main state and of the state-tangent
+    # occupies its own line(s) - mesh_point_count * ceil(.../7) lines
+    # each - not a single wrap across the whole block, unlike a flat
+    # vector such as PAR or RLDOT.
     row_count = (
         mesh_point_count * ((values_per_mesh_point + 6) // _REAL_VALUES_PER_LINE)
         + (active_parameter_count + 19) // _PARAMETER_INDICES_PER_LINE
@@ -1485,9 +1475,7 @@ def _write_mesh_restart_record(orbit, point, ips, path):
 # testing for a bifurcation there, not a summary saved only for
 # labeled points the way fort.8's data is. The leading two numbers on
 # every line (branch number, point number) match fort.7's own BR/PT
-# columns exactly - confirmed empirically against fort.7's own
-# reported values for several real points, not assumed from the
-# source's variable names alone.
+# columns exactly.
 _EIGENVALUE_LINE_PATTERN = re.compile(
     r"^\s*(\d+)\s+(\d+)\s+Eigenvalue\s*(\d+):\s*(\S+)\s+(\S+)"
 )
@@ -1511,10 +1499,10 @@ def _parse_fort9_blocks(path, line_pattern):
     A single computed point can appear more than once in a real
     fort.9 file - Auto-07p prints this diagnostic block for every
     Newton/step attempt at a given point number, not only the one that
-    is ultimately accepted (confirmed empirically: a rejected
-    intermediate attempt's block can share the same (branch, point)
-    key as the real, final point fort.7 goes on to report, with
-    different values). Reading every matching line in file order and
+    is ultimately accepted (a rejected intermediate attempt's block can
+    share the same (branch, point) key as the real, final point fort.7
+    goes on to report, with different values). Reading every matching
+    line in file order and
     always overwriting a point's own stored value for a given index,
     rather than only keeping the first match, means the value actually
     kept for each index is always the *last* one written within that
@@ -1529,15 +1517,15 @@ def _parse_fort9_blocks(path, line_pattern):
     (settings%mxbf > 0 in auto/capi/bifpy_capi.f90 - always the case,
     it is not currently exposed as a setting), a (branch, point) key
     already finalized earlier in the file can be *reopened* much later
-    by unrelated diagnostic output from exploring/confirming a special
-    point on a different, automatically-discovered branch - confirmed
-    empirically: real fort.9 output for a period-doubling point showed
-    the correct, closed-form-matching eigenvalue (-1, exactly the
-    expected multiplier at a period-doubling bifurcation) in the first
-    (contiguous) group of blocks for its key, and an unrelated, wrong
-    value in a second group for the exact same key thousands of lines
-    later. Once a key's contiguous run ends (a line for a different
-    key is seen), that key is treated as closed - a later reappearance
+    by unrelated diagnostic output from exploring a special point on a
+    different, automatically-discovered branch: a period-doubling
+    point's own correct, closed-form-matching eigenvalue (-1, exactly
+    the expected multiplier at a period-doubling bifurcation) can
+    appear in the first (contiguous) group of blocks for its key, with
+    an unrelated, wrong value appearing in a second group for the exact
+    same key thousands of lines later. Once a key's contiguous run ends
+    (a line for a different key is seen), that key is treated as
+    closed - a later reappearance
     starts a fresh entry that is tracked separately and never
     overwrites the closed value.
 
@@ -1689,9 +1677,8 @@ def attach_fort9_data(
 def write_dat_file(normalized_time, state, path):
     """Writes a plain-text starting-orbit data file for Auto-07p's own
     "dat" AUTO-constant to read (bifpy._process.run_continuation's own
-    dat= parameter) - reverse-engineered directly from STPNUB
-    (auto/src/toolboxbv.f90), the routine that reads it back in, not
-    guessed at from the manual alone.
+    dat= parameter), matching STPNUB (auto/src/toolboxbv.f90), the
+    routine that reads it back in.
 
     Unlike bifpy's own restart-record writers (write_restart_record and
     friends, in this same module), this format is genuinely simple:

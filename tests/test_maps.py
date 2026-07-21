@@ -3,10 +3,10 @@ system (a map, Auto-07p's IPS_MAP, its IPS=-1) - bifpy's newest
 problem type.
 
 The model is the logistic map, u^(k+1) = mu*u^(k)*(1-u^(k)), the same
-model Auto-07p's own "log" demo uses (see
-examples/auto/README.md/docs/TODO.md for the demo correspondence).
-Its bifurcation structure is textbook, closed-form material, which is
-exactly why it is used here rather than a more "realistic" model - it
+model Auto-07p's own "log" demo uses (see examples/auto/README.md for
+the demo correspondence). Its bifurcation structure is textbook,
+closed-form material, which is exactly why it is used here rather
+than a more "realistic" model - it
 lets every value bifpy reports be checked against an exact, independently
 known answer rather than merely "looks plausible":
 
@@ -25,11 +25,10 @@ known answer rather than merely "looks plausible":
 A model's func for IPS_MAP returns the map's next iterate directly
 (u^(k+1)), not a residual - Auto-07p's own maps.f90 (FNDS) subtracts
 u internally to form the fixed-point equation f(u,p)-u=0 it actually
-solves; see auto/capi/bifpy_capi.f90's own comments on IPS_MAP for
-how this was confirmed by reading Auto-07p's source directly (FNDS,
-not FUNI/SOLVAE, is where that subtraction happens - a genuinely
-separate dispatch path, MODULE MAPS's AUTODS, from the one algebraic
-systems and equilibria use).
+solves (FNDS, not FUNI/SOLVAE, is where that subtraction happens - a
+genuinely separate dispatch path, MODULE MAPS's AUTODS, from the one
+algebraic systems and equilibria use; see auto/capi/bifpy_capi.f90's
+own comments on IPS_MAP).
 
 Auto-07p's own automatic branch-switching (bifpy_capi.f90 always sets
 mxbf > 0) means a single run_continuation call here returns more than

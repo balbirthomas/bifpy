@@ -10,25 +10,23 @@ computes a genuine, non-constant spatial profile directly: a solution
 of D*u_xx + f(u) = 0 (a standing, non-travelling stationary state)
 over a finite spatial domain [0, L], with boundary conditions supplied
 via bcnd (the same callback general boundary value problems use - see
-bifpy._worker's own docstring) - confirmed by reading FNSP directly:
-auto/src/parabolic.f90's FNSP builds exactly this ODE (no wave-speed
-term, unlike FNWS), reusing auto/src/toolboxbv.f90's own FNCSBV (the
+bifpy._worker's own docstring): auto/src/parabolic.f90's FNSP builds
+exactly this ODE (no wave-speed term, unlike FNWS), reusing
+auto/src/toolboxbv.f90's own FNCSBV (the
 identical test-function dispatcher general BVP uses) for its fort.8/
 fort.9 output.
 
 The model is the classic bistable (Nagumo) reaction, f(u) = u(1-u)(u-a),
 with a = 1/2 specifically - the one value at which a standing
-(zero-speed) front connecting u=0 and u=1 exists, confirmed
-independently (not merely asserted) via the energy integral
-(D/2)*(u')**2 + F(u) = const (from multiplying D*u'' + f(u) = 0 by u'
-and integrating), which only permits a front connecting u=0 and u=1
-(both being equilibria, F'(u)=f(u)=0 there) when F(0) = F(1) - solving
-this condition for the cubic f(u) above gives exactly a = 1/2. This is
-also a direct cross-check against the closed form independently
-derived for the *travelling* version of the same reaction (see
-docs/TODO.md) - that front's own exact speed formula,
-c = sqrt(2*D)*(a - 1/2), correctly predicts c = 0 exactly at a = 1/2,
-the standing-front case computed here.
+(zero-speed) front connecting u=0 and u=1 exists, via the energy
+integral (D/2)*(u')**2 + F(u) = const (from multiplying
+D*u'' + f(u) = 0 by u' and integrating), which only permits a front
+connecting u=0 and u=1 (both being equilibria, F'(u)=f(u)=0 there)
+when F(0) = F(1) - solving this condition for the cubic f(u) above
+gives exactly a = 1/2. This also matches the closed form for the
+*travelling* version of the same reaction: that front's own exact
+speed formula, c = sqrt(2*D)*(a - 1/2), correctly predicts c = 0
+exactly at a = 1/2, the standing-front case computed here.
 
 Solving the same energy integral at a = 1/2 with a sech**2 ansatz
 gives the exact profile:

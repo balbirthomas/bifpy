@@ -7,9 +7,9 @@ tests/test_general_bvp_restart_continuation.py), now extended to
 maps.
 
 Unlike the periodic-orbit/general-BVP case, this needs only a single
-restart_continuation call, not two - confirmed empirically, not
-assumed: maps dispatch through the same AUTODS/AUTOAE-family
-machinery algebraic and equilibrium continuations use (see
+restart_continuation call, not two: maps dispatch through the same
+AUTODS/AUTOAE-family machinery algebraic and equilibrium continuations
+use (see
 tests/test_maps.py's own docstring), not the AUTOBV-family extended-
 system machinery periodic orbits and general BVP use, so there is no
 "generating starting data" sub-run to go through first - the same

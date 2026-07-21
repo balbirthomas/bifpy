@@ -1,23 +1,22 @@
 """End-to-end test of Auto-07p's own UZR AUTO-constant (see the
 manual's "Description of AUTO-Constants", section "UZR") - bifpy's
 own uzr argument to run_continuation/restart_continuation. Also
-covers UZSTOP (docs/TODO.md's own "Task #89"), Auto-07p's own separate
-always-stop AUTO-constant - added here, not in its own file, since it
-needed no new Fortran/trampoline plumbing at all: confirmed directly
-from auto/src/support.f90's INIT3 that UZSTOP's own effect is built by
-appending to the exact same internal IUZ/VUZ arrays UZR's own negative-
-index convention already produces, so bifpy._worker._flatten_uzr
-simply concatenates uzstop's own entries (index negated) with uzr's
-own before ever building the ctypes arrays below - see its own
-docstring for the full reasoning. uzstop exists as its own bifpy
-parameter (rather than leaving this purely as a documented uzr trick)
-for direct 1:1 naming compatibility with real Auto-07p demos that use
-UZSTOP - so a real demo's own UZSTOP={...} translates directly.
+covers UZSTOP, Auto-07p's own separate always-stop AUTO-constant -
+added here, not in its own file, since it needed no new
+Fortran/trampoline plumbing at all: auto/src/support.f90's INIT3
+builds UZSTOP's own effect by appending to the exact same internal
+IUZ/VUZ arrays UZR's own negative-index convention already produces,
+so bifpy._worker._flatten_uzr simply concatenates uzstop's own
+entries (index negated) with uzr's own before ever building the
+ctypes arrays below - see its own docstring for the full reasoning.
+uzstop exists as its own bifpy parameter (rather than leaving this
+purely as a documented uzr trick) for direct 1:1 naming compatibility
+with real Auto-07p demos that use UZSTOP - so a real demo's own
+UZSTOP={...} translates directly.
 
-Confirmed empirically (not assumed), correcting an initial wrong
-assumption written into this feature's own docstrings: a UZR-labeled
-point always gets point_type == bifpy.auto.PointType.USER_SPECIFIED_VALUE,
-whether or not it also stopped the run (a negative parameter index,
+A UZR-labeled point always gets point_type ==
+bifpy.auto.PointType.USER_SPECIFIED_VALUE, whether or not it also
+stopped the run (a negative parameter index,
 the manual's own "preceded by a minus sign" convention) - Auto-07p
 reports both cases identically; only whether the run continues past
 the point differs.

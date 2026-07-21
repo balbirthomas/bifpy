@@ -1,18 +1,10 @@
 """End-to-end test of switching HomCont-specific settings (IEQUIB,
-NSTAB) between an original run and a restart - the last item in
-docs/TODO.md's "Sub-feature gaps" section, HomCont entry: "the
-underlying mechanism (a restart's own settings dict is always fresh,
-never inherited from the original run) should already support this
-with zero new code, but it has never been independently exercised end
-to end."
-
-Confirmed here: it does, with genuinely zero new bifpy code (no
-changes to _process.py/_worker.py/bifpy_capi.f90 were needed for this
-test to pass) - restart_continuation's own settings argument was
-already a fresh dict for every call, so passing one with a different
-iequib/nstab than the original run's own settings just works, the same
-way a real multi-run Auto-07p demo chain's own restart already relies
-on.
+NSTAB) between an original run and a restart: restart_continuation's
+own settings argument is always a fresh dict for every call (never
+inherited from the original run), so passing one with a different
+iequib/nstab than the original run's own settings just works, with no
+special-casing needed anywhere in bifpy - the same way a real
+multi-run Auto-07p demo chain's own restart already relies on.
 
 This is a direct continuation of tests/test_dat_input_saddle_node_homoclinic.py's
 own mtn demo port: real Auto-07p's own mtn.auto restarts its third run
@@ -26,10 +18,11 @@ reproduces, restarting from the *same* UZR point
 tests/test_dat_input_saddle_node_homoclinic.py already found and
 verified.
 
-Cross-checked against the real installed Auto-07p running the
-identical restart (mtn.auto's own third run, from mtn's own bundled
-mtn.dat) completely independently of bifpy - matches to 6 significant
-figures at both an intermediate point and the run's own end point:
+The values below compare bifpy's own restart directly against the
+real, separately-installed Auto-07p running the identical restart
+(mtn.auto's own third run, from mtn's own bundled mtn.dat), matching
+to 6 significant figures at both an intermediate point and the run's
+own end point:
 
     real Auto-07p:  PT10 (LAB12)  PAR(1)=7.11455   PAR(2)=0.0708176  PAR(29)=-0.464986  PAR(30)=0.00318361
                      EP15         PAR(1)=15.0379   PAR(2)=0.0942805  PAR(29)=-0.474379  PAR(30)=0.0414457
@@ -43,7 +36,7 @@ further non-hyperbolic equilibria along this family"), matching what
 both bifpy and the real installed Auto-07p report: every point but the
 last is REGULAR, with the run ending only because nmx=40 was reached.
 
-**A genuine usage detail confirmed along the way, not a bug**: the
+**A genuine usage detail, not a bug**: the
 restart's own settings["npar"] must be at least as large as the
 restart_point's own all_parameters length (36 here, since IEQUIB=2's
 own UZR reached PAR(36)) - Auto-07p's own restart-file reader requires

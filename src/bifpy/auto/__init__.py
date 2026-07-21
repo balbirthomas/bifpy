@@ -3,15 +3,10 @@ bifurcation analysis capabilities from Python, intended for a user who
 already knows Auto-07p (or wants to) and wants direct, unabridged
 access to what it can do.
 
-This is deliberately not the simplified, Scipy-flavoured "Model"/
-"Problem" Bifpy API bifpy also intends to provide directly under the
-`bifpy` namespace (see docs/TODO.md for that plan) - this namespace
-mirrors Auto-07p's own settings, conventions and terminology closely
-(its docstrings cross-reference Auto-07p's own manual throughout). If
-you are looking for a more Pythonic, Scipy-flavoured interface, that
-other API is what you want once it exists; if you already think in
-terms of Auto-07p's own AUTO-constants (`NDIM`, `ICP`, `ISW`, ...),
-this is it.
+This bifpy.auto namespace mirrors Auto-07p's own settings, conventions
+and terminology closely (its docstrings cross-reference Auto-07p's own
+manual throughout) - meant for a user who already thinks in terms of
+Auto-07p's own AUTO-constants (`NDIM`, `ICP`, `ISW`, ...).
 
 Two entry points drive every continuation:
 

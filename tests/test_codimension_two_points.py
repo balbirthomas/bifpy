@@ -1,11 +1,8 @@
-"""End-to-end test of codimension-2 point detection (docs/TODO.md's
-"Task #90"): bifpy.auto.PointType already defines BOGDANOV_TAKENS,
-CUSP, ZERO_HOPF and GENERALIZED_HOPF, and bifpy._parsing's ITP-code
-table (_POINT_TYPE_BY_CODE) already maps Auto-07p's own raw codes for
-all of them - but until this file, none had ever actually been
-triggered and checked end to end. Confirmed here: the underlying
-mechanism needed no new code at all, exactly as docs/TODO.md's own
-Task #90 entry suspected - four hand-built, standard textbook normal
+"""End-to-end test of codimension-2 point detection: bifpy.auto.PointType
+already defines BOGDANOV_TAKENS, CUSP, ZERO_HOPF and GENERALIZED_HOPF,
+and bifpy._parsing's ITP-code table (_POINT_TYPE_BY_CODE) already maps
+Auto-07p's own raw codes for all of them, and the underlying mechanism
+needs no new code at all - four hand-built, standard textbook normal
 forms are enough to trigger all four, each cross-checked directly
 against the real, separately-installed Auto-07p (not just bifpy's own
 internal consistency).
@@ -56,36 +53,33 @@ condition becomes true simultaneously with the first:
   determinant also vanishes: a double-zero eigenvalue, the
   Bogdanov-Takens point, at (beta1, beta2) = (0, 0).
 
-  This model also demonstrates a real, confirmed-not-a-bifpy-bug
-  numerical quirk worth knowing about, not just for this test: an
-  *earlier* attempt at this same normal form tried reaching BT by
-  continuing the *fold* locus instead (restarting from a FOLD rather
-  than a HOPF_BIFURCATION) - built and run directly against the real,
-  separately-installed Auto-07p too, not just bifpy - and neither
-  bifpy nor real Auto-07p ever reported a BT point that way, even
-  landing numerically at the exact same (0, 0) location: both simply
-  reported an ordinary FOLD there instead. This is a genuine
-  mathematical subtlety (the Jacobian has a true Jordan block exactly
-  at a Bogdanov-Takens point, which can make the fold-locus's own
-  extended system - which tracks a null eigenvector - behave
+  This model also demonstrates a real numerical quirk worth knowing
+  about, not just for this test: continuing the *fold* locus of this
+  same normal form instead (restarting from a FOLD rather than a
+  HOPF_BIFURCATION) does not reach a labeled BT point, even landing
+  numerically at the exact same (0, 0) location - both bifpy and real
+  Auto-07p simply report an ordinary FOLD there instead. This is a
+  genuine mathematical subtlety (the Jacobian has a true Jordan block
+  exactly at a Bogdanov-Takens point, which can make the fold-locus's
+  own extended system - which tracks a null eigenvector - behave
   degenerately there), not a bifpy gap - real Auto-07p's own source
-  (auto/src/equilibrium.f90's FNBTEQ) confirms BT is only ever checked
-  via two specific routes, "BT on Fold curve" or "BT on Hopf curve" -
-  the Hopf-locus route below is the one that actually works for this
+  (auto/src/equilibrium.f90's FNBTEQ) only ever checks for BT via two
+  specific routes, "BT on Fold curve" or "BT on Hopf curve" - the
+  Hopf-locus route below is the one that actually works for this
   particular normal form. The Hopf-locus continuation below also
   reports many spurious, near-machine-precision FOLD labels along the
-  way (confirmed to reproduce identically in real Auto-07p too, not a
-  bifpy artifact) - an expected consequence of beta1 staying pinned at
+  way (real Auto-07p shows the same behaviour here too, not a bifpy
+  artifact) - an expected consequence of beta1 staying pinned at
   essentially exactly 0 for the entire locus, letting ordinary
   floating-point noise cross zero repeatedly and trigger fold
   detection spuriously; only the final BOGDANOV_TAKENS point matters
   for what this test actually checks.
 
-Every restart_continuation call below picked whichever ds sign (see
-each test's own comment) actually moves toward the codimension-2 point
-- found empirically for each model (the same closed-form locus can be
-continued in either direction; only one direction reaches the point
-within a reasonable number of steps in each case).
+Every restart_continuation call below uses whichever ds sign (see each
+test's own comment) actually moves toward the codimension-2 point -
+the same closed-form locus can be continued in either direction, and
+only one direction reaches the point within a reasonable number of
+steps in each case.
 """
 
 import math
@@ -286,10 +280,10 @@ def test_bogdanov_takens_point():
     # continuing the Hopf locus with a positive ds moves beta2 towards
     # 0, where the determinant also vanishes - see this module's own
     # docstring for why the *fold*-locus route does not reach BT for
-    # this particular normal form (confirmed identically in real
-    # Auto-07p, not a bifpy quirk), and for the many spurious FOLD
-    # labels expected along the way here (also confirmed in real
-    # Auto-07p) - only the actual BOGDANOV_TAKENS point matters below.
+    # this particular normal form (a genuine Auto-07p behaviour, not a
+    # bifpy quirk), and for the many spurious FOLD labels expected
+    # along the way here - only the actual BOGDANOV_TAKENS point
+    # matters below.
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.02

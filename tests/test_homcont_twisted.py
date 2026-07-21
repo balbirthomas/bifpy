@@ -1,15 +1,13 @@
 """End-to-end test of HomCont's twisted homoclinic orbits
 (bifpy.auto.IPS_HOMCONT with settings["itwist"]=1) - "the computation
-of orientation" (Auto-07p manual, HomCont chapter), the last remaining
-item from this session's HomCont research (see docs/TODO.md).
+of orientation" (Auto-07p manual, HomCont chapter).
 
 ITWIST=1 doubles the state Auto-07p continues: the model's own true
 state (NDM components, "u") plus an "adjoint" direction ("v", also NDM
 components) that measures whether the orbit's own stable/unstable
 manifolds approach the equilibrium with a twist (an orientable vs.
 non-orientable homoclinic orbit - see Sandstede's work on orbit-flip/
-inclination-flip bifurcations, the phenomena this detects). Confirmed
-directly by reading auto/src/homcont.f90 rather than assumed: STPNHO's
+inclination-flip bifurcations, the phenomena this detects). STPNHO's
 own ISTART=2 (cold-start) path (via toolboxbv.f90's STPNBV/STPNUB)
 calls the user's stpnt with AP%NDIM already doubled (INHO's own
 "IF(ITWIST==1) NDIM=NDM*2"), and never wires up a separate "adjoint
@@ -29,8 +27,8 @@ is used").
 
 This has an exact closed form for the same saddle-homoclinic model
 tests/test_homcont.py already uses (q1'=q2, q2'=mu*q1-q1**2), derived
-here independently (not merely asserted) rather than solved
-numerically: writing out the two adjoint-equation components
+here rather than solved numerically: writing out the two
+adjoint-equation components
 (v = (v1, v2), Df(u) = [[0,1],[mu-2*q1,0]]),
 
     v1' = (2*q1-mu)*v2 + PAR(10)*q2
@@ -46,8 +44,8 @@ once more gives q1'''=(mu-2*q1)*q1' - i.e. q1'(t)=q2(t) itself already
 solves the *homogeneous* equation w''=(mu-2*q1)*w exactly. Since q2(t)
 decays to 0 at both truncated ends (a soliton profile), it is exactly
 the bounded solution the boundary conditions need - no PAR(10) forcing
-is required for it (PAR(10)=0 makes the extra term vanish identically,
-consistent - not merely convenient). Taking v2(t)=q2(t) and back-
+is required for it (PAR(10)=0 makes the extra term vanish identically).
+Taking v2(t)=q2(t) and back-
 substituting v1 = -v2' = -q1''(t) = -(mu*q1(t)-q1(t)**2) gives the
 complete adjoint solution:
 
@@ -55,11 +53,10 @@ complete adjoint solution:
     v2(t) = q2(t)
 
 Used directly below as stpnt's own initial guess for the second half
-of the doubled state - confirmed (not merely hoped) to already be the
-exact answer: Auto-07p converges to this guess essentially unchanged
-(residual at the level of solver round-off, not truncation error),
-and PAR(10) converges to exactly 0, both confirming the derivation
-above rather than an accidental close match.
+of the doubled state - already the exact answer: Auto-07p converges to
+this guess essentially unchanged (residual at the level of solver
+round-off, not truncation error), and PAR(10) converges to exactly 0,
+both matching the derivation above exactly, not just approximately.
 """
 
 import math

@@ -4,9 +4,8 @@ problem type, after maps (see tests/test_maps.py).
 
 The model is Bratu's equation, u''(x) + lambda*e^u(x) = 0 for x in
 [0, 1], with Dirichlet boundary conditions u(0) = u(1) = 0 - the same
-model Auto-07p's own "exp" demo uses (see examples/auto/README.md/
-docs/TODO.md for the demo correspondence), written as a first-order
-system:
+model Auto-07p's own "exp" demo uses (see examples/auto/README.md for
+the demo correspondence), written as a first-order system:
 
     u'(x) = v(x)
     v'(x) = -lambda * exp(u(x))

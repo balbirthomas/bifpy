@@ -4,15 +4,11 @@ algebraic systems/equilibria, periodic orbits, general BVP, maps, and
 IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS.
 
 Unlike every other problem type's own restart support, this is NOT a
-locus continuation (isw=ISW_SPECIAL_POINT_LOCUS): confirmed by reading
-Auto-07p's own real HomCont demos directly (auto-07p Debian package,
-/usr/lib/auto-07p/demos/mtn/*.auto and c.mtn.*) - every restart in
-mtn's own chain uses isw=1 (plain continuation, not a locus), just with
-a previously-found labeled point as the new starting point instead of
-an stpnt callback. See docs/TODO.md for the full research (including
-why porting mtn's own full demo chain is out of scope for this
-milestone - it also needs IPSI/IFIXED support, general test-function/
-fixed-condition control HomCont's own settings do not yet expose).
+locus continuation (isw=ISW_SPECIAL_POINT_LOCUS): Auto-07p's own real
+HomCont demos (auto-07p Debian package, /usr/lib/auto-07p/demos/mtn/*.auto
+and c.mtn.*) show every restart in mtn's own chain using isw=1 (plain
+continuation, not a locus), just with a previously-found labeled point
+as the new starting point instead of an stpnt callback.
 
 The model, closed form, and settings mirror tests/test_homcont.py's
 own saddle-homoclinic orbit exactly (q1'=q2, q2'=mu*q1-q1**2, closed
@@ -23,16 +19,14 @@ computes one point (nmx=1, matching test_homcont.py exactly, so its
 own labeled point is bit-for-bit the same starting point), which is
 then restarted (isw=1) into a second run that takes a few further
 continuation steps of its own (nmx=3, small ds/dsmax - deliberately
-gentle, since this session's own research separately found that a
-*single* run continuing this exact model past its very first point is
-already numerically delicate at ds=0.1/dsmax=0.5 in real, unpatched
-Auto-07p too, not a bifpy limitation - see docs/TODO.md's "iequib"
-entry). The restarted run's own points are checked against the same
-closed form used for the very first point, confirming the restart
-file round-trip (bifpy._parsing.write_homoclinic_orbit_restart_record,
-reading back HomoclinicOrbit.tangent - previously discarded by
-attach_homoclinic_orbits, now kept, see docs/TODO.md) produces a
-genuinely continued, not merely re-read, orbit family.
+gentle, since continuing this exact model past its very first point
+is already numerically delicate at ds=0.1/dsmax=0.5 in real, unpatched
+Auto-07p too, not a bifpy limitation). The restarted run's own points
+are checked against the same closed form used for the very first
+point, confirming the restart file round-trip
+(bifpy._parsing.write_homoclinic_orbit_restart_record, reading back
+HomoclinicOrbit.tangent) produces a genuinely continued, not merely
+re-read, orbit family.
 """
 
 import math

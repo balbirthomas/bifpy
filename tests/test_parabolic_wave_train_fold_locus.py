@@ -1,46 +1,34 @@
 """End-to-end test of restart_continuation tracing a FOLD locus in two
-parameters for IPS_PARABOLIC_WAVE_TRAIN (IPS=12) - the item left open
-in docs/TODO.md's "Sub-feature gaps" section: "IPS_PARABOLIC_WAVE_TRAIN's
-own fold-of-wave-train locus continuation is wired... but not
-independently verified against a closed form".
+parameters for IPS_PARABOLIC_WAVE_TRAIN (IPS=12).
 
 No real Auto-07p demo exercises this combination directly (the only
 real demo using IPS=12, "wav", never turns ILP on for its own
-wave-train run), and no exact closed form was found for this model (a
+wave-train run), and no exact closed form exists for this model (a
 genuine 2-species Michaelis-Menten-style glycolytic-oscillator
 reaction, ported directly from that same "wav" demo's own FUNC/STPNT -
-see auto-07p's own demos/wav/wav.f90) - so this is verified the same
-two-tier way other numerically-rich, not-closed-form-tractable
-features in this project have been (HomCont's IFIXED, IEQUIB=1): a
-structural check (the locus genuinely advances, tangent/all_parameters
+see auto-07p's own demos/wav/wav.f90) - so this is verified two ways:
+a structural check (the locus genuinely advances, tangent/all_parameters
 populated) plus a direct, byte-for-byte-ish cross-check against the
 real installed Auto-07p (the auto-07p Debian package) running the
 identical model/settings completely independently of bifpy.
 
-**A real bifpy bug found and fixed along the way, confirmed with a
-live gdb backtrace** (not guessed at): restarting from an
-IPS_PARABOLIC_WAVES (IPS=11) Hopf point directly into
-IPS_PARABOLIC_WAVE_TRAIN (IPS=12, via ISW_HOPF_TO_PERIODIC_ORBIT)
-crashed with a NULL-pointer SIGSEGV in Auto-07p's own STPNT trampoline,
-called from auto/src/io.f90's READLB: "IF(NDM>NDMRD) THEN ! system is
-extended; call STPNT for extension" - IPS=12's own doubled (u, du/dxi)
-wave-ODE state (NDM) is genuinely larger than what an IPS=11
-equilibrium's own restart record provides (NDMRD), and real Auto-07p's
-own convention is to call STPNT itself to fill in exactly the new,
-extra state components (discarding any parameter changes STPNT makes -
-confirmed directly from READLB's own source). bifpy._worker.restart
-previously hardcoded a NULL stpnt pointer unconditionally, assuming
-"Auto-07p never calls stpnt for a restart" - true for every restart
-this project had tried before this one, false here. Fixed by adding an
-optional stpnt parameter to bifpy._worker.restart/
-bifpy.auto.restart_continuation, wired through exactly like every
-other callback, safe to pass even where Auto-07p never ends up calling
-it. See bifpy._worker.restart's own docstring for the full
-explanation.
+Restarting from an IPS_PARABOLIC_WAVES (IPS=11) Hopf point directly
+into IPS_PARABOLIC_WAVE_TRAIN (IPS=12, via ISW_HOPF_TO_PERIODIC_ORBIT)
+needs bifpy._worker.restart's own optional stpnt parameter, not a NULL
+pointer: real Auto-07p's own STPNT trampoline (called from
+auto/src/io.f90's READLB: "IF(NDM>NDMRD) THEN ! system is extended;
+call STPNT for extension") fills in exactly the new, extra state
+components whenever a restart's own target system genuinely extends
+the state dimension - IPS=12's own doubled (u, du/dxi) wave-ODE state
+(NDM) is genuinely larger than what an IPS=11 equilibrium's own
+restart record provides (NDMRD) - discarding any parameter changes
+STPNT makes. Passing a NULL stpnt pointer here crashes with a SIGSEGV,
+since Auto-07p's own dispatch calls it regardless. See
+bifpy._worker.restart's own docstring for the full explanation.
 
-The model (ported directly from demos/wav/wav.f90, not invented for
-this test - a real, working Auto-07p demo, just never previously
-exercised with ILP=1 turned on for its own wave-train continuation):
+The model (ported directly from demos/wav/wav.f90, a real, working
+Auto-07p demo, here exercised with ILP=1 turned on for its own
+wave-train continuation, unlike the real demo's own runs):
 
     R = u2/(p5+u2) * u1/(1+u1+p6*u1^2)
     u1' = -p1*(p4*R - (p2-u1))
@@ -49,24 +37,22 @@ exercised with ILP=1 turned on for its own wave-train continuation):
 with p1..p7 and the initial state exactly matching wav.f90's own STPNT
 (a Michaelis-Menten-style glycolytic-oscillator reaction). Continuing
 p3 (PAR(3)) as an IPS_PARABOLIC_WAVES equilibrium first locates a Hopf
-bifurcation at PAR(3)=635.591 (confirmed matching real Auto-07p's own
-c.wav/c.wav.2 output digit for digit); branch-switching from there onto
+bifurcation at PAR(3)=635.591, matching real Auto-07p's own
+c.wav/c.wav.2 output digit for digit; branch-switching from there onto
 the wave-train family (ISW_HOPF_TO_PERIODIC_ORBIT, source_ips=
 IPS_PARABOLIC_WAVES) and continuing with ILP=1 turned on (real
 Auto-07p's own "wav" demo never does this, but nothing in Auto-07p's
 own dispatch prevents it) finds a genuine FOLD at PAR(3)=641.610,
-period=15.095 - confirmed matching real Auto-07p's own independent run
-of the identical model/settings to 6 significant figures (see this
-module's own development history in docs/TODO.md for the exact
-comparison). Restarting from that fold with a third parameter freed
-(the wave speed, previously held fixed at 0.05) traces the fold's own
-locus: wave speed genuinely varies (from 0.05 down through zero to
-negative) while PAR(3) stays confined to a narrow band around
-641.6-641.68 - confirmed to match real Auto-07p's own locus trajectory
-for the identical restart to within a few parts in 10^4, both
-eventually stopping (ABNORMAL_TERMINATION/MX in bifpy and real
-Auto-07p respectively) at a comparable point, a genuine shared
-numerical limit of this specific fold, not a bifpy defect.
+period=15.095, matching real Auto-07p's own independent run of the
+identical model/settings to 6 significant figures. Restarting from
+that fold with a third parameter freed (the wave speed, previously
+held fixed at 0.05) traces the fold's own locus: wave speed genuinely
+varies (from 0.05 down through zero to negative) while PAR(3) stays
+confined to a narrow band around 641.6-641.68, matching real Auto-07p's
+own locus trajectory for the identical restart to within a few parts
+in 10^4, both eventually stopping (ABNORMAL_TERMINATION/MX in bifpy
+and real Auto-07p respectively) at a comparable point - a genuine
+shared numerical limit of this specific fold, not a bifpy defect.
 """
 
 import math
@@ -196,8 +182,7 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
     # auto-appends its own internal parameters (NPARI, set by INITPS -
     # the same pattern test_restart_continuation.py's own Bautin
     # fold-of-orbits test documents) *between* the named ones here:
-    # (PAR(3), auto-appended, auto-appended, wave_speed, wavelength) -
-    # confirmed empirically, not assumed.
+    # (PAR(3), auto-appended, auto-appended, wave_speed, wavelength).
     assert all(len(point.parameters) == 5 for point in branch.points)
     wave_speeds = [point.parameters[3] for point in branch.points]
     par3_values = [point.parameters[0] for point in branch.points]

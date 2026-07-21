@@ -7,22 +7,16 @@ tests/test_general_bvp_restart_continuation.py,
 tests/test_maps_restart_continuation.py), now extended to a parabolic
 PDE's own travelling-wave equilibria.
 
-Two earlier attempts at this (docs/TODO.md's "Eighteenth milestone")
-both hit what looked like genuine Auto-07p failures and were reverted
-- re-investigated this session and found to both be avoidable setup
-mistakes rather than real limitations: one targeted a *branch-point*
-locus, something Auto-07p's own real dispatch (auto/src/parabolic.f90's
-AUTOPE, CASE(11)) never supports at all for this problem type -
-confirmed directly by reading its own ITP branches, which only
-recognize FOLD (ITP==2/7) and Hopf/Neimark-Sacker (ITP==3/8) loci, no
-branch-point case; the other likely tripped on an unrelated setup
-detail (settings["nicu"] must match icu's own actual length for the
-restart call, same as every other problem type - easy to get wrong,
-not itself evidence of a deeper issue).
+A branch-point locus is not supported here: Auto-07p's own real
+dispatch (auto/src/parabolic.f90's AUTOPE, CASE(11)) never supports
+one for this problem type - its own ITP branches only recognize FOLD
+(ITP==2/7) and Hopf/Neimark-Sacker (ITP==3/8) loci, no branch-point
+case. settings["nicu"] must also match icu's own actual length for
+the restart call, same as every other problem type - easy to get
+wrong, and worth checking first if a restart here fails unexpectedly.
 
 IPS_PARABOLIC_WAVES dispatches through the same AUTOAE/AUTODS-family
 machinery equilibria and maps use (see
-tests/test_parabolic_wave_equilibrium_continuation... - actually see
 examples/auto/parabolic_wave_equilibrium_continuation.py's own
 docstring), so - like maps, unlike periodic orbits/general BVP - this
 needs only a single restart_continuation call, no "generating starting
@@ -105,9 +99,8 @@ def test_fold_locus_stays_exactly_at_r_equals_zero_as_wave_speed_varies():
     # two - Auto-07p's own AUTOAE-family fold-locus continuation
     # auto-appends one further parameter (a reference/norm quantity
     # its own extended system needs), inserted between the two named
-    # ones: (r, auto-appended, wave_speed) - confirmed empirically,
-    # the same auto-appending pattern already established elsewhere in
-    # this project for equilibrium/general-BVP fold-locus continuations.
+    # ones: (r, auto-appended, wave_speed) - the same auto-appending
+    # pattern equilibrium/general-BVP fold-locus continuations also have.
     seen_distinct_wave_speeds = set()
     for point in points:
         r, _auto_appended, wave_speed = point.parameters

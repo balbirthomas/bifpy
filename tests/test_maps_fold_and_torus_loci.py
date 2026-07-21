@@ -2,18 +2,14 @@
 tracing a FOLD locus and a TORUS (Neimark-Sacker) locus in two
 parameters - the two special-point kinds
 tests/test_maps_restart_continuation.py's own period-doubling locus
-test left untried (see docs/TODO.md's "Sub-feature gaps" section,
-Maps entry: "Fold and Neimark-Sacker loci for maps were not separately
-tried... expected to work via the same underlying dispatch, but
-unconfirmed").
+test left untried.
 
-Both turned out to need no new bifpy machinery at all - confirmed
-empirically, not assumed: the same single-call restart_continuation
-shape test_maps_restart_continuation.py's own period-doubling locus
-already established (maps dispatch through the same AUTODS/AUTOAE-
-family machinery algebraic and equilibrium continuations use, with no
-"generating starting data" sub-run) works unchanged for both FOLD and
-TORUS.
+Both need no new bifpy machinery at all: the same single-call
+restart_continuation shape test_maps_restart_continuation.py's own
+period-doubling locus already established (maps dispatch through the
+same AUTODS/AUTOAE-family machinery algebraic and equilibrium
+continuations use, with no "generating starting data" sub-run) works
+unchanged for both FOLD and TORUS.
 
 **FOLD**: a genuinely nonlinear map with an actual turning point (the
 logistic map's own trivial/nontrivial branches only ever cross
@@ -29,8 +25,7 @@ the discriminant vanishes, at the closed-form locus
 
     c = 1 / (4*mu)
 
-with multiplier (the map's own derivative) 2*mu*u = 1 exactly there -
-independently confirmed by direct substitution, not merely asserted.
+with multiplier (the map's own derivative) 2*mu*u = 1 exactly there.
 
 **TORUS**: a linear rotation-and-scaling map,
 
@@ -216,8 +211,8 @@ def test_restart_continuation_traces_the_map_torus_locus():
         assert set(icu2) <= set(point.tangent.active_parameters)
         # Auto-07p's own extended system for a torus locus auto-appends
         # the critical rotation angle theta itself (PAR(12) here) -
-        # confirmed to stay fixed at this model's own constant theta
-        # throughout the locus, the same way a Hopf locus's own
+        # it stays fixed at this model's own constant theta throughout
+        # the locus, the same way a Hopf locus's own
         # auto-appended period tracks the bifurcating orbit
         # (test_restart_continuation.py's own Brusselator test)
         assert math.isclose(point.all_parameters[11], _THETA, rel_tol=1e-5)

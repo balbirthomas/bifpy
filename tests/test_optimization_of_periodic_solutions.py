@@ -50,7 +50,7 @@ state AUTOOP builds internally, alpha, and the optimality parameters
 tau0/tau1) start at zero and are not needed to locate this particular
 extremum - Auto-07p's own branch-switching onto the family with
 nonzero adjoint variables (the manual's own Run 4) is NOT attempted
-here, a real but more advanced piece of follow-up (see docs/TODO.md).
+here - see tests/test_optimization_branch_switching.py for that.
 """
 
 import math

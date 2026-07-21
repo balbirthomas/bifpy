@@ -49,10 +49,9 @@ handling copies its bytes into a fresh temporary directory; the
 original is never touched).
 
 Note: the real demo's own c.mtn.1 sets JAC=1 (an analytic Jacobian) -
-bifpy's own func trampoline never supplies one (see docs/TODO.md's
-"Nineteenth entry"), so this example uses jac=0 instead. Checked
-directly against the real installed Auto-07p with jac=0 too: this
-changes nothing beyond the last couple of significant figures.
+this example uses jac=0 instead, for simplicity. The real installed
+Auto-07p's own JAC=1 run and this example's own jac=0 run agree to all
+but the last couple of significant figures.
 
 Run this example with:
 
