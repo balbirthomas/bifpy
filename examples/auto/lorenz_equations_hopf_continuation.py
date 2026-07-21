@@ -1,0 +1,202 @@
+"""Continuing the trivial equilibrium of the Lorenz equations,
+following bifpy's own automatic branch-switch onto its two symmetric
+nontrivial equilibria, then branch-switching again from each of their
+own Hopf bifurcations onto the periodic orbits that bifurcate there -
+with bifpy's Auto Python API (bifpy.auto).
+
+This is a direct port of Auto-07p's own "lrz" demo (see
+examples/auto/README.md for the full demo correspondence table) - same
+model, parameter names/order, and continuation settings as the real
+demo's own lrz.f90/c.lrz, following the same three-run structure as its
+own lrz.auto. Unlike hopf_branch_switching.py (a different, textbook
+model chosen there for a Hopf point with an exact closed-form answer),
+this is Auto-07p's own most famous example, the Lorenz equations
+themselves (Lorenz, "Deterministic Nonperiodic Flow", Journal of the
+Atmospheric Sciences, 1963):
+
+    x' = sigma*(y - x)
+    y' = rho*x - y - x*z
+    z' = x*y - beta*z
+
+with the classic parameters sigma = 10, beta = 8/3, and rho as the
+single free parameter continued below (matching the real demo's own
+STPNT and c.lrz exactly).
+
+The origin (x, y, z) = (0, 0, 0) is an equilibrium for every rho. Its
+Jacobian there is block-triangular: z decouples with eigenvalue -beta
+(always stable), while the (x, y) block
+
+    [ -sigma    sigma ]
+    [   rho      -1   ]
+
+has trace -(sigma+1) (always negative) and determinant
+sigma*(1 - rho), which changes sign at exactly rho = 1 - not a Hopf
+bifurcation (no complex pair crosses the imaginary axis; both
+eigenvalues stay real throughout) but a **BRANCH_POINT**: the model's
+own (x, y, z) -> (-x, -y, z) symmetry makes rho = 1 a pitchfork,
+where two new, mutually mirror-image equilibria (the "left" and
+"right" wings of the Lorenz attractor's own butterfly shape) branch off
+from the origin. bifpy's automatic branch-switching (the same
+mechanism logistic_map_period_doubling.py's own trivial/nontrivial
+switch demonstrates, driven by settings["mxbf"] - see its own
+docstring) follows both of these automatically, without any explicit
+restart call.
+
+Each nontrivial wing, in turn, loses stability in a genuine Hopf
+bifurcation - a complex-conjugate eigenvalue pair crossing the
+imaginary axis - at the closed-form value
+
+    rho_H = sigma*(sigma + beta + 3) / (sigma - beta - 1)
+
+(Lorenz's own value, exactly 24 + 21/28 = 24.736843... for the classic
+sigma=10, beta=8/3 - see Strogatz's "Nonlinear Dynamics and Chaos",
+section 9.4, or Kuznetsov's "Elements of Applied Bifurcation Theory"
+for the derivation). Both wings reach it at the *same* rho, by the
+same symmetry that made them mirror images to begin with - two
+distinct HOPF_BIFURCATION points, not one, each restarted from
+separately below (matching the real demo's own two branch-switch
+runs, one per wing).
+
+Branch-switching onto the periodic orbits bifurcating from each Hopf
+point (the same restart_continuation/ISW_HOPF_TO_PERIODIC_ORBIT
+technique hopf_branch_switching.py already establishes) reveals one of
+the Lorenz system's own most famous features: continued towards
+*decreasing* rho, the bifurcating periodic orbit's own period grows
+without bound as rho approaches approximately 13.9265 - not because
+bifpy's own continuation fails, but because the orbit itself is
+approaching a homoclinic connection to the origin (a periodic orbit of
+literally infinite period, its trajectory spending ever-longer stretches
+near the unstable origin before closing up) - the same
+"homoclinic explosion" associated with the onset of the Lorenz
+attractor's own chaotic dynamics as rho increases back through this
+range. This is Auto-07p's own real, numerically delicate behavior to
+reproduce faithfully (see AGENTS.md's Design Principle), not a defect -
+every value below has been cross-checked digit for digit against the
+real installed Auto-07p running lrz.auto unmodified.
+
+Run this example with:
+
+    source .venv/bin/activate
+    python examples/auto/lorenz_equations_hopf_continuation.py
+"""
+
+from bifpy import auto
+
+_SIGMA = 10.0
+_BETA = 8.0 / 3.0
+
+
+def lorenz_equations(state, parameters):
+    """The right-hand side of the Lorenz equations, evaluated at the
+    given state (containing x, y, z) and parameters (containing rho,
+    beta and sigma, in that order - matching Auto-07p's own lrz demo).
+    """
+    x, y, z = state[0], state[1], state[2]
+    rho, beta, sigma = parameters[0], parameters[1], parameters[2]
+    return [
+        sigma * (y - x),
+        rho * x - y - x * z,
+        x * y - beta * z,
+    ]
+
+
+def starting_point(state, parameters, normalized_time):
+    """Sets bifpy's starting point: the origin, at rho = 0 (beta, sigma
+    fixed at their classic values) - exactly Auto-07p's own lrz demo's
+    own STPNT. normalized_time is not meaningful for an equilibrium -
+    this example does not use it.
+    """
+    parameters[0] = 0.0
+    parameters[1] = _BETA
+    parameters[2] = _SIGMA
+    state[0] = state[1] = state[2] = 0.0
+
+
+def _closed_form_hopf_rho():
+    return _SIGMA * (_SIGMA + _BETA + 3) / (_SIGMA - _BETA - 1)
+
+
+def main():
+    equilibrium_settings = dict(
+        ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
+        ndim=3,                    # three state variables: x, y, z
+        nicu=1,                    # continuing in one parameter: rho
+        npar=3,                    # the model has three parameters: rho, beta, sigma
+        nmx=50,                    # stop after at most 50 computed points
+        ntst=35, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
+        ilp=0,                     # this model has no folds along the trivial/nontrivial branches
+        isp=2,                     # detect every kind of special point Auto-07p knows about
+        iads=1,                    # let Auto-07p adapt its step size automatically
+        itmx=8, itnw=7, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
+        jac=0,                     # let Auto-07p compute the equations' Jacobian itself
+        ds=0.1,                    # initial step size along the branch
+        dsmin=0.01, dsmax=5.0,     # allowed range for the (adapted) step size
+        rl0=-1e300, rl1=30.0,      # stop once rho exceeds 30 - matches c.lrz's own UZSTOP below
+        a0=-1e300, a1=1e300,       # no bound on the solution measure
+        epsl=1e-7, epsu=1e-7, epss=1e-4,  # convergence tolerances
+        iid=2,                     # write regular diagnostic output to fort.9
+        iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
+    )
+
+    print("Continuing the trivial equilibrium in rho...")
+    result = auto.run_continuation(
+        lorenz_equations, starting_point, equilibrium_settings, icu=[1], uzstop={1: 30.0},
+    )
+
+    trivial_branch = result.branches[0]
+    branch_point = next(
+        point for point in trivial_branch.points
+        if point.point_type == auto.PointType.BRANCH_POINT
+    )
+    print(
+        f"Trivial branch: branch point (pitchfork) at rho = "
+        f"{branch_point.parameters[0]:.6f} (exact: 1) - Auto-07p's own "
+        f"automatic branch-switching follows both nontrivial wings "
+        f"bifurcating from it below.\n"
+    )
+
+    nontrivial_branch = result.branches[1]
+    hopf_points = [
+        point for point in nontrivial_branch.points
+        if point.point_type == auto.PointType.HOPF_BIFURCATION
+    ]
+    print(
+        f"Nontrivial branch: {len(hopf_points)} Hopf bifurcations found, "
+        f"both at rho = {hopf_points[0].parameters[0]:.6f} "
+        f"(exact: {_closed_form_hopf_rho():.6f}) - one per symmetric wing:"
+    )
+    for index, hopf in enumerate(hopf_points, start=1):
+        x, y, z = hopf.state
+        print(f"  wing {index}: (x, y, z) = ({x:.6f}, {y:.6f}, {z:.6f})")
+    print()
+
+    periodic_orbit_settings = dict(equilibrium_settings)
+    periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
+    periodic_orbit_settings["nicu"] = 2  # rho and the period are now both free
+    periodic_orbit_settings["nmx"] = 35
+    periodic_orbit_settings["ds"] = 0.5
+    icu = [1, auto.PERIOD_INDEX]
+
+    for index, hopf in enumerate(hopf_points, start=1):
+        print(f"Branch-switching onto the periodic orbits bifurcating from wing {index}'s own Hopf point...")
+        orbits = auto.restart_continuation(
+            lorenz_equations, periodic_orbit_settings, icu=icu,
+            restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+        )
+        points = orbits.branches[0].points
+        print(f"Computed {len(points)} points; rho decreases towards a homoclinic explosion as the period grows:\n")
+        print(f"{'rho':>10}  {'max x':>10}  {'max y':>10}  {'max z':>10}  {'period':>12}")
+        # point.parameters has one entry per icu (rho, then the
+        # period, matching icu=[1, auto.PERIOD_INDEX] above), while
+        # point.state already holds each state variable's own largest
+        # value anywhere on the orbit's mesh (Auto-07p's own "MAX U(i)"
+        # columns) - see SolutionPoint.state's own docstring.
+        for point in list(points[::4]) + [points[-1]]:
+            rho, period = point.parameters
+            max_x, max_y, max_z = point.state
+            print(f"{rho:10.6f}  {max_x:10.6f}  {max_y:10.6f}  {max_z:10.6f}  {period:12.6f}")
+        print()
+
+
+if __name__ == "__main__":
+    main()

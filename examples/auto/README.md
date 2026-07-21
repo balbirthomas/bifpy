@@ -47,6 +47,8 @@ incrementally.
 | `pendulum_wave_train_continuation.py` | *(none)* | Introductory - a minimal wave-train continuation (the pendulum equation's own periodic libration solutions), not tied to a specific demo |
 | `heat_equation_time_evolution.py` | *(none, cf. `bru`)* | Same implicit-Euler-in-time/collocation-in-space technique `bru`'s own `IPS=16` run would use, different (textbook, linear) reaction; also demonstrates `IPS=14`'s own periodic boundary conditions |
 | `saddle_node_homoclinic_continuation.py` | `mtn` | Direct port of the demo's own first run - same model, parameters, settings, and bundled `mtn.dat` starting data (`examples/auto/data/mtn.dat`) as the real demo, except `jac=0` (this example's own func does not supply an analytic Jacobian) |
+| `henon_map_bifurcation_continuation.py` | `hen` | Direct port - same model, parameters, and settings as the real demo, tracing the fold, period-doubling and Neimark-Sacker (torus) loci and the codimension-2 strong-resonance/fold-flip points where they cross. Auto-07p's own `STOP` AUTO-constant (which halts each locus run early at a specific codimension-2 point, then reverses direction) is not yet exposed by `bifpy.auto` - this example runs each locus to the real demo's own `UZSTOP` bounds in both directions instead, which shows strictly more of each locus, not a different result (see the module's own docstring) |
+| `lorenz_equations_hopf_continuation.py` | `lrz` | Direct port - same model (the Lorenz equations), parameters, and settings as the real demo's own three-run script: the trivial equilibrium's automatic branch-switch onto its two symmetric nontrivial equilibria, then a Hopf branch-switch from each onto its own bifurcating periodic-orbit family |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -62,10 +64,10 @@ orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
 integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
 all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
 `ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
-above), `enz`, `fhn`, `lrz`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
+above), `enz`, `fhn`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
 `pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
 `lor`, `pen`, `log` (ported above), `exp` (ported above), `ivp`
-(ported above)
+(ported above), `lrz` (ported above), `hen` (ported above)
 
 **General boundary value problems** (`IPS` 4/7), not yet ported
 (problem type now supported for `IPS=4` - plain BVP; `IPS=7`, BVP with
@@ -84,7 +86,9 @@ saddle_node_homoclinic_continuation.py): `cir`,
 `fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she`
 
 **Maps** (`IPS` -1), not yet ported (problem type now supported):
-`dd2`, `hen`
+`dd2` (its own third/fourth runs branch-switch onto a period-doubled
+orbit at `ISW=-1` - not yet verified for `IPS_MAP`, see the Pending
+Tasks list in `docs/TODO.md`)
 
 **Parabolic PDEs** (`IPS` 11/12/14/16/17) - problem type now fully
 supported (all five sub-modes); not yet ported as demos in their own
