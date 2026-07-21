@@ -49,6 +49,7 @@ incrementally.
 | `saddle_node_homoclinic_continuation.py` | `mtn` | Direct port of the demo's own first run - same model, parameters, settings, and bundled `mtn.dat` starting data (`examples/auto/data/mtn.dat`) as the real demo, except `jac=0` (this example's own func does not supply an analytic Jacobian) |
 | `henon_map_bifurcation_continuation.py` | `hen` | Direct port - same model, parameters, and settings as the real demo, tracing the fold, period-doubling and Neimark-Sacker (torus) loci and the codimension-2 strong-resonance/fold-flip points where they cross. Auto-07p's own `STOP` AUTO-constant (which halts each locus run early at a specific codimension-2 point, then reverses direction) is not yet exposed by `bifpy.auto` - this example runs each locus to the real demo's own `UZSTOP` bounds in both directions instead, which shows strictly more of each locus, not a different result (see the module's own docstring) |
 | `lorenz_equations_hopf_continuation.py` | `lrz` | Direct port - same model (the Lorenz equations), parameters, and settings as the real demo's own three-run script: the trivial equilibrium's automatic branch-switch onto its two symmetric nontrivial equilibria, then a Hopf branch-switch from each onto its own bifurcating periodic-orbit family |
+| `fitzhugh_nagumo_hopf_continuation.py` | `fhn` | Direct port - same model, parameters, and settings as the real demo's own four-run script: an equilibrium continuation to a Hopf bifurcation, a Hopf-to-periodic-orbit branch switch, and the same Hopf point continued as a two-parameter locus in both directions |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -64,10 +65,14 @@ orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
 integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
 all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
 `ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
-above), `enz`, `fhn`, `ops`, `pcl`, `phs`, `pla`, `plp`, `pp2`,
-`pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`, `frc`, `lcbp`,
-`lor`, `pen`, `log` (ported above), `exp` (ported above), `ivp`
-(ported above), `lrz` (ported above), `hen` (ported above)
+above), `enz` (its own single run relies on `MXBF`'s negative-sign
+convention, "trace each bifurcating branch in one direction only" -
+not yet exposed by `bifpy.auto`, which always traces both - see the
+Pending Tasks list in `docs/TODO.md`), `ops`, `pcl`, `phs`, `pla`,
+`plp`, `pp2`, `pp3`, `ppp`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`,
+`frc`, `lcbp`, `lor`, `pen`, `log` (ported above), `exp` (ported
+above), `ivp` (ported above), `lrz` (ported above), `hen` (ported
+above), `fhn` (ported above)
 
 **General boundary value problems** (`IPS` 4/7), not yet ported
 (problem type now supported for `IPS=4` - plain BVP; `IPS=7`, BVP with
