@@ -55,6 +55,7 @@ incrementally.
 | `predator_prey_chain_hopf_continuation.py` | `ppp` | Direct port - same model, parameters, and settings as the real demo's own three-run script: a three-species food chain's equilibrium continuation to a Hopf bifurcation, a Hopf-to-periodic-orbit branch switch, and the same Hopf point continued as a two-parameter locus, finding four generalized-Hopf (Bautin) points. Needs `thl={auto.PERIOD_INDEX: 0.0}` threaded through every call (the real demo's own `c.ppp` sets this) - omitting it still matches the very first computed point but silently diverges a few steps later |
 | `chemical_reaction_chain_hopf_continuation.py` | `abc` | Direct port - same model, parameters, and settings as the real demo's own two-run script: a chemical reactor's equilibrium continuation crossing four separate Hopf bifurcations, each branch-switched onto its own bifurcating periodic-orbit family in turn |
 | `nonlinear_ode_eigenvalue_branch_switching.py` | `bvp` | Direct port - same model, parameters, and settings as the real demo's own two-run script (a general BVP, `IPS=4`, the first example in this directory to use an integral constraint): finds every branch point on the trivial solution, then branch-switches (`ISW=-1`) at each one, in both directions |
+| `nonseparated_boundary_fold_locus_continuation.py` | `int` | Direct port - same model (Bratu's equation with a non-separated boundary condition), parameters, settings, and `JAC=1` analytic Jacobian as the real demo's own three-run script: finds a fold in one parameter, then continues it as a two-parameter locus. The first example in this directory where using the real demo's own `jac=0` shortcut instead of its analytic derivatives produces a materially different (not just lower-precision) result - see the module's own docstring |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -86,9 +87,9 @@ above), `abc` (ported above)
 (problem type now supported for `IPS=4` - plain BVP; `IPS=7`, BVP with
 Floquet-multiplier computation, and BVP-specific two-parameter
 fold/branch-point-locus continuation, are not yet verified):
-`ext`, `ezp`, `fnc`, `fsh`, `int`, `kar`, `lin`, `man`, `nag`, `nep`,
+`ext`, `ezp`, `fnc`, `fsh`, `kar`, `lin`, `man`, `nag`, `nep`,
 `non`, `obv`, `ph1`, `pvl`, `r3b`, `spb`, `sspg`, `stw`, `tim`, `um2`,
-`um3`, `bvp` (ported above)
+`um3`, `bvp` (ported above), `int` (ported above)
 
 **HomCont** (`IPS` 9), not yet ported (problem type now supported,
 including restart_continuation, family continuation, twisted orbits,
