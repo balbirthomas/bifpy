@@ -53,6 +53,7 @@ incrementally.
 | `two_dimensional_map_period_doubling_cascade.py` | `dd2` | Direct port - same model, parameters, and settings (except `jac=0`) as the real demo's own four-run script: a two-parameter period-doubling locus, then two successive explicit branch switches (`ISW=-1`) following the period-1 -> period-2 -> period-4 cascade |
 | `periodically_forced_fitzhugh_nagumo_continuation.py` | `frc` | Direct port - same model, parameters, and settings as the real demo's own two-run script: Auto-07p's standard non-autonomous-to-autonomous forcing-oscillator trick, a homotopy to a nonzero forcing amplitude, then a restart continuing a different parameter (`ISW=1`, an ordinary, non-locus, non-branch-switch restart) |
 | `predator_prey_chain_hopf_continuation.py` | `ppp` | Direct port - same model, parameters, and settings as the real demo's own three-run script: a three-species food chain's equilibrium continuation to a Hopf bifurcation, a Hopf-to-periodic-orbit branch switch, and the same Hopf point continued as a two-parameter locus, finding four generalized-Hopf (Bautin) points. Needs `thl={auto.PERIOD_INDEX: 0.0}` threaded through every call (the real demo's own `c.ppp` sets this) - omitting it still matches the very first computed point but silently diverges a few steps later |
+| `chemical_reaction_chain_hopf_continuation.py` | `abc` | Direct port - same model, parameters, and settings as the real demo's own two-run script: a chemical reactor's equilibrium continuation crossing four separate Hopf bifurcations, each branch-switched onto its own bifurcating periodic-orbit family in turn |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -67,16 +68,18 @@ problem-type research first.
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
 integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
 all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
-`ab`, `abc`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
+`ab`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
 above), `enz` (its own single run relies on `MXBF`'s negative-sign
 convention, "trace each bifurcating branch in one direction only" -
 not yet exposed by `bifpy.auto`, which always traces both - see the
 Pending Tasks list in `docs/TODO.md`), `ops`, `pcl`, `phs`, `pla`,
-`plp`, `pp2`, `pp3`, `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`,
+`plp`, `pp2`, `pp3` (its own second/third runs need `pvls=` to expose
+the full orbit mesh, not yet supported - see the Pending Tasks list in
+`docs/TODO.md`), `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`,
 `lcbp`, `lor`, `pen`, `log` (ported above), `exp` (ported
 above), `ivp` (ported above), `lrz` (ported above), `hen` (ported
 above), `fhn` (ported above), `frc` (ported above), `ppp` (ported
-above)
+above), `abc` (ported above)
 
 **General boundary value problems** (`IPS` 4/7), not yet ported
 (problem type now supported for `IPS=4` - plain BVP; `IPS=7`, BVP with

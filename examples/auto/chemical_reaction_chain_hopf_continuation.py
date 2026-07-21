@@ -1,0 +1,138 @@
+"""Continuing the stationary states of the A -> B -> C chemical
+reaction, then branch-switching from every Hopf bifurcation found
+along the way onto its own family of periodic orbits - with bifpy's
+Auto Python API (bifpy.auto).
+
+This is a direct port of Auto-07p's own "abc" demo (see
+examples/auto/README.md for the full demo correspondence table) - same
+model, parameter names/order, and continuation settings as the real
+demo's own abc.f90/c.abc.1/c.abc.2 (Doedel and Heinemann, 1983).
+
+The model is a continuously-stirred tank reactor running the A -> B ->
+C reaction chain, in dimensionless concentration/temperature variables
+(u1, u2, u3):
+
+    u1' = -u1 + d*(1-u1)*e^u3
+    u2' = -u2 + d*e^u3*(1 - u1 - s*u2)
+    u3' = -u3 - beta*u3 + d*b*e^u3*(1 - u1 + alpha*s*u2)
+
+d (the Damkohler number, a dimensionless residence time) is the free
+parameter; alpha, beta, b and s are fixed. Unlike
+hopf_branch_switching.py's own single Hopf point (a hand-picked
+textbook normal form) or predator_prey_chain_hopf_continuation.py's
+own single restart from one specific Hopf point, this real reactor
+model's equilibrium branch crosses *four* separate Hopf bifurcations
+as d increases - this example branch-switches from every one of them
+in turn, the same "loop over every point of interest" idiom Auto-07p's
+own abc.auto uses (a Python for loop over the labeled Hopf points the
+first run found), each producing its own family of periodic orbits
+(temperature/concentration oscillations) with its own fold (a point
+where two periodic orbits of different amplitude merge).
+
+Run this example with:
+
+    source .venv/bin/activate
+    python examples/auto/chemical_reaction_chain_hopf_continuation.py
+"""
+
+import math
+
+from bifpy import auto
+
+_THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
+
+
+def reaction_chain(state, parameters):
+    """The right-hand side of the A -> B -> C reaction's three
+    equations, evaluated at the given state (containing u1, u2, u3)
+    and parameters (containing d, alpha, beta, b, s, in that order -
+    matching Auto-07p's own abc demo).
+    """
+    u1, u2, u3 = state[0], state[1], state[2]
+    d, alpha, beta, b, s = parameters[0], parameters[1], parameters[2], parameters[3], parameters[4]
+    e = math.exp(u3)
+    unreacted = 1 - u1
+    return [
+        -u1 + d * unreacted * e,
+        -u2 + d * e * (unreacted - s * u2),
+        -u3 - beta * u3 + d * b * e * (unreacted + alpha * s * u2),
+    ]
+
+
+def starting_point(state, parameters, normalized_time):
+    """Sets bifpy's starting point: the origin (the unreacted state),
+    at d = 0 - exactly Auto-07p's own abc demo's own STPNT.
+    normalized_time is not meaningful for an equilibrium - this
+    example does not use it.
+    """
+    parameters[0] = 0.0
+    parameters[1] = 1.0
+    parameters[2] = 1.55
+    parameters[3] = 8.0
+    parameters[4] = 0.04
+    state[0] = 0.0
+    state[1] = 0.0
+    state[2] = 0.0
+
+
+def main():
+    equilibrium_settings = dict(
+        ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
+        ndim=3,                    # three state variables: u1, u2, u3
+        nicu=1,                    # continuing in one parameter for now: d
+        npar=5,                    # the model has five parameters: d, alpha, beta, b, s
+        nmx=130,                   # stop after at most 130 computed points
+        ntst=15, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
+        ilp=1,                     # detect folds (this model has none along the way, but harmless to ask)
+        isp=1,                     # detect ordinary special points, including Hopf bifurcations
+        iads=1,                    # let Auto-07p adapt its step size automatically
+        itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
+        jac=0,                     # let Auto-07p compute the equations' Jacobian itself
+        ds=0.02,                   # initial step size along the branch
+        dsmin=0.001, dsmax=0.1,    # allowed range for the (adapted) step size
+        rl0=-1e300, rl1=1e300,     # no bound beyond uzstop below
+        a0=-1e300, a1=1e300,       # no bound on the solution measure
+        epsl=1e-7, epsu=1e-7, epss=1e-4,  # convergence tolerances
+        iid=2,                     # write regular diagnostic output to fort.9
+        iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
+    )
+
+    print("Run 1: continuing the equilibrium in d...")
+    result = auto.run_continuation(
+        reaction_chain, starting_point, equilibrium_settings, icu=[1],
+        uzstop={1: 0.4}, thl=_THL,
+    )
+    all_points = [point for branch in result.branches for point in branch.points]
+    hopf_points = [point for point in all_points if point.point_type == auto.PointType.HOPF_BIFURCATION]
+    print(f"Found {len(hopf_points)} Hopf bifurcations:")
+    for point in hopf_points:
+        print(f"  HB (label {point.label}) at d = {point.parameters[0]:.6f}, "
+              f"u = ({point.state[0]:.6f}, {point.state[1]:.6f}, {point.state[2]:.6f})")
+
+    print("\nRun 2: branch-switching onto the periodic orbits bifurcating from each Hopf point in turn...")
+    periodic_orbit_settings = dict(equilibrium_settings)
+    periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
+    periodic_orbit_settings["nicu"] = 2
+    periodic_orbit_settings["ntst"] = 25
+    periodic_orbit_settings["nmx"] = 200
+
+    for hopf in hopf_points:
+        orbits = auto.restart_continuation(
+            reaction_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
+            restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+            uzstop={1: 0.25}, thl=_THL,
+        )
+        points = orbits.branches[0].points
+        print(f"\n  From HB (label {hopf.label}, d = {hopf.parameters[0]:.6f}): "
+              f"{len(points)} points along the bifurcating periodic-orbit family")
+        print(f"  {'d':>10}  {'max u1':>10}  {'max u2':>10}  {'max u3':>10}  {'period':>10}")
+        for point in points:
+            if point.point_type.name != "REGULAR":
+                d, period = point.parameters
+                max_u1, max_u2, max_u3 = point.state
+                print(f"  {d:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  {max_u3:10.6f}  "
+                      f"{period:10.6f}  ({point.point_type.name})")
+
+
+if __name__ == "__main__":
+    main()
