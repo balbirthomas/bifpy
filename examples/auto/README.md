@@ -54,6 +54,7 @@ incrementally.
 | `periodically_forced_fitzhugh_nagumo_continuation.py` | `frc` | Direct port - same model, parameters, and settings as the real demo's own two-run script: Auto-07p's standard non-autonomous-to-autonomous forcing-oscillator trick, a homotopy to a nonzero forcing amplitude, then a restart continuing a different parameter (`ISW=1`, an ordinary, non-locus, non-branch-switch restart) |
 | `predator_prey_chain_hopf_continuation.py` | `ppp` | Direct port - same model, parameters, and settings as the real demo's own three-run script: a three-species food chain's equilibrium continuation to a Hopf bifurcation, a Hopf-to-periodic-orbit branch switch, and the same Hopf point continued as a two-parameter locus, finding four generalized-Hopf (Bautin) points. Needs `thl={auto.PERIOD_INDEX: 0.0}` threaded through every call (the real demo's own `c.ppp` sets this) - omitting it still matches the very first computed point but silently diverges a few steps later |
 | `chemical_reaction_chain_hopf_continuation.py` | `abc` | Direct port - same model, parameters, and settings as the real demo's own two-run script: a chemical reactor's equilibrium continuation crossing four separate Hopf bifurcations, each branch-switched onto its own bifurcating periodic-orbit family in turn |
+| `nonlinear_ode_eigenvalue_branch_switching.py` | `bvp` | Direct port - same model, parameters, and settings as the real demo's own two-run script (a general BVP, `IPS=4`, the first example in this directory to use an integral constraint): finds every branch point on the trivial solution, then branch-switches (`ISW=-1`) at each one, in both directions |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -84,10 +85,10 @@ above), `abc` (ported above)
 **General boundary value problems** (`IPS` 4/7), not yet ported
 (problem type now supported for `IPS=4` - plain BVP; `IPS=7`, BVP with
 Floquet-multiplier computation, and BVP-specific two-parameter
-fold/branch-point-locus continuation, are not yet verified): `bvp`,
+fold/branch-point-locus continuation, are not yet verified):
 `ext`, `ezp`, `fnc`, `fsh`, `int`, `kar`, `lin`, `man`, `nag`, `nep`,
 `non`, `obv`, `ph1`, `pvl`, `r3b`, `spb`, `sspg`, `stw`, `tim`, `um2`,
-`um3`
+`um3`, `bvp` (ported above)
 
 **HomCont** (`IPS` 9), not yet ported (problem type now supported,
 including restart_continuation, family continuation, twisted orbits,
