@@ -50,6 +50,7 @@ incrementally.
 | `henon_map_bifurcation_continuation.py` | `hen` | Direct port - same model, parameters, and settings as the real demo, tracing the fold, period-doubling and Neimark-Sacker (torus) loci and the codimension-2 strong-resonance/fold-flip points where they cross. Auto-07p's own `STOP` AUTO-constant (which halts each locus run early at a specific codimension-2 point, then reverses direction) is not yet exposed by `bifpy.auto` - this example runs each locus to the real demo's own `UZSTOP` bounds in both directions instead, which shows strictly more of each locus, not a different result (see the module's own docstring) |
 | `lorenz_equations_hopf_continuation.py` | `lrz` | Direct port - same model (the Lorenz equations), parameters, and settings as the real demo's own three-run script: the trivial equilibrium's automatic branch-switch onto its two symmetric nontrivial equilibria, then a Hopf branch-switch from each onto its own bifurcating periodic-orbit family |
 | `fitzhugh_nagumo_hopf_continuation.py` | `fhn` | Direct port - same model, parameters, and settings as the real demo's own four-run script: an equilibrium continuation to a Hopf bifurcation, a Hopf-to-periodic-orbit branch switch, and the same Hopf point continued as a two-parameter locus in both directions |
+| `two_dimensional_map_period_doubling_cascade.py` | `dd2` | Direct port - same model, parameters, and settings (except `jac=0`) as the real demo's own four-run script: a two-parameter period-doubling locus, then two successive explicit branch switches (`ISW=-1`) following the period-1 -> period-2 -> period-4 cascade |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -90,10 +91,8 @@ needs a `dat`-file starting guess like `mtn`'s own, see
 saddle_node_homoclinic_continuation.py): `cir`,
 `fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she`
 
-**Maps** (`IPS` -1), not yet ported (problem type now supported):
-`dd2` (its own third/fourth runs branch-switch onto a period-doubled
-orbit at `ISW=-1` - not yet verified for `IPS_MAP`, see the Pending
-Tasks list in `docs/TODO.md`)
+**Maps** (`IPS` -1) - all three of Auto-07p's own real demos for this
+problem type are now ported (`log`, `hen`, `dd2` - see above).
 
 **Parabolic PDEs** (`IPS` 11/12/14/16/17) - problem type now fully
 supported (all five sub-modes); not yet ported as demos in their own
