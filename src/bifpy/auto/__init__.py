@@ -100,8 +100,13 @@ from bifpy._capi import (
 )
 from bifpy._process import AutoError, restart_continuation, run_continuation
 from bifpy.results import (
+    BoundaryValueSolution,
+    BoundaryValueSolutionTangent,
     ContinuationResult,
     HomoclinicOrbit,
+    HomoclinicOrbitTangent,
+    OptimalityOrbit,
+    OptimalityOrbitTangent,
     PeriodicOrbit,
     PeriodicOrbitTangent,
     PointType,
@@ -148,7 +153,12 @@ __all__ = [
     "Tangent",
     "PeriodicOrbitTangent",
     "PeriodicOrbit",
+    "HomoclinicOrbitTangent",
     "HomoclinicOrbit",
+    "OptimalityOrbitTangent",
+    "OptimalityOrbit",
+    "BoundaryValueSolutionTangent",
+    "BoundaryValueSolution",
     "SolutionPoint",
     "SolutionBranch",
     "ContinuationResult",
