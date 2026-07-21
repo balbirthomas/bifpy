@@ -1,6 +1,18 @@
 """End-to-end test of Auto-07p's own UZR AUTO-constant (see the
 manual's "Description of AUTO-Constants", section "UZR") - bifpy's
-own uzr argument to run_continuation/restart_continuation.
+own uzr argument to run_continuation/restart_continuation. Also
+covers UZSTOP (docs/TODO.md's own "Task #89"), Auto-07p's own separate
+always-stop AUTO-constant - added here, not in its own file, since it
+needed no new Fortran/trampoline plumbing at all: confirmed directly
+from auto/src/support.f90's INIT3 that UZSTOP's own effect is built by
+appending to the exact same internal IUZ/VUZ arrays UZR's own negative-
+index convention already produces, so bifpy._worker._flatten_uzr
+simply concatenates uzstop's own entries (index negated) with uzr's
+own before ever building the ctypes arrays below - see its own
+docstring for the full reasoning. uzstop exists as its own bifpy
+parameter (rather than leaving this purely as a documented uzr trick)
+for direct 1:1 naming compatibility with real Auto-07p demos that use
+UZSTOP - so a real demo's own UZSTOP={...} translates directly.
 
 Confirmed empirically (not assumed), correcting an initial wrong
 assumption written into this feature's own docstrings: a UZR-labeled
@@ -93,6 +105,66 @@ def test_restart_continuation_also_supports_uzr():
     restarted = _process.restart_continuation(
         _func, _settings(nmx=50), icu=[1], restart_point=restart_point, isw=1,
         uzr={-1: 20.0},
+    )
+    branch = restarted.branches[0]
+
+    final_point = branch.points[-1]
+    assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+    assert math.isclose(final_point.parameters[0], 20.0, rel_tol=1e-6)
+    assert math.isclose(final_point.state[0], math.sqrt(20.0), rel_tol=1e-6)
+
+
+def test_uzstop_stops_the_run_exactly_like_a_negative_uzr_index():
+    via_uzstop = _process.run_continuation(_func, _stpnt, _settings(), icu=[1], uzstop={1: 5.0})
+    via_negative_uzr = _process.run_continuation(_func, _stpnt, _settings(), icu=[1], uzr={-1: 5.0})
+
+    for result in (via_uzstop, via_negative_uzr):
+        final_point = result.branches[0].points[-1]
+        assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+        assert math.isclose(final_point.parameters[0], 5.0, rel_tol=1e-6)
+        assert math.isclose(final_point.state[0], math.sqrt(5.0), rel_tol=1e-6)
+
+    # not just "both stop at the same value" - byte-for-byte the same
+    # run, confirming uzstop={1: 5.0} and uzr={-1: 5.0} are mechanically
+    # identical, not just equivalent in effect.
+    assert len(via_uzstop.branches[0].points) == len(via_negative_uzr.branches[0].points)
+    for a, b in zip(via_uzstop.branches[0].points, via_negative_uzr.branches[0].points):
+        assert a.parameters[0] == b.parameters[0]
+        assert a.state[0] == b.state[0]
+
+
+def test_uzr_and_uzstop_combine_rather_than_override():
+    """uzr's own labeling and uzstop's own stopping, on the same
+    parameter but different target values, must both take effect -
+    confirming _flatten_uzr concatenates rather than merges by
+    dict key (which would silently lose one if both ended up at the
+    same effective, possibly-negated index)."""
+    result = _process.run_continuation(
+        _func, _stpnt, _settings(), icu=[1], uzr={1: 2.0}, uzstop={1: 6.0},
+    )
+    branch = result.branches[0]
+
+    labeled = [p for p in branch.points if p.is_labeled and p.point_type == results.PointType.USER_SPECIFIED_VALUE]
+    assert len(labeled) == 2
+    p_values = sorted(p.parameters[0] for p in labeled)
+    assert math.isclose(p_values[0], 2.0, rel_tol=1e-6)
+    assert math.isclose(p_values[1], 6.0, rel_tol=1e-6)
+
+    # the run stopped at uzstop's own 6.0, not merely labeled and
+    # continued past it (unlike uzr's own 2.0 above, which is passed
+    # through without stopping).
+    final_point = branch.points[-1]
+    assert final_point.point_type == results.PointType.USER_SPECIFIED_VALUE
+    assert math.isclose(final_point.parameters[0], 6.0, rel_tol=1e-6)
+
+
+def test_restart_continuation_also_supports_uzstop():
+    result = _process.run_continuation(_func, _stpnt, _settings(nmx=5), icu=[1])
+    restart_point = result.branches[0].points[-1]
+
+    restarted = _process.restart_continuation(
+        _func, _settings(nmx=50), icu=[1], restart_point=restart_point, isw=1,
+        uzstop={1: 20.0},
     )
     branch = restarted.branches[0]
 

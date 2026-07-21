@@ -316,26 +316,41 @@ def _make_fopt_trampoline(fopt, icu, npar, fopt_jac=None):
     return _capi.FOPT_C(trampoline)
 
 
-def _flatten_uzr(uzr):
-    """Converts a uzr dict (see run()'s own docstring for its
-    convention) into the flat (count, indices, values) shape
-    bifpy_capi.f90's own bifpy_run/bifpy_restart take - one entry per
-    value, regardless of how many parameters or values-per-parameter
-    the original dict had (matching how Auto-07p's own INIT3,
-    auto/src/support.f90, flattens this the same way internally - see
-    auto/capi/bifpy_capi.f90's own populate_ac_uzr for the full
-    reasoning).
+def _flatten_uzr(uzr, uzstop=None):
+    """Converts a uzr dict, and optionally a uzstop dict (see run()'s
+    own docstring for both conventions), into the flat (count, indices,
+    values) shape bifpy_capi.f90's own bifpy_run/bifpy_restart take -
+    one entry per value, regardless of how many parameters or
+    values-per-parameter the original dict(s) had.
+
+    uzstop's own entries are appended after uzr's own, each with its
+    index negated - exactly mirroring how Auto-07p's own INIT3
+    (auto/src/support.f90) builds its internal IUZ/VUZ arrays: one loop
+    over IVUZR (keeping whatever sign the user wrote), then a second
+    loop over IVUZSTOP appending more entries with the index always
+    negated (the manual's own "always terminate" semantics for
+    UZSTOP - Auto-07p's own negative-index convention, the same one
+    uzr's own negative indices already use directly). bifpy has no
+    separate populate_ac_uzstop of its own - doing this same
+    concatenation in Python before ever building the ctypes arrays
+    below reaches the identical result Auto-07p's own two-constant
+    file format does, without needing a second Fortran-side array or
+    bind(c) parameter at all. A duplicate (index, value) pair - e.g.
+    uzr={-4: 6.0} and uzstop={4: 6.0} together - is harmless, not
+    validated against: Auto-07p's own driver checks each IUZ/VUZ entry
+    independently in a loop, so checking the same stop condition twice
+    has no effect beyond the redundant check itself.
 
     The returned arrays always hold at least one element, even when
-    count is 0 (no uzr given) - confirmed via a live gdb backtrace
-    (not guessed) that passing a genuinely zero-length ctypes array
-    across this bind(c) boundary crashes on return from Fortran, even
-    though the run's own computation completes correctly beforehand;
-    Fortran's own "DO I=1,uzr_count" loops (auto/capi/bifpy_capi.f90's
-    populate_ac_uzr) already do nothing when uzr_count is 0 regardless
-    of how large the backing array actually is, so padding here is
-    free of any behavioural effect - it exists purely to avoid the
-    zero-length array itself.
+    count is 0 (no uzr/uzstop given) - confirmed via a live gdb
+    backtrace (not guessed) that passing a genuinely zero-length ctypes
+    array across this bind(c) boundary crashes on return from Fortran,
+    even though the run's own computation completes correctly
+    beforehand; Fortran's own "DO I=1,uzr_count" loops
+    (auto/capi/bifpy_capi.f90's populate_ac_uzr) already do nothing
+    when uzr_count is 0 regardless of how large the backing array
+    actually is, so padding here is free of any behavioural effect - it
+    exists purely to avoid the zero-length array itself.
     """
     indices = []
     values = []
@@ -343,6 +358,11 @@ def _flatten_uzr(uzr):
         target_values = value_or_values if isinstance(value_or_values, (list, tuple)) else [value_or_values]
         for value in target_values:
             indices.append(index)
+            values.append(value)
+    for index, value_or_values in (uzstop or {}).items():
+        target_values = value_or_values if isinstance(value_or_values, (list, tuple)) else [value_or_values]
+        for value in target_values:
+            indices.append(-index)
             values.append(value)
 
     count = len(indices)
@@ -386,7 +406,7 @@ def _flatten_index_value_dict(mapping):
 
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
         ifixed=None, ipsi=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-        thl=None, thu=None):
+        thl=None, thu=None, uzstop=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -427,6 +447,24 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     by a minus sign" convention. None (the default) means no such
     points are looked for at all, matching Auto-07p's own UZR={}
     default.
+
+    uzstop is Auto-07p's own separate UZSTOP AUTO-constant (see the
+    manual's "Description of AUTO-Constants", section "UZSTOP"): the
+    same {parameter_index: target_value_or_values} convention as uzr's
+    own, but every entry always stops the run when reached - the
+    manual's own words, "specifies parameter values in the same way as
+    UZR... but the computation will always terminate." Mechanically
+    identical to writing the same entries into uzr with a negative
+    parameter_index (confirmed directly from auto/src/support.f90's
+    INIT3, which builds UZSTOP's effect by appending to the exact same
+    internal IUZ/VUZ arrays UZR uses, with the index forced negative) -
+    uzstop exists as its own parameter purely so a real Auto-07p
+    demo's own UZSTOP={...} translates directly, with no sign-
+    convention translation needed. None (the default) means no such
+    points are looked for at all, matching Auto-07p's own UZSTOP={}
+    default; uzr and uzstop may both be given at once (their entries
+    are simply combined, uzstop's own always negated - see
+    _flatten_uzr's own docstring).
 
     ifixed/ipsi are only meaningful for HomCont (settings["ips"] ==
     bifpy._capi.IPS_HOMCONT) - Auto-07p's own IFIXED/IPSI AUTO-
@@ -537,7 +575,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
     c_settings = _capi.BifpySettings(**settings, use_dat=1 if use_dat else 0)
     c_icu = (ctypes.c_int * len(icu))(*icu)
-    uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr)
+    uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
     thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
@@ -565,7 +603,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
             uzr=None, ifixed=None, ipsi=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-            thl=None, thu=None):
+            thl=None, thu=None, uzstop=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -613,7 +651,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     fort.3). isw selects what kind of restart Auto-07p performs (see
     bifpy._capi.ISW_SPECIAL_POINT_LOCUS for the most common case).
 
-    uzr/ifixed/ipsi follow the same conventions as run()'s own.
+    uzr/uzstop/ifixed/ipsi follow the same conventions as run()'s own.
 
     jac/bcnd_jac/icnd_jac/fopt_jac follow the same convention as run()'s
     own.
@@ -658,7 +696,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     c_settings = _capi.BifpySettings(**settings)
     c_icu = (ctypes.c_int * len(icu))(*icu)
-    uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr)
+    uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
     thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
