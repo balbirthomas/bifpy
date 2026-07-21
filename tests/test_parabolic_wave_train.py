@@ -35,12 +35,10 @@ docs/TODO.md), not merely recalled from memory.
 """
 
 import math
-import pathlib
-import shutil
 
 from scipy.special import ellipj, ellipk
 
-from bifpy import _capi, _parsing, _process
+from bifpy import auto
 
 
 _DIFFUSION_COEFFICIENT = 1.0
@@ -71,18 +69,18 @@ def _sine_reaction_func(state, parameters):
 
 def _sine_reaction_stpnt(state, parameters, normalized_time):
     parameters[0] = _INITIAL_GROWTH_RATE
-    parameters[_capi.WAVE_SPEED_INDEX - 1] = 0.0  # a standing, not travelling, wave train
-    parameters[_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.WAVE_SPEED_INDEX - 1] = 0.0  # a standing, not travelling, wave train
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
     wavelength = _exact_wavelength(_INITIAL_GROWTH_RATE)
-    parameters[_capi.WAVE_TRAIN_WAVELENGTH_INDEX - 1] = wavelength
+    parameters[auto.WAVE_TRAIN_WAVELENGTH_INDEX - 1] = wavelength
     x = wavelength * normalized_time
     state[0], state[1] = _exact_profile(x, _INITIAL_GROWTH_RATE)
 
 
 def _settings():
     return dict(
-        ips=_capi.IPS_PARABOLIC_WAVE_TRAIN,
-        ndim=1, nicu=2, npar=_capi.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ips=auto.IPS_PARABOLIC_WAVE_TRAIN,
+        ndim=1, nicu=2, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=3,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -94,36 +92,20 @@ def _settings():
 
 
 def test_wave_train_matches_closed_form_at_every_mesh_point():
-    # general-BVP-family problem types do not yet attach a full mesh
-    # profile through the public API (see docs/TODO.md) - read fort.8
-    # directly instead, the same way test_parabolic_stationary_state's
-    # own verification does.
-    captured_output_dir = {}
-    original_rmtree = shutil.rmtree
+    result = auto.run_continuation(
+        _sine_reaction_func, _sine_reaction_stpnt, _settings(),
+        icu=[1, auto.WAVE_TRAIN_WAVELENGTH_INDEX],
+    )
 
-    def capture_then_skip_rmtree(path, *args, **kwargs):
-        captured_output_dir["path"] = path
-
-    shutil.rmtree = capture_then_skip_rmtree
-    try:
-        result = _process.run_continuation(
-            _sine_reaction_func, _sine_reaction_stpnt, _settings(),
-            icu=[1, _capi.WAVE_TRAIN_WAVELENGTH_INDEX],
-        )
-        fort8_path = pathlib.Path(captured_output_dir["path"]) / "fort.8"
-        profiles_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(fort8_path)
-    finally:
-        shutil.rmtree = original_rmtree
-        shutil.rmtree(captured_output_dir["path"])
-
+    labeled_points = [point for point in result.branches[0].points if point.is_labeled]
     assert len(result.branches[0].points) > 1
-    assert len(profiles_by_label) >= 1
+    assert len(labeled_points) >= 1
 
-    for label, profile in profiles_by_label.items():
-        growth_rate = all_parameters_by_label[label][0]
-        wavelength = all_parameters_by_label[label][
-            _capi.WAVE_TRAIN_WAVELENGTH_INDEX - 1
-        ]
+    for point in labeled_points:
+        profile = point.periodic_orbit
+        assert profile is not None
+        growth_rate = point.all_parameters[0]
+        wavelength = point.all_parameters[auto.WAVE_TRAIN_WAVELENGTH_INDEX - 1]
         assert len(profile.state) > 20
         for normalized_position, state in zip(profile.normalized_time, profile.state):
             x = wavelength * normalized_position
