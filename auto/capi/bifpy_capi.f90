@@ -534,87 +534,86 @@ contains
     ap%nwtn = settings%nwtn
     ap%jac = settings%jac
     ap%npar = max(maxval(abs(icu)), settings%npar)
-    ! For maps, STPNDS (auto/src/maps.f90) always writes PAR(11) (a
-    ! reserved slot counting how many times FUNC's map is composed
-    ! with itself, defaulting to a single iteration), whether or not
-    ! icu or settings%npar ever mention parameter 11 - unlike periodic
-    ! orbits, where the caller is required to include 11 in icu
-    ! themselves. The PAR array below is allocated to hold exactly
-    ! ap%npar entries (auto/src/ae.f90's ALLOCATE(PAR(MAX(AP%NPAR,NPARX)))
-    ! only pads further using NPARX, which bifpy's own reimplementation
-    ! of Auto-07p's front end never initializes, so it is always 0
-    ! here) - so, for maps only, ap%npar must be widened to at least
-    ! 11 itself, or that write would run past the end of the array.
-    if (settings%ips == IPS_MAP) ap%npar = max(ap%npar, 11)
-    ! Same reasoning as the IPS_MAP case just above, for a different
-    ! reserved slot: AUTOTI (auto/src/timeint.f90) unconditionally
-    ! sets ICP(1)=14 itself, overwriting whatever icu the caller
-    ! passed in - Auto-07p's own reserved "integration time" parameter
-    ! for this problem type (see the manual's "Description of AUTO-
-    ! Constants", PAR reservation table, IPS=-2's own entry) - so
-    ! ap%npar must be widened to at least 14 regardless of what icu
-    ! itself contains, the same out-of-bounds-write risk maps have.
+    ! Every floor below conforms exactly to the manual's own
+    ! "Restrictions on the Use of PAR" section (doc/auto.tex:5850,
+    ! upstream repository: https://github.com/auto-07p/auto-07p) - the
+    ! one place Auto-07p documents which PAR indices a given problem
+    ! type reserves for its own internal use, so a model's own
+    ! parameters never collide with them. A real Auto-07p user is
+    ! expected to have read that section and to declare NPAR big
+    ! enough themselves in their own c.* constants file; bifpy's own
+    ! Python API only asks a caller for the model's own real parameter
+    ! count (npar=), so bifpy_capi.f90 takes over, silently, the
+    ! responsibility the manual otherwise assigns to a human.
+    !
+    ! IPS_MAP's own reservation (the manual's "IPS=-1,1,2,7" entry:
+    ! "AUTO reserves PAR(11) to store the period...") needs no floor
+    ! here at all: Auto-07p's own INIT2 (auto/src/support.f90,
+    ! vendored, unmodified) already widens AP%NPAR to at least 11 for
+    ! this exact IPS value (IF(ABS(IPS)==1.OR.IPS==2.OR.IPS>=7)) before
+    ! PAR is ever allocated (INIT2 runs before ALLOCATE(PAR(...)) in
+    ! both auto/src/ae.f90 and auto/src/bvp.f90) - setting it again
+    ! here would only duplicate what INIT2 already guarantees, for the
+    ! same reason equilibria (IPS=1), periodic orbits (IPS=2) and
+    ! general BVP with Floquet multipliers (IPS=7) - the other three
+    ! IPS values this same manual entry covers - need no floor here
+    ! either.
+    ! IPS_TIME_INTEGRATION: the manual's own "IPS=-2" entry reserves
+    ! only PAR(14) ("The integration time is stored in PAR(14)"). IPS=-2
+    ! satisfies none of INIT2's own three conditions, so INIT2 provides
+    ! no coverage here at all - without this floor, AUTOTI's own
+    ! unconditional ICP(1)=14 write (auto/src/timeint.f90) would run
+    ! past the end of the PAR array.
     if (settings%ips == IPS_TIME_INTEGRATION) ap%npar = max(ap%npar, 14)
-    ! Same reasoning again, but the reserved range is NDIM-dependent
-    ! here rather than a fixed slot: HomCont (auto/src/homcont.f90)
-    ! reserves PAR(11) for the truncated orbit's own length in time,
-    ! and PAR(12) through PAR(11+NDIM) for the equilibrium's own state
-    ! coordinates (STPNHO's own call, CALL
-    ! EIGHO(AP,1,RR,RI,VT,PAR(12),ICP,PAR,NDM), reads/writes exactly
-    ! this range)
-    ! (settings["iequib"]=0, an equilibrium fixed rather than itself
-    ! continued, the only mode bifpy has been tested against, still
-    ! needs these written by stpnt). ap%npar must be widened to at
-    ! least 11+NDIM regardless of what icu/settings%npar contain, the
-    ! same out-of-bounds-write risk maps/time-integration have.
-    if (settings%ips == IPS_HOMCONT) ap%npar = max(ap%npar, 11 + settings%ndim)
-    ! Same reasoning once more, back to a fixed slot: AUTOOP
-    ! (auto/src/optimization.f90) unconditionally sets ICP(1)=10
-    ! itself - Auto-07p's own reserved slot for the objective
-    ! function's own value (see the manual's "Description of AUTO-
-    ! Constants", PAR reservation table, IPS=5's own entry) - so
-    ! ap%npar must be widened to at least 10 regardless of what
-    ! icu/settings%npar contain, the same out-of-bounds-write risk
-    ! maps/time-integration/HomCont have.
+    ! IPS_HOMCONT: the manual's own "IPS=9" entry reserves PAR(10) (the
+    ! adjoint variational equations), PAR(11) through PAR(11+NDIM-1)
+    ! for a homoclinic orbit's own equilibrium or PAR(11) through
+    ! PAR(11+2*NDIM-1) for a heteroclinic orbit's own two equilibria,
+    ! PAR(20) and higher for branch-switching time intervals/gap
+    ! sizes, and PAR(21) through PAR(36) for test function values.
+    ! IPS=9 does satisfy INIT2's own IPS>=7 condition, so INIT2 alone
+    ! floors NPAR to 11 regardless - but that covers only the first of
+    ! these five reserved ranges, so bifpy must still widen NPAR
+    ! itself to the manual's own full documented maximum (PAR(36), or
+    ! PAR(10+2*NDIM) for a large enough NDIM) to avoid an out-of-bounds
+    ! write into whichever of the other four ranges a given HomCont run
+    ! actually uses.
+    if (settings%ips == IPS_HOMCONT) ap%npar = max(ap%npar, 36, 10 + 2 * settings%ndim)
+    ! IPS_OPTIMIZATION: the manual's own "IPS=5" entry reserves only
+    ! PAR(10) ("The value of the objective functional is stored in
+    ! PAR(10)"). IPS=5 satisfies none of INIT2's own three conditions,
+    ! so INIT2 provides no coverage here either - without this floor,
+    ! AUTOOP's own unconditional ICP(1)=10 write
+    ! (auto/src/optimization.f90) would run past the end of the array.
     if (settings%ips == IPS_OPTIMIZATION) ap%npar = max(ap%npar, 10)
-    ! AUTOOP's own IPS=15 branch reserves a much larger, fixed range
-    ! than IPS=5's own single PAR(10) slot - PAR(10) the objective
-    ! functional's own value, PAR(11) the period, PAR(12) the norm of
-    ! the adjoint variables, PAR(13)/PAR(14) internal optimality
-    ! variables (AUTOOP's own ICP(NFPR+1..+3)=[10,13,14] construction),
-    ! and PAR(21-29)/PAR(31) to monitor the
-    ! optimality functionals associated with up to 9 problem
-    ! parameters and the period (see the manual's own "Description of
-    ! AUTO-Constants" PAR reservation table, IPS=15's own entry - "only
-    ! PAR(1-9) should be used for problem parameters"). ap%npar must be
-    ! widened to at least 31 regardless of what icu/settings%npar
-    ! contain, the same out-of-bounds-write risk every reserved-slot
-    ! problem type above has.
+    ! IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS: the manual's own "IPS=15"
+    ! entry reserves PAR(10) (the objective functional), PAR(11) (the
+    ! period), PAR(12) (the norm of the adjoint variables), PAR(14)/
+    ! PAR(15) (internal optimality variables), and PAR(21-29)/PAR(31)
+    ! (monitoring the optimality functionals of the problem parameters
+    ! and the period) - "only PAR(1-9) should be used for problem
+    ! parameters". IPS=15 does satisfy INIT2's own IPS>=7 condition, so
+    ! INIT2 alone floors NPAR to 11 regardless - but that covers only
+    ! three of these six reserved slots/ranges, so bifpy must still
+    ! widen NPAR itself to the manual's own full documented maximum,
+    ! PAR(31).
     if (settings%ips == IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS) ap%npar = max(ap%npar, 31)
-    ! Different again: FNWS (auto/src/parabolic.f90), the equation
-    ! generator for IPS_PARABOLIC_WAVES, reads PAR(10) (the travelling
-    ! wave's own speed) and PAR(15) through PAR(14+NDIM) (one diffusion
-    ! coefficient per state variable, per FNWS's own PAR(14+I) divisor
-    ! terms) unconditionally - unlike every
-    ! floor above, AUTOPE never forces any of these into icp itself
-    ! (a model may leave the wave speed fixed rather than continuing
-    ! it), but the PAR slots still have to exist for FNWS to safely
-    ! read/write them regardless of whether they are ever free. Uses
-    ! settings%ndim, not AP%NDIM, deliberately: this runs before
-    ! AUTOPE doubles AP%NDIM internally to build the extended
-    ! (u, du/dxi) travelling-wave state, so settings%ndim here is
-    ! still the model's own true, undoubled dimension - the same one
-    ! FNWS's own local "NDM=AP%NDM/2" recovers before indexing PAR.
-    ! The same floor covers every other parabolic-PDE sub-mode too:
-    ! FNSP/FNPE (auto/src/parabolic.f90) read PAR(11) (the spatial
-    ! domain's own length) and the same PAR(15..14+NDIM) diffusion
-    ! range unconditionally; FNPE additionally reads PAR(12) (the
-    ! previous time step) and PAR(14) (the current time, via ICP(1),
-    ! forced by AUTOPE itself for IPS=14/16 - Auto-07p's own reserved
-    ! slot for a genuinely different purpose than
-    ! IPS_TIME_INTEGRATION's own use of it, a real footgun worth
-    ! knowing about if the two problem types were ever combined
-    ! carelessly) - all comfortably below 14+NDIM for any NDIM>=1.
+    ! IPS_PARABOLIC_WAVES/WAVE_TRAIN/TIME_EVOLUTION(_PERIODIC)/
+    ! STATIONARY_STATE (IPS=11,12,14,16,17): the manual's own entries
+    ! for each of these five reserve PAR(10) (wave speed, IPS=11/12),
+    ! PAR(11) (period), PAR(12) (previous time step, IPS=14/16),
+    ! PAR(14) (current time, IPS=14/16), and PAR(15) through
+    ! PAR(14+NDIM) (one diffusion coefficient per state variable, every
+    ! one of the five). All five IPS values satisfy INIT2's own
+    ! IPS>=7 condition, so INIT2 alone floors NPAR to 11 regardless -
+    ! but the diffusion range alone already exceeds that for any
+    ! NDIM>=1, so bifpy must still widen NPAR itself to the manual's
+    ! own full documented maximum, PAR(14+NDIM). Uses settings%ndim,
+    ! not AP%NDIM, deliberately: this runs before AUTOPE doubles
+    ! AP%NDIM internally to build the extended (u, du/dxi)
+    ! travelling-wave state, so settings%ndim here is still the
+    ! model's own true, undoubled dimension - the same one FNWS's own
+    ! local "NDM=AP%NDM/2" recovers before indexing PAR.
     if (settings%ips == IPS_PARABOLIC_WAVES .or. settings%ips == IPS_PARABOLIC_WAVE_TRAIN .or. &
         settings%ips == IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC .or. &
         settings%ips == IPS_PARABOLIC_TIME_EVOLUTION .or. &
