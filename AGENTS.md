@@ -81,6 +81,33 @@ real Auto-07p, not a from-scratch reinterpretation of it. Concretely:
   overlap in the implementation (concatenating flattened entries before
   a shared ctypes/Fortran boundary), not by omitting the parameter from
   the public API.
+- **"Literal port compatibility" means matching AUTO-constant *values*,
+  not the `run`/`restart` *call signature*.** Real Auto-07p's own
+  Python front end (`python/auto/AUTOCommands.py`) is a generic,
+  file-and-`**kw`-driven pair (`load`/`run`, the latter aliased
+  `r`/`rn`) with no separate `restart` at all (restarting is just
+  calling `run` again with a previous solution and `ISW`/`IRS` set) and
+  no concept of an in-memory Python equation callable - `FUNC`/`STPNT`
+  are always a compiled `.f90`/`.f`/`.c` file, never a Python function.
+  bifpy's `run`/`restart` signature, and `func`/`stpnt`/`bcnd`/`icnd`/
+  `fopt` as first-class Python callables, are bifpy's own deliberately
+  different design - there is no equivalent to port from, and no
+  requirement that a real Auto-07p Python call translate verbatim.
+  What *should* translate near-verbatim is the value of an individual
+  AUTO-constant: `uzr={1: 2.5, 4: [0.0, 1.0]}`, `stop=['HB3']`, and
+  most `settings` keys are already written to accept the same value a
+  real `c.*` file would (`c.*` files are themselves Python dict-literal
+  syntax). Within that constraint, still design `bifpy.auto`'s own API
+  to stay as close to Auto-07p as the differing calling convention
+  allows, and use a concrete, checkable test of this while designing
+  or reviewing any part of the API: can a real Auto-07p demo's own
+  `c.*` settings be translated into a `bifpy.auto` call with minimal
+  effort (see `examples/auto/`'s own "direct port" examples, each
+  cross-checked digit-for-digit against the real demo)? A real gap
+  remains here worth being aware of: real Auto-07p demos often address
+  parameters/state by name (`unames`/`parnames` in `c.*`, e.g.
+  `ICP=['beta']`), which bifpy cannot do at all yet - see `docs/TODO.md`
+  Task #98.
 
 ## Repository Layout
 
@@ -349,6 +376,30 @@ scientific Python ecosystem.
 
 ## Recipe: Adding a New AUTO-constant/Setting to `bifpy.auto`
 
+**First, decide where the new setting lives: a `settings` dict key, or
+its own dedicated keyword argument on `run`/`restart`?** The answer
+depends only on the shape of the value being added - never on whether
+it happens to have a convenient default - checked against every field
+that exists today and followed with zero exceptions:
+
+- **A single, fixed-size scalar** (an int or a double, e.g. `npar`,
+  `nmx`, `mxbf`) is *always* a `settings` dict key - step 1 below.
+- **Variable-length data** (a dict or list of unknown size, e.g. `uzr`,
+  `stop`, `uzstop`, `thl`, `thu`, `ifixed`, `ipsi`, `icu`) or **an
+  actual Python callable** (`func`, `stpnt`, `bcnd`, `icnd`, `fopt`,
+  `pvls`, the `*_jac` callbacks) is *always* its own dedicated
+  parameter - it cannot physically be a fixed-size struct field at all.
+
+Do not pull a plain scalar out of `settings` into its own parameter
+just because it happens to have a sensible default (a real, rejected
+proposal for `mxbf`) - that parameter would not actually live inside
+the `settings` dict a caller passes, which is a caller-visible
+inconsistency, not a convenience. If the ergonomics of a large
+`settings` dict (many fields, no enforced validation of missing ones)
+ever need improving, that is a separate, deliberate API-design
+decision to make explicitly (see `docs/TODO.md`'s open task on this),
+not something to solve ad hoc by exempting one field at a time.
+
 1. Add the field to `bifpy_settings` (the Fortran `bind(c)` type,
    `auto/capi/bifpy_capi.f90`) and the matching `BifpySettings` ctypes
    struct (`src/bifpy/auto/_capi.py`) - same name, same order, ints
@@ -379,3 +430,15 @@ scientific Python ecosystem.
    bitten this project once (`ISW=3`'s own auto-appended "b" parameter
    for a generic branch-point-of-BVP locus) and cost a `valgrind`
    session to find.
+7. Before assuming the new setting's effect is confined to one problem
+   type (e.g. by which vendored source file reads the underlying
+   `AUTO_CONSTANTS`/`AUTOPARAMETERS` field), check every call site of
+   the driver that reads it, not just the manual's own prose
+   description - `MXBF`'s own "effective for algebraic problems only"
+   phrasing turned out to also cover maps, time integration,
+   optimization, and parabolic waves, since all of them call the same
+   shared `AUTOAE` driver that reads it. A settings-dict field change
+   scoped too narrowly (e.g. only updating some existing settings-dict-
+   building test/example files) can pass its own targeted tests while
+   still failing others - run the full test suite, not just the files
+   believed relevant, before concluding the scope is right.
