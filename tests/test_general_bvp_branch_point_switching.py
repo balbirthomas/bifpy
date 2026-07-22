@@ -3,7 +3,7 @@ a general BVP (doc/auto.tex's own sec:ISW: "If IRS is the label of a
 branch point... then branch switching will be done... For examples see
 Run 2 and Run 3 of demo bvp, where branch switching is done at a
 transcritical branch point") - a different, simpler capability than
-locus continuation (tests/test_general_bvp_branch_point_restart_continuation.py's
+locus continuation (tests/test_general_bvp_branch_point_restart.py's
 own ISW=2 case, tests/test_general_bvp_generic_branch_point_locus.py's
 own ISW=3 case): switching *onto* the other family emanating from the
 branch point, not tracing how the branch point itself moves in a
@@ -44,7 +44,7 @@ point along the switched branch:
 
 Unlike the ISW=2/3 locus-continuation cases, this needed no
 "generating starting data" two-call pattern - a single
-restart_continuation call, with isw=-1, switches directly onto the
+restart call, with isw=-1, switches directly onto the
 bifurcating branch and continues it, matching the real demo's own
 single-call `load(bp, ISW=-1, ...)` usage exactly. No new bifpy code
 was needed either - this capability already worked correctly the first
@@ -91,7 +91,7 @@ def _bvp_settings():
 
 
 def test_branch_points_found_at_the_exact_closed_form_eigenvalues():
-    result = auto.run_continuation(
+    result = auto.run(
         _bvp_func, _bvp_stpnt, _bvp_settings(), icu=[1, 2], bcnd=_bvp_bcnd, icnd=_bvp_icnd,
     )
     branch_points = [
@@ -105,7 +105,7 @@ def test_branch_points_found_at_the_exact_closed_form_eigenvalues():
 
 
 def test_branch_switching_matches_real_auto07p():
-    result = auto.run_continuation(
+    result = auto.run(
         _bvp_func, _bvp_stpnt, _bvp_settings(), icu=[1, 2], bcnd=_bvp_bcnd, icnd=_bvp_icnd,
     )
     bp1 = next(
@@ -113,7 +113,7 @@ def test_branch_switching_matches_real_auto07p():
     )
     assert math.isclose(bp1.parameters[0], 1.0, rel_tol=1e-5)
 
-    switched = auto.restart_continuation(
+    switched = auto.restart(
         _bvp_func, _bvp_settings(), icu=[1, 2], restart_point=bp1, bcnd=_bvp_bcnd, icnd=_bvp_icnd,
         isw=-1, uzr={2: [3.0, 6.0, 9.0]},
     )

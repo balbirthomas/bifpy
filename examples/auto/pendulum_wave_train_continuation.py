@@ -122,7 +122,7 @@ def main():
     )
 
     icu = [1, auto.WAVE_TRAIN_WAVELENGTH_INDEX]
-    result = auto.run_continuation(sine_reaction, starting_point, settings, icu=icu)
+    result = auto.run(sine_reaction, starting_point, settings, icu=icu)
 
     points = result.branches[0].points
     print(f"Computed {len(points)} points along the wave train's own family.")

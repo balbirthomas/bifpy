@@ -89,7 +89,7 @@ def main():
         epsl=1e-6, epsu=1e-6, epss=1e-4,  # convergence tolerances
     )
 
-    result = auto.run_continuation(
+    result = auto.run(
         equation, starting_point, settings, icu=[auto.TIME_INDEX],
     )
 

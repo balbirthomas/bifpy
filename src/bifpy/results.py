@@ -9,16 +9,16 @@ step (an ordinary point, or something special such as a bifurcation);
 SolutionPoint holds everything about one such point, including,
 where available, its Tangent (the direction the solution curve was
 heading in there, used to restart a continuation from that point -
-see bifpy.auto._process.restart_continuation); SolutionBranch groups all
+see bifpy.auto._process.restart); SolutionBranch groups all
 the points from one continuous solution family; and ContinuationResult
 is everything bifpy parsed from a single continuation run.
 
 A user of bifpy does not construct any of these directly - they are
 returned by functions that run a continuation (see
-bifpy.auto._process.run_continuation). A typical way to use the result of
+bifpy.auto._process.run). A typical way to use the result of
 one of those functions looks like this:
 
-    result = run_continuation(...)
+    result = run(...)
     branch = result.branches[0]
     for point in branch.points:
         print(point.parameters[0], point.state[0], point.point_type)
@@ -222,7 +222,7 @@ class PeriodicOrbitTangent:
     arclength, of the corresponding entry of PeriodicOrbit.state.
 
     This is what a restart continuation (see
-    bifpy.auto._process.restart_continuation) uses to resume computing
+    bifpy.auto._process.restart) uses to resume computing
     exactly where a previous periodic-orbit run left off. Unlike the
     algebraic/equilibrium case, this data is not optional for a
     correct restart: Auto-07p's own extended-system setup for
@@ -239,7 +239,7 @@ class PeriodicOrbitTangent:
     """Which of the model's parameters were free (being continued) in
     the run that computed this tangent, as 1-based indices - the same
     convention as Tangent.active_parameters and the icu argument to
-    bifpy.auto._process.run_continuation. parameters below has one value
+    bifpy.auto._process.run. parameters below has one value
     per entry here, in the same order."""
 
     parameters: tuple[float, ...]
@@ -328,7 +328,7 @@ class PeriodicOrbit:
     every interval (len(normalized_time) == mesh_interval_count *
     collocation_points_per_interval + 1). Auto-07p can adapt this
     (and where the intervals fall) as a continuation progresses (see
-    the iad setting to bifpy.auto._process.run_continuation), so this can
+    the iad setting to bifpy.auto._process.run), so this can
     differ between points on the same branch, not just between runs."""
 
     collocation_points_per_interval: int
@@ -341,7 +341,7 @@ class PeriodicOrbit:
     """The tangent vector to the family of periodic orbits at this
     orbit - see PeriodicOrbitTangent for what this means and why it
     is useful (in particular, for restarting a continuation from this
-    exact point - see bifpy.auto._process.restart_continuation). None
+    exact point - see bifpy.auto._process.restart). None
     unless bifpy asked Auto-07p to write this data and it was present
     - true for every PeriodicOrbit bifpy itself produces today, since
     it always does."""
@@ -357,7 +357,7 @@ class HomoclinicOrbitTangent:
     field, only the problem type differs).
 
     This is what a restart continuation (see
-    bifpy.auto._process.restart_continuation) uses to resume computing
+    bifpy.auto._process.restart) uses to resume computing
     exactly where a previous HomCont run left off - not optional for a
     correct restart, the same way PeriodicOrbitTangent is not.
 
@@ -369,7 +369,7 @@ class HomoclinicOrbitTangent:
     """Which of the model's parameters were free (being continued) in
     the run that computed this tangent, as 1-based indices - the same
     convention as Tangent.active_parameters and the icu argument to
-    bifpy.auto._process.run_continuation. parameters below has one value
+    bifpy.auto._process.run. parameters below has one value
     per entry here, in the same order."""
 
     parameters: tuple[float, ...]
@@ -469,7 +469,7 @@ class HomoclinicOrbit:
     orbits at this orbit - see HomoclinicOrbitTangent for what this
     means and why it is useful (in particular, for restarting a
     continuation from this exact point - see
-    bifpy.auto._process.restart_continuation). None unless bifpy asked
+    bifpy.auto._process.restart). None unless bifpy asked
     Auto-07p to write this data and it was present - true for every
     HomoclinicOrbit bifpy itself produces today, since it always
     does."""
@@ -488,7 +488,7 @@ class OptimalityOrbitTangent:
     state OptimalityOrbit.state has, see its own docstring - differ).
 
     This is what a restart continuation (see
-    bifpy.auto._process.restart_continuation) uses to resume computing
+    bifpy.auto._process.restart) uses to resume computing
     exactly where a previous optimization-of-periodic-solutions run
     left off - not optional for a correct restart, the same way
     PeriodicOrbitTangent is not. In particular, this is what makes
@@ -508,7 +508,7 @@ class OptimalityOrbitTangent:
     """Which of the model's parameters were free (being continued) in
     the run that computed this tangent, as 1-based indices - the same
     convention as Tangent.active_parameters and the icu argument to
-    bifpy.auto._process.run_continuation. parameters below has one value
+    bifpy.auto._process.run. parameters below has one value
     per entry here, in the same order."""
 
     parameters: tuple[float, ...]
@@ -606,7 +606,7 @@ class OptimalityOrbit:
     pairs at this orbit - see OptimalityOrbitTangent for what this
     means and why it is useful (in particular, for restarting a
     continuation from this exact point - see
-    bifpy.auto._process.restart_continuation). None unless bifpy asked
+    bifpy.auto._process.restart). None unless bifpy asked
     Auto-07p to write this data and it was present - true for every
     OptimalityOrbit bifpy itself produces today, since it always
     does."""
@@ -623,7 +623,7 @@ class BoundaryValueSolutionTangent:
     shape and meaning, field for field, only the problem type differs).
 
     This is what a restart continuation (see
-    bifpy.auto._process.restart_continuation) uses to resume computing
+    bifpy.auto._process.restart) uses to resume computing
     exactly where a previous general-BVP run left off - not optional
     for a correct restart, the same way PeriodicOrbitTangent is not.
 
@@ -636,7 +636,7 @@ class BoundaryValueSolutionTangent:
     """Which of the model's parameters were free (being continued) in
     the run that computed this tangent, as 1-based indices - the same
     convention as Tangent.active_parameters and the icu argument to
-    bifpy.auto._process.run_continuation. parameters below has one value
+    bifpy.auto._process.run. parameters below has one value
     per entry here, in the same order."""
 
     parameters: tuple[float, ...]
@@ -759,7 +759,7 @@ class Tangent:
     quantities UDOT (the state's derivative) and RLDOT (the active
     parameters' derivative).
 
-    A restart continuation (see bifpy.auto._process.restart_continuation)
+    A restart continuation (see bifpy.auto._process.restart)
     uses this to resume computing exactly where a previous run left
     off - which is why every labeled point from an algebraic or
     equilibrium continuation carries one (see SolutionPoint.tangent).
@@ -775,10 +775,10 @@ class Tangent:
     active_parameters: tuple[int, ...]
     """Which of the model's parameters were free (being continued) in
     the run that computed this tangent, as 1-based indices - the same
-    convention as the icu argument to bifpy.auto._process.run_continuation.
+    convention as the icu argument to bifpy.auto._process.run.
     parameters below has one value per entry here, in the same order.
     This is not necessarily the same set of parameters a later
-    bifpy.auto._process.restart_continuation call is asked to use - see its
+    bifpy.auto._process.restart call is asked to use - see its
     icu argument."""
 
     parameters: tuple[float, ...]
@@ -854,8 +854,8 @@ class SolutionPoint:
     """The values of the parameters actually being continued at this
     point, as a 0-indexed tuple of numbers: parameters[0] is the value
     of the first parameter being continued, and so on. Has one entry
-    per entry in icu (the argument to bifpy.auto._process.run_continuation
-    or restart_continuation), not necessarily one entry per parameter
+    per entry in icu (the argument to bifpy.auto._process.run
+    or restart), not necessarily one entry per parameter
     the model itself has - see all_parameters below for every one of
     the model's parameter values, including ones held fixed throughout
     this run."""
@@ -943,7 +943,7 @@ class SolutionPoint:
     Auto-07p computed it while finding this point - see Tangent for
     what this means and why it is useful (in particular, for
     restarting a continuation from this exact point - see
-    bifpy.auto._process.restart_continuation). Populated for every labeled
+    bifpy.auto._process.restart). Populated for every labeled
     point (see is_labeled) of an algebraic or equilibrium continuation;
     None for unlabeled points, and for every point of a periodic
     orbit continuation - a periodic orbit's own tangent lives on
@@ -960,7 +960,7 @@ class SolutionPoint:
     algebraic system in just one of its two parameters, this holds
     both values, while parameters holds only the one being varied.
 
-    This is what bifpy.auto._process.restart_continuation uses to recover
+    This is what bifpy.auto._process.restart uses to recover
     the value of a parameter that was held fixed throughout the run
     that found this point, since such a value would otherwise be lost
     (parameters alone would not include it, and nothing else records
@@ -975,7 +975,7 @@ class SolutionPoint:
     whole SolutionPoint).
 
     Can have more entries than the model itself declares (settings
-    ["npar"] passed to run_continuation). Auto-07p reserves parameter
+    ["npar"] passed to run). Auto-07p reserves parameter
     index 11 (the same slot a periodic orbit's own period occupies -
     see PERIOD_INDEX) for any problem type where a
     Hopf bifurcation is possible or a period is otherwise meaningful
@@ -992,7 +992,7 @@ class SolutionPoint:
     the small-amplitude periodic orbit branching off it is already
     available, ready to seed a continuation of that periodic orbit -
     see bifpy.auto._capi.ISW_HOPF_TO_PERIODIC_ORBIT and
-    bifpy.auto._process.restart_continuation for exactly this, using this
+    bifpy.auto._process.restart for exactly this, using this
     field directly. For an algebraic system (IPS_ALGEBRAIC_SYSTEM),
     which has no associated dynamics or period, this reservation never
     happens - all_parameters there always has exactly as many entries
@@ -1011,7 +1011,7 @@ class SolutionPoint:
 
     isw: int | None = None
     """Auto-07p's own ISW for the run that computed this point (as
-    opposed to bifpy.auto._process.restart_continuation's own isw
+    opposed to bifpy.auto._process.restart's own isw
     argument, which selects the mode for a new, about-to-start run -
     this field instead reports what a *previous* run already used to
     produce this point). Populated under exactly the same conditions
@@ -1085,7 +1085,7 @@ class SolutionPoint:
     this exact count to know where a restart file's regular parameters
     end and its internal ones begin, so a wrong value there corrupts
     memory rather than merely producing a wrong answer -
-    bifpy.auto._process.restart_continuation always writes this field's
+    bifpy.auto._process.restart always writes this field's
     real, parsed value back out rather than assuming 0. Populated
     under exactly the same conditions as all_parameters above; 0 for
     an ordinary point not part of such a locus continuation."""
@@ -1102,7 +1102,7 @@ class SolutionPoint:
     ips: int | None = None
     """Auto-07p's own IPS for the run that computed this point - not
     necessarily identical to whatever settings["ips"] a later
-    bifpy.auto._process.restart_continuation call happens to pass (for
+    bifpy.auto._process.restart call happens to pass (for
     example, a Hopf branch switch already has this codebase's own
     source_ips differing from the target run's settings["ips"]
     elsewhere in _process.py). Populated under exactly the same
@@ -1138,7 +1138,7 @@ class SolutionPoint:
     is what lets you see, and independently verify, the numbers
     yourself.
 
-    Populated only when settings["iid"] (see bifpy.auto._process.run_continuation)
+    Populated only when settings["iid"] (see bifpy.auto._process.run)
     is at least 1, for every point of an algebraic or equilibrium
     continuation Auto-07p reports this for (see
     bifpy.auto._capi.BifpySettings.iid) - not just labeled ones, unlike
@@ -1234,7 +1234,7 @@ class ContinuationResult:
 
     A ContinuationResult is not usually constructed directly - it is
     returned by functions that run a continuation (see
-    bifpy.auto._process.run_continuation).
+    bifpy.auto._process.run).
     """
 
     branches: tuple[SolutionBranch, ...]
@@ -1248,7 +1248,7 @@ class ContinuationResult:
     """The path to the temporary directory holding this run's raw
     Auto-07p output files (fort.7, fort.8, fort.9, stdout.txt, and, for
     a restart, fort.3), if it was kept - see
-    bifpy.auto._process.run_continuation/restart_continuation's own
+    bifpy.auto._process.run/restart's own
     keep_output parameter. None (the default) unless the caller passed
     keep_output=True, in which case bifpy leaves the directory in
     place instead of deleting it once this result has been parsed, so

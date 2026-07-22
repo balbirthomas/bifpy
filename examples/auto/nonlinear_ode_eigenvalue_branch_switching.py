@@ -136,7 +136,7 @@ def main():
     )
 
     print("Run 1: continuing the trivial solution in p1 (p2 pinned at 0 by the integral constraint)...")
-    result = auto.run_continuation(
+    result = auto.run(
         eigenvalue_problem, starting_point, settings, icu=[1, 2],
         bcnd=boundary_conditions, icnd=integral_constraint, uzstop={1: [0.0, 5.5]},
     )
@@ -152,7 +152,7 @@ def main():
     switch_settings = dict(settings, dsmax=10.0)
     for n, branch_point in enumerate(branch_points, start=1):
         for ds, direction in [(0.2, "increasing p2"), (-0.2, "decreasing p2")]:
-            switched = auto.restart_continuation(
+            switched = auto.restart(
                 eigenvalue_problem, dict(switch_settings, ds=ds), icu=[1, 2],
                 restart_point=branch_point, bcnd=boundary_conditions, icnd=integral_constraint,
                 isw=-1, uzr=_UZR, uzstop=_UZSTOP,

@@ -1,7 +1,7 @@
 """Continuing a homoclinic orbit to a saddle-node equilibrium with
 bifpy's Auto Python API (bifpy.auto) - a direct port of Auto-07p's own
 "mtn" demo's first run (M. Scheffer's predator-prey model), the first
-bifpy example to use run_continuation's own dat= parameter.
+bifpy example to use run's own dat= parameter.
 
 Unlike saddle_homoclinic_orbit_continuation.py's own ordinary saddle
 homoclinic orbit (settings["iequib"]=0, an explicit closed-form guess
@@ -44,7 +44,7 @@ tests/test_dat_input_saddle_node_homoclinic.py for the full cross-check)
 is a genuine, non-trivial check that dat= is working correctly.
 
 mtn.dat lives in examples/auto/data/, read-only (chmod 444) - this
-example only ever opens it for reading (run_continuation's own dat=
+example only ever opens it for reading (run's own dat=
 handling copies its bytes into a fresh temporary directory; the
 original is never touched).
 
@@ -86,7 +86,7 @@ def starting_point(state, parameters, normalized_time):
     """Sets the model's own parameter values, matching demos/mtn/mtn.f90's
     own STPNT exactly - note it never sets state either, in the real
     demo: mtn.dat supplies the whole orbit's own shape, via
-    run_continuation's own dat= parameter (see main() below), not this
+    run's own dat= parameter (see main() below), not this
     function. Also sets parameters[10] (Auto-07p's reserved slot for
     the truncated orbit's own length in time - see
     bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX) and parameters[11:13]
@@ -137,7 +137,7 @@ def main():
     # c.mtn.1 ICP exactly.
     icu = [1, 2, 35, 36]
 
-    result = auto.run_continuation(
+    result = auto.run(
         equation, starting_point, settings, icu=icu,
         uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
         dat=_MTN_DAT_PATH,

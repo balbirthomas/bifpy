@@ -104,7 +104,7 @@ def main():
         epsl=1e-7, epsu=1e-7, epss=1e-4,  # convergence tolerances
     )
 
-    result = auto.run_continuation(
+    result = auto.run(
         bratu_equation, starting_point, settings, icu=[1], bcnd=boundary_conditions,
     )
 

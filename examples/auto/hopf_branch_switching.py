@@ -92,7 +92,7 @@ def main():
     )
 
     print("Continuing the equilibrium in p to find a Hopf bifurcation...")
-    result = auto.run_continuation(equation, starting_point, equilibrium_settings, icu=[1])
+    result = auto.run(equation, starting_point, equilibrium_settings, icu=[1])
 
     hopf = next(
         point
@@ -107,7 +107,7 @@ def main():
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
     periodic_orbit_settings["nicu"] = 2  # p and the period are now both free
     icu = [1, auto.PERIOD_INDEX]
-    orbits = auto.restart_continuation(
+    orbits = auto.restart(
         equation, periodic_orbit_settings, icu=icu,
         restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
     )

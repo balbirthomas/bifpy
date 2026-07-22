@@ -2,16 +2,16 @@
 from-scratch (never copied) Auto-07p restart record via
 bifpy.auto._parsing.write_restart_record, the bind(c) shim's bifpy_restart
 subroutine (auto/capi/bifpy_capi.f90) driving Auto-07p's own IRS
-restart mechanism, and bifpy.auto.restart_continuation tying it
+restart mechanism, and bifpy.auto.restart tying it
 together - continuing the *locus* of a special point in two
 parameters, rather than a plain solution branch in one.
 
 Four models. The first three cover continuing the *locus* of a
-special point, one per problem type restart_continuation supports; the
+special point, one per problem type restart supports; the
 fourth covers a second, genuinely different use of restart
 continuation - branch-switching from a Hopf bifurcation directly onto
 the periodic orbits bifurcating from it, rather than continuing a
-locus at all (see bifpy.auto.restart_continuation's docstring for
+locus at all (see bifpy.auto.restart's docstring for
 the distinction).
 
 - The textbook cusp normal form (algebraic continuation, IPS=0):
@@ -113,9 +113,9 @@ def _predicted_fold_mu(lam):
     return (2 / (3 * math.sqrt(3))) * lam ** 1.5
 
 
-def test_restart_continuation_traces_the_cusp_fold_locus():
+def test_restart_traces_the_cusp_fold_locus():
     settings = _default_settings()
-    result = auto.run_continuation(_func, _stpnt, settings, icu=[1])
+    result = auto.run(_func, _stpnt, settings, icu=[1])
 
     fold = next(
         point
@@ -131,7 +131,7 @@ def test_restart_continuation_traces_the_cusp_fold_locus():
     restart_settings["nicu"] = 2
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _func, restart_settings, icu=[1, 2], restart_point=fold,
     )
 
@@ -204,9 +204,9 @@ def _predicted_hopf_b(a):
     return 1 + a ** 2
 
 
-def test_restart_continuation_traces_the_brusselator_hopf_locus():
+def test_restart_traces_the_brusselator_hopf_locus():
     settings = _brusselator_settings()
-    result = auto.run_continuation(_brusselator_func, _brusselator_stpnt, settings, icu=[2])
+    result = auto.run(_brusselator_func, _brusselator_stpnt, settings, icu=[2])
 
     hopf = next(
         point
@@ -235,7 +235,7 @@ def test_restart_continuation_traces_the_brusselator_hopf_locus():
     # icu's first entry is still b (icu[0] must be the parameter the
     # original run continued in - see the Auto-07p manual's "Free
     # Parameters" chapter); a is the newly-freed second parameter.
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _brusselator_func, restart_settings, icu=[2, 1], restart_point=hopf,
     )
 
@@ -298,10 +298,10 @@ def _predicted_fold_of_orbits_mu(a):
     return -a ** 2 / 4
 
 
-def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
+def test_restart_traces_the_bautin_fold_of_orbits_locus():
     settings = _bautin_settings()
     icu = [1, auto.PERIOD_INDEX]
-    result = auto.run_continuation(_bautin_func, _bautin_stpnt, settings, icu=icu)
+    result = auto.run(_bautin_func, _bautin_stpnt, settings, icu=icu)
 
     fold = next(
         point
@@ -324,8 +324,8 @@ def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
     # Stage 1: Auto-07p's own extended-system setup for a fresh restart
     # at a plain fold of periodic orbits only produces a short
     # "generating starting data" sub-run, not the locus itself - see
-    # bifpy.auto.restart_continuation's own docstring for why.
-    generated = auto.restart_continuation(
+    # bifpy.auto.restart's own docstring for why.
+    generated = auto.restart(
         _bautin_func, restart_settings, icu=icu2, restart_point=fold,
     )
     assert len(generated.branches) == 1
@@ -337,7 +337,7 @@ def test_restart_continuation_traces_the_bautin_fold_of_orbits_locus():
 
     # Stage 2: restarting *again*, from stage 1's own output, traces
     # the real locus.
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _bautin_func, restart_settings, icu=icu2, restart_point=starting_point,
     )
 
@@ -394,9 +394,9 @@ def _hopf_normal_form_equilibrium_settings():
     )
 
 
-def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
+def test_restart_switches_from_hopf_point_to_periodic_orbits():
     equilibrium_settings = _hopf_normal_form_equilibrium_settings()
-    equilibrium_result = auto.run_continuation(
+    equilibrium_result = auto.run(
         _hopf_normal_form_func, _hopf_normal_form_stpnt, equilibrium_settings, icu=[1],
     )
 
@@ -420,7 +420,7 @@ def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
     periodic_orbit_settings["rl1"] = 1.0
     icu = [1, auto.PERIOD_INDEX]
 
-    orbits = auto.restart_continuation(
+    orbits = auto.restart(
         _hopf_normal_form_func, periodic_orbit_settings, icu=icu,
         restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
     )
@@ -436,7 +436,7 @@ def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
         # both should be sqrt(p), the exact radius of the circular
         # orbit, for every p. The branch-switch's own starting point is
         # the equilibrium itself (radius 0, p essentially 0 - see
-        # bifpy.auto.restart_continuation's docstring on
+        # bifpy.auto.restart's docstring on
         # ISW_HOPF_TO_PERIODIC_ORBIT: Auto-07p's own STHOPF starts the
         # orbit exactly at the equilibrium and grows it from there), so
         # only check the radius once p is far enough from 0 for
@@ -457,7 +457,7 @@ def test_restart_continuation_switches_from_hopf_point_to_periodic_orbits():
                 assert math.isclose(x ** 2 + y ** 2, p, abs_tol=1e-3)
 
 
-def test_restart_continuation_rejects_unsupported_ips():
+def test_restart_rejects_unsupported_ips():
     settings = _default_settings()
     settings["ips"] = 999  # not a problem type bifpy implements at all
 
@@ -467,7 +467,7 @@ def test_restart_continuation_rejects_unsupported_ips():
         solution_measure=0.0,
     )
 
-    with pytest.raises(ValueError, match="not a problem type restart_continuation"):
-        auto.restart_continuation(
+    with pytest.raises(ValueError, match="not a problem type restart"):
+        auto.restart(
             _func, settings, icu=[1, 2], restart_point=fake_point,
         )

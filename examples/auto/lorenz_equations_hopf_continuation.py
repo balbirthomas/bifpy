@@ -58,7 +58,7 @@ separately below (matching the real demo's own two branch-switch
 runs, one per wing).
 
 Branch-switching onto the periodic orbits bifurcating from each Hopf
-point (the same restart_continuation/ISW_HOPF_TO_PERIODIC_ORBIT
+point (the same restart/ISW_HOPF_TO_PERIODIC_ORBIT
 technique hopf_branch_switching.py already establishes) reveals one of
 the Lorenz system's own most famous features: continued towards
 *decreasing* rho, the bifurcating periodic orbit's own period grows
@@ -139,7 +139,7 @@ def main():
     )
 
     print("Continuing the trivial equilibrium in rho...")
-    result = auto.run_continuation(
+    result = auto.run(
         lorenz_equations, starting_point, equilibrium_settings, icu=[1], uzstop={1: 30.0},
     )
 
@@ -179,7 +179,7 @@ def main():
 
     for index, hopf in enumerate(hopf_points, start=1):
         print(f"Branch-switching onto the periodic orbits bifurcating from wing {index}'s own Hopf point...")
-        orbits = auto.restart_continuation(
+        orbits = auto.restart(
             lorenz_equations, periodic_orbit_settings, icu=icu,
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
         )

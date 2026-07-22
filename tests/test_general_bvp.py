@@ -64,7 +64,7 @@ def _bratu_settings():
 
 
 def test_fold_found_at_the_known_critical_lambda():
-    result = auto.run_continuation(
+    result = auto.run(
         _bratu_func, _bratu_stpnt, _bratu_settings(), icu=[1], bcnd=_bratu_bcnd,
     )
     branch = result.branches[0]
@@ -80,7 +80,7 @@ def test_fold_found_at_the_known_critical_lambda():
 
 
 def test_two_solution_branches_bracket_the_fold():
-    result = auto.run_continuation(
+    result = auto.run(
         _bratu_func, _bratu_stpnt, _bratu_settings(), icu=[1], bcnd=_bratu_bcnd,
     )
     branch = result.branches[0]

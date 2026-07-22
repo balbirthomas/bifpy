@@ -124,7 +124,7 @@ def _saddle_homoclinic_settings():
 
 
 def test_orbit_and_adjoint_match_closed_form_at_every_mesh_point():
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
@@ -153,7 +153,7 @@ def test_adjoint_forcing_parameter_converges_to_zero():
     # exactly 0 for this model, confirming the closed-form derivation
     # (the homogeneous adjoint solution above already satisfies the
     # boundary conditions with no forcing needed).
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )

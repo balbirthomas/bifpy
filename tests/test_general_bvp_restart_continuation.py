@@ -1,19 +1,19 @@
-"""End-to-end test of restart_continuation for a general boundary
+"""End-to-end test of restart for a general boundary
 value problem (IPS_GENERAL_BVP, IPS=4) - continuing the *locus* of a
 fold in two parameters, the same idea already verified for algebraic,
 equilibrium and periodic-orbit continuations in
-tests/test_restart_continuation.py, now extended to general BVP.
+tests/test_restart.py, now extended to general BVP.
 
 This did not work out of the box, and needed two real, distinct fixes
 along the way (both in bifpy.auto._process/_parsing, not in this test's own
 model):
 
-  - restart_continuation itself never exposed bcnd/icnd/fopt-style
+  - restart itself never exposed bcnd/icnd/fopt-style
     callback arguments at all before this - general BVP's own restart
     needed bcnd specifically (a restarted run re-evaluates the same
     boundary conditions the original run did; there is nothing for
     bifpy to remember them from), so bcnd/icnd were added to
-    restart_continuation's own signature (fopt was already added for
+    restart's own signature (fopt was already added for
     IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own restart-only support).
   - bifpy.auto._parsing.parse_fort8_periodic_orbits could not be reused
     as-is for a general BVP's own fort.8 (in the identical WRTBV8
@@ -53,7 +53,7 @@ checked directly against Auto-07p's own computed locus below, not
 just asserted from the derivation.
 
 Restarting fresh from a plain FOLD point needs the same "generating
-starting data" two-call pattern tests/test_restart_continuation.py's
+starting data" two-call pattern tests/test_restart.py's
 own periodic-orbit locus test already documents - not specific to
 periodic orbits: it is a property of Auto-07p's own extended-system
 machinery in general (auto/src/toolboxbv.f90's own INITBVP: ITP==5
@@ -107,9 +107,9 @@ def _predicted_length(lam):
     return math.sqrt(_BRATU_CRITICAL_LAMBDA / lam)
 
 
-def test_restart_continuation_traces_the_bratu_fold_of_bvp_locus():
+def test_restart_traces_the_bratu_fold_of_bvp_locus():
     settings = _bratu_settings()
-    result = auto.run_continuation(_bratu_func, _bratu_stpnt, settings, icu=[1], bcnd=_bratu_bcnd)
+    result = auto.run(_bratu_func, _bratu_stpnt, settings, icu=[1], bcnd=_bratu_bcnd)
 
     fold = next(
         point for point in result.branches[0].points
@@ -126,13 +126,13 @@ def test_restart_continuation_traces_the_bratu_fold_of_bvp_locus():
 
     # first call: only generates starting data for the locus (a short
     # sub-run - see this module's own docstring for why)
-    generated = auto.restart_continuation(
+    generated = auto.restart(
         _bratu_func, restart_settings, icu=icu2, restart_point=fold, bcnd=_bratu_bcnd,
     )
     starting_point = next(point for point in generated.branches[0].points if point.is_labeled)
 
     # second call, from that new point: traces the real locus
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _bratu_func, restart_settings, icu=icu2, restart_point=starting_point, bcnd=_bratu_bcnd,
     )
 

@@ -1,8 +1,8 @@
-"""End-to-end test of run_continuation's own dat= parameter (Auto-07p's
+"""End-to-end test of run's own dat= parameter (Auto-07p's
 "dat" AUTO-constant - manual, "Starting Strategies", mechanism (ii)):
 supplying a cold start's whole starting-orbit shape directly, instead
 of computing it point by point in stpnt. See
-bifpy.auto._parsing.write_dat_file and bifpy.auto.run_continuation's own
+bifpy.auto._parsing.write_dat_file and bifpy.auto.run's own
 docstrings for the exact mechanism (matching STPNUB,
 auto/src/toolboxbv.f90 - the routine that reads it back in).
 
@@ -17,7 +17,7 @@ Both tests here reuse the exact saddle-homoclinic model and closed form
 already independently derived and verified in tests/test_homcont.py
 (q1'=q2, q2'=mu*q1-q1**2, q1(t)=(3*mu/2)*sech(sqrt(mu)*t/2)**2) - a
 cold-start run computes a converged orbit the ordinary way (via
-stpnt), then a *second*, entirely separate run_continuation call is
+stpnt), then a *second*, entirely separate run call is
 fed that orbit's own data via dat=, with a stpnt that only sets
 parameters and leaves state alone (state stpnt computes is discarded
 by Auto-07p itself whenever dat is used, per STPNUB's own source) -
@@ -106,7 +106,7 @@ def _saddle_homoclinic_settings(ntst=80):
 
 
 def _cold_start_orbit():
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
@@ -129,7 +129,7 @@ def test_dat_accepts_an_orbit_object_from_an_earlier_run():
     first_point = _cold_start_orbit()
     orbit = first_point.homoclinic_orbit
 
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt_parameters_only,
         _saddle_homoclinic_settings(), icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
         dat=orbit,
@@ -152,7 +152,7 @@ def test_dat_accepts_a_plain_times_states_pair():
     times = list(orbit.normalized_time)
     states = [list(s) for s in orbit.state]
 
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt_parameters_only,
         _saddle_homoclinic_settings(), icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
         dat=(times, states),

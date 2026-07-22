@@ -11,7 +11,7 @@ Because Auto-07p can terminate its whole process on certain
 unrecoverable errors (see auto/patches/support.f90.patch), nothing
 in this module should ever be used in the process bifpy's caller is
 running in - only inside the dedicated subprocess started by
-bifpy.auto._process.run_continuation.
+bifpy.auto._process.run.
 """
 
 import ctypes
@@ -90,8 +90,8 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # COLD START IS NOT POSSIBLE for this problem type: auto/src/optimization.f90's
 # own STPNPO unconditionally calls READBV (a restart-file reader)
 # regardless of AP%IRS, unlike every other stpnt-equivalent routine
-# bifpy drives. Only bifpy.auto._process.restart_continuation supports it
-# (see _RESTART_SUPPORTED_IPS_VALUES); run_continuation deliberately
+# bifpy drives. Only bifpy.auto._process.restart supports it
+# (see _RESTART_SUPPORTED_IPS_VALUES); run deliberately
 # rejects it. The manual's own "ops" demo uses this same pattern -
 # IPS=15 always restarts from an existing IPS_PERIODIC_ORBIT solution
 # (source_ips=IPS_PERIODIC_ORBIT).
@@ -133,10 +133,10 @@ IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS = 7
 # 3), and branch-switching onto the family with nonzero adjoint
 # variables from that extremum (Run 4). Continuing the resulting
 # locus further (Runs 5-6) is expected to work through
-# the same restart_continuation machinery but was not itself verified.
+# the same restart machinery but was not itself verified.
 IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS = 15
 
-# CONVENTION: icu (bifpy.auto._process.run_continuation/restart_continuation's
+# CONVENTION: icu (bifpy.auto._process.run/restart's
 # own argument), and every *_INDEX constant below, is always a
 # 1-based index into Auto-07p's own PAR array - the same array
 # bifpy's own parameters/state/all_parameters mirror position-for-
@@ -329,18 +329,18 @@ PARABOLIC_PREVIOUS_TIME_INDEX = 12
 
 # Auto-07p's own "ISW" AUTO-constant (see its manual, "Description of
 # AUTO-Constants", section "ISW"), relevant to
-# bifpy.auto._process.restart_continuation. Only the values bifpy has
+# bifpy.auto._process.restart. Only the values bifpy has
 # actually driven end-to-end are named here - Auto-07p's manual
 # documents other values (for example, ISW=3 for a locus of branch
 # points in a system with no relevant symmetry) that
-# restart_continuation's isw argument accepts as a plain integer, but
+# restart's isw argument accepts as a plain integer, but
 # which bifpy has not itself exercised.
 ISW_SPECIAL_POINT_LOCUS = 2
 """Continues the *locus* of the same kind of special point a restart
 is starting from (for example, a curve of folds in two parameters,
 rather than a plain solution branch in one) - the most common kind of
-restart, and the first one bifpy.auto._process.restart_continuation was
-verified against (see tests/test_restart_continuation.py).
+restart, and the first one bifpy.auto._process.restart was
+verified against (see tests/test_restart.py).
 Requires one more free parameter in the restart's icu than was used
 to find the point being restarted from - see the Auto-07p manual's
 "Free Parameters" chapter, "Folds and Hopf bifurcations" section."""
@@ -352,7 +352,7 @@ bifurcate from it - a genuinely different kind of restart from
 ISW_SPECIAL_POINT_LOCUS above (this synthesizes the bifurcating
 orbit's own initial shape from the equilibrium's Jacobian, rather than
 continuing a locus of the same kind of point), and the one case where
-bifpy.auto._process.restart_continuation's settings["ips"] argument
+bifpy.auto._process.restart's settings["ips"] argument
 deliberately differs from the restart point's own problem type (see
 that function's docstring and its source_ips argument).
 

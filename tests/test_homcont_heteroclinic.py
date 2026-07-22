@@ -100,7 +100,7 @@ def _pendulum_settings():
 
 
 def test_heteroclinic_orbit_matches_closed_form_at_every_mesh_point():
-    result = auto.run_continuation(
+    result = auto.run(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
     )
@@ -118,7 +118,7 @@ def test_heteroclinic_orbit_matches_closed_form_at_every_mesh_point():
 
 
 def test_pvls_reports_the_two_distinct_equilibria():
-    result = auto.run_continuation(
+    result = auto.run(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
     )
@@ -133,7 +133,7 @@ def test_pvls_reports_the_two_distinct_equilibria():
 
 
 def test_orbit_approaches_each_saddle_at_its_own_end():
-    result = auto.run_continuation(
+    result = auto.run(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], pvls=_pendulum_pvls,
     )

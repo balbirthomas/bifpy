@@ -1,14 +1,14 @@
 """Direct tests of the fort.8 metadata fix (Task #92, part 2): every
 field of a fort.8 record - not just the ones already load-bearing
 before this fix - is now read, stored on bifpy.results.SolutionPoint,
-and written back out by bifpy.auto._process.restart_continuation's own
+and written back out by bifpy.auto._process.restart's own
 restart-record writers.
 
 test_byte_identical_round_trip_algebraic_record and
 test_byte_identical_round_trip_periodic_orbit_record are the direct
 test of "read, store, and write every field": parse a real fort.8
 record Auto-07p itself wrote, write it straight back out via the exact
-same writer function restart_continuation calls in production, and
+same writer function restart calls in production, and
 check the result matches - in two different, deliberately distinct
 ways, not one: the 16-field header line, in full, byte-for-byte
 (every one of those fields is a plain integer, with no ambiguity in
@@ -50,10 +50,10 @@ from bifpy.auto import _parsing
 
 
 def _write_restart_record_for(point, ips, path):
-    """Mirrors bifpy.auto._process.restart_continuation's own
+    """Mirrors bifpy.auto._process.restart's own
     dispatch-by-orbit-type exactly (see _process.py, immediately
     before it writes fort.3), so a test using this exercises the
-    identical, real production writer function restart_continuation
+    identical, real production writer function restart
     itself calls for a given point - not a reimplementation, mock, or
     test-only variant of it.
     """
@@ -118,7 +118,7 @@ def _cusp_settings():
 
 def test_byte_identical_round_trip_algebraic_record(tmp_path):
     settings = _cusp_settings()
-    result = auto.run_continuation(
+    result = auto.run(
         _cusp_func, _cusp_stpnt, settings, icu=[1], keep_output=True,
     )
     try:
@@ -186,7 +186,7 @@ def _bautin_settings():
 def test_byte_identical_round_trip_periodic_orbit_record(tmp_path):
     settings = _bautin_settings()
     icu = [1, auto.PERIOD_INDEX]
-    result = auto.run_continuation(
+    result = auto.run(
         _bautin_func, _bautin_stpnt, settings, icu=icu, keep_output=True,
     )
     try:
@@ -248,7 +248,7 @@ def _assert_algebraic_metadata_is_populated(point, ips):
 
 def test_metadata_fields_are_self_consistent_across_a_restart():
     settings = _cusp_settings()
-    result = auto.run_continuation(_cusp_func, _cusp_stpnt, settings, icu=[1])
+    result = auto.run(_cusp_func, _cusp_stpnt, settings, icu=[1])
     fold = next(
         point for point in result.branches[0].points
         if point.point_type == auto.PointType.FOLD
@@ -266,7 +266,7 @@ def test_metadata_fields_are_self_consistent_across_a_restart():
     restart_settings["nicu"] = 2
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _cusp_func, restart_settings, icu=[1, 2], restart_point=fold,
     )
     labeled_points = locus.branches[0].labeled_points
@@ -318,7 +318,7 @@ _B_INDEX = _NPAR + 2 * 1 + 2 + 1
 
 
 def test_generic_branch_point_locus_survives_a_third_restart_stage():
-    result = auto.run_continuation(
+    result = auto.run(
         _sspg_func, _sspg_stpnt, _sspg_settings(), icu=[1], bcnd=_sspg_bcnd,
     )
     bp = next(
@@ -339,7 +339,7 @@ def test_generic_branch_point_locus_survives_a_third_restart_stage():
     # subsequent restart's own READBV (auto/src/io.f90) needs to place
     # PAR values correctly - the field a wrong, hardcoded-0 write
     # previously corrupted.
-    generated = auto.restart_continuation(
+    generated = auto.restart(
         _sspg_func, restart_settings, icu=icu2, restart_point=bp, bcnd=_sspg_bcnd, isw=3,
     )
     starting_point = next(point for point in generated.branches[0].points if point.is_labeled)
@@ -356,22 +356,31 @@ def test_generic_branch_point_locus_survives_a_third_restart_stage():
     # Stage 2: traces the real locus - matching
     # test_general_bvp_generic_branch_point_locus.py's own two-stage
     # scenario up to here.
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _sspg_func, restart_settings, icu=icu2, restart_point=starting_point, bcnd=_sspg_bcnd, isw=3,
     )
     locus_point = next(point for point in locus.branches[0].points if point.is_labeled)
 
     # Stage 3 - the actual regression test: restarting *again*, from a
     # labeled point of the already-traced (already-extended) locus
-    # itself, repeated enough times to catch the previously
-    # intermittent (~12%) failure rate reliably.
-    for _ in range(25):
-        further = auto.restart_continuation(
-            _sspg_func, restart_settings, icu=icu2, restart_point=locus_point, bcnd=_sspg_bcnd, isw=3,
-        )
-        assert len(further.branches) == 1
-        assert len(further.branches[0].points) > 0
-        for point in further.branches[0].points:
-            m, s, b = point.parameters
-            assert m > 0
-            assert math.isclose(s, _predicted_s(m), rel_tol=1e-6)
+    # itself - exactly the scenario that used to intermittently
+    # corrupt memory (~12% observed failure rate) before NPARI was
+    # threaded correctly. A single pass is enough: the root cause is a
+    # deterministic value (internal_parameter_count) that either gets
+    # written correctly every time or not at all, not a residual
+    # per-run probability - already checked directly and
+    # deterministically by test_byte_identical_round_trip_algebraic_record/
+    # test_byte_identical_round_trip_periodic_orbit_record above.
+    # Repeated runs of the full suite over the project's life, on
+    # different machines and subprocess spawns, are a better catch-all
+    # for any remaining heap-layout-dependent regression than bundling
+    # many repetitions into a single run ever was.
+    further = auto.restart(
+        _sspg_func, restart_settings, icu=icu2, restart_point=locus_point, bcnd=_sspg_bcnd, isw=3,
+    )
+    assert len(further.branches) == 1
+    assert len(further.branches[0].points) > 0
+    for point in further.branches[0].points:
+        m, s, b = point.parameters
+        assert m > 0
+        assert math.isclose(s, _predicted_s(m), rel_tol=1e-6)

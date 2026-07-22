@@ -157,7 +157,7 @@ contains
   !
   ! settings%use_dat: if nonzero, sets AUTO_CONSTANTS::DATFILE to a
   ! fixed name ("bifpy.dat", expected already written into the current
-  ! working directory by the caller - see bifpy.auto._process.run_continuation's
+  ! working directory by the caller - see bifpy.auto._process.run's
   ! own docstring) before dispatching to the driver below. This is
   ! Auto-07p's own "Starting Strategies" mechanism (ii) in the manual -
   ! reading a starting orbit's shape from a plain data file instead of
@@ -290,7 +290,7 @@ contains
   ! periodic-orbit-specific wrinkle: Auto-07p forces
   ! a short "generating starting data" sub-run for a fresh restart at
   ! a plain, just-found special point, so tracing an actual locus of
-  ! periodic-orbit special points needs bifpy.auto._process.restart_continuation
+  ! periodic-orbit special points needs bifpy.auto._process.restart
   ! called twice - once from the original point, then again from that
   ! first call's own labeled output point - not once, unlike the
   ! other two problem types). Auto-07p's own STPNT is never called for
@@ -298,7 +298,7 @@ contains
   ! from the restart file instead - so bifpy.auto._worker.restart does not
   ! wire one up.
   !
-  ! irs is the label to restart from; the caller (bifpy.auto._process.restart_continuation)
+  ! irs is the label to restart from; the caller (bifpy.auto._process.restart)
   ! is responsible for having already written a restart file (named
   ! fort.3 in the current working directory) containing a record for
   ! that exact label, via bifpy.auto._parsing.write_restart_record or

@@ -1,4 +1,4 @@
-"""End-to-end test of run_continuation's dat= parameter given a real
+"""End-to-end test of run's dat= parameter given a real
 Auto-07p demo's own bundled .dat file (the file-path shape - see
 tests/test_dat_input.py for the array-like shapes) - and, with it, the
 actual target this whole "dat" mechanism was built for: HomCont's
@@ -13,7 +13,7 @@ The model is ported directly from auto-07p's own demos/mtn/mtn.f90
 invented for this test) - see tests/data/mtn.dat (also copied,
 read-only, to examples/auto/data/mtn.dat for
 examples/auto/saddle_node_homoclinic_continuation.py, the corresponding
-demo port). Neither copy is ever modified: run_continuation's own dat=
+demo port). Neither copy is ever modified: run's own dat=
 handling (bifpy.auto._process._write_dat_input) only ever opens the given
 path for reading, copying its bytes into a fresh per-run temporary
 directory - the file this test/example points at is never itself
@@ -95,7 +95,7 @@ def _mtn_settings():
 def test_saddle_node_homoclinic_matches_real_auto07p():
     original_bytes = _MTN_DAT_PATH.read_bytes()
 
-    result = auto.run_continuation(
+    result = auto.run(
         _mtn_func, _mtn_stpnt, _mtn_settings(),
         icu=[1, 2, 35, 36], uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
         dat=_MTN_DAT_PATH,

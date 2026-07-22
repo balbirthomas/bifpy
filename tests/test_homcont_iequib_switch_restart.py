@@ -1,5 +1,5 @@
 """End-to-end test of switching HomCont-specific settings (IEQUIB,
-NSTAB) between an original run and a restart: restart_continuation's
+NSTAB) between an original run and a restart: restart's
 own settings argument is always a fresh dict for every call (never
 inherited from the original run), so passing one with a different
 iequib/nstab than the original run's own settings just works, with no
@@ -95,7 +95,7 @@ def _mtn_settings():
 def test_iequib_switch_restart_matches_real_auto07p():
     mtn_dat_path = pathlib.Path(__file__).parent / "data" / "mtn.dat"
 
-    result = auto.run_continuation(
+    result = auto.run(
         _mtn_func, _mtn_stpnt, _mtn_settings(),
         icu=[1, 2, 35, 36], uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
         dat=mtn_dat_path,
@@ -119,7 +119,7 @@ def test_iequib_switch_restart_matches_real_auto07p():
     restart_settings["dsmax"] = 0.5
     restart_settings["ds"] = 0.02
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _mtn_func, restart_settings, icu=[1, 2, 29, 30], restart_point=uz_point,
         uzr={29: 0.0, 30: 0.0}, ipsi=[9, 10], isw=1,
     )

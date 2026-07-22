@@ -90,7 +90,7 @@ def test_family_continuation_genuinely_advances_and_the_final_orbit_matches_clos
     # tests/test_homcont.py's own iequib=0 usage - isolates family
     # continuation itself from IEQUIB=1's own separate behavior,
     # verified below in test_iequib1_solves_for_the_true_equilibrium...
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _make_stpnt((0.0, 0.0)), _settings(nmx=10, iequib=0),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
@@ -135,7 +135,7 @@ def test_family_continuation_genuinely_advances_and_the_final_orbit_matches_clos
 def test_iequib1_solves_for_the_true_equilibrium_once_continuation_advances_past_the_first_point():
     equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     wrong_guess = (0.1, -0.1)  # not the true equilibrium (the origin)
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _make_stpnt(wrong_guess), _settings(nmx=3, iequib=1),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )

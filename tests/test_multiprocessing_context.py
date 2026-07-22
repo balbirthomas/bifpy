@@ -11,7 +11,7 @@ this is a real, not simulated, exercise of that code path.
 Deliberately imports bifpy.auto._process directly throughout, not
 bifpy.auto - this project's tests otherwise use only the public
 bifpy/bifpy.auto API. fork vs. spawn is genuinely unobservable through
-the public API alone - run_continuation returns byte-identical results
+the public API alone - run returns byte-identical results
 either way, by design - so monkeypatching _multiprocessing_context (a
 private function with no public equivalent) to force the untaken
 branch is the only way to actually exercise it at all.
@@ -74,7 +74,7 @@ def test_spawn_context_runs_a_real_continuation_with_a_plain_function(monkeypatc
     """
     _force_spawn(monkeypatch)
 
-    result = _process.run_continuation(_func, _stpnt, _default_settings(), icu=[1])
+    result = _process.run(_func, _stpnt, _default_settings(), icu=[1])
 
     assert len(result.branches) == 1
     for point in result.branches[0].points:
@@ -103,7 +103,7 @@ def test_spawn_context_rejects_a_lambda_with_a_clear_error_and_cleans_up(monkeyp
     unpicklable_stpnt = lambda state, parameters, normalized_time: None
 
     with pytest.raises(TypeError, match="plain, top-level function"):
-        _process.run_continuation(_func, unpicklable_stpnt, _default_settings(), icu=[1])
+        _process.run(_func, unpicklable_stpnt, _default_settings(), icu=[1])
 
     assert created_dirs
     assert not pathlib.Path(created_dirs[0]).exists()

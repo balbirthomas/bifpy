@@ -13,12 +13,12 @@ merging into one - found while continuing a periodic orbit in one
 parameter, how does that fold's own location move as a *second*
 parameter is also allowed to vary?
 
-This needs restart_continuation to be called *twice*: Auto-07p's own
+This needs restart to be called *twice*: Auto-07p's own
 extended-system setup for a fresh restart at a plain, just-found fold
 of periodic orbits only produces a short "generating starting data"
 sub-run, not the locus itself - tracing the actual locus needs a
 second restart, from that sub-run's own labeled output point. This is
-Auto-07p's own behaviour (see bifpy.auto.restart_continuation's
+Auto-07p's own behaviour (see bifpy.auto.restart's
 docstring), not something bifpy adds - the same two-call pattern
 Auto-07p's own demos use for this kind of restart.
 
@@ -114,7 +114,7 @@ def main():
 
     print("Continuing in mu (a fixed at 1) to find a fold of periodic orbits...")
     icu = [1, auto.PERIOD_INDEX]
-    result = auto.run_continuation(equation, starting_point, settings, icu=icu)
+    result = auto.run(equation, starting_point, settings, icu=icu)
 
     fold = next(
         point
@@ -131,7 +131,7 @@ def main():
     icu2 = [1, 2, auto.PERIOD_INDEX]
 
     print("Restarting from that fold with a also freed (stage 1 - generating starting data)...")
-    generated = auto.restart_continuation(
+    generated = auto.restart(
         equation, locus_settings, icu=icu2, restart_point=fold,
     )
     starting = next(point for point in generated.branches[0].points if point.is_labeled)
@@ -139,7 +139,7 @@ def main():
           f"mu = {starting.parameters[0]:.6f} - not the locus itself yet.\n")
 
     print("Restarting again from that point (stage 2 - the real fold-of-orbits locus)...")
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         equation, locus_settings, icu=icu2, restart_point=starting,
     )
 

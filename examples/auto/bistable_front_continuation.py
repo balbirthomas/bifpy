@@ -128,7 +128,7 @@ def main():
         epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
     )
 
-    result = auto.run_continuation(
+    result = auto.run(
         bistable_reaction, starting_point, settings,
         icu=[auto.PARABOLIC_DOMAIN_LENGTH_INDEX],
         bcnd=boundary_conditions,

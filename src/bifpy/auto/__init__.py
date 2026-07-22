@@ -10,11 +10,11 @@ Auto-07p's own AUTO-constants (`NDIM`, `ICP`, `ISW`, ...).
 
 Two entry points drive every continuation:
 
-    run_continuation(func, stpnt, settings, icu, pvls=None)
+    run(func, stpnt, settings, icu, pvls=None)
         A cold start: continues a family of solutions starting from a
         user-supplied initial guess (stpnt).
 
-    restart_continuation(func, settings, icu, restart_point, isw=..., pvls=None, source_ips=None)
+    restart(func, settings, icu, restart_point, isw=..., pvls=None, source_ips=None)
         Resumes from a point a previous run already found (Auto-07p's
         own "IRS" restart mechanism) - for example, continuing the
         *locus* of a fold in two parameters, or branch-switching from
@@ -54,7 +54,7 @@ Example: continuing the algebraic equation f(u, p) = u**2 - p = 0 in p,
         rl0=0.0, rl1=10.0, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,
     )
-    result = auto.run_continuation(equation, starting_point, settings, icu=[1])
+    result = auto.run(equation, starting_point, settings, icu=[1])
     for point in result.branches[0].points:
         print(point.parameters[0], point.state[0])
 
@@ -93,7 +93,7 @@ from bifpy.auto._capi import (
     WAVE_SPEED_INDEX,
     WAVE_TRAIN_WAVELENGTH_INDEX,
 )
-from bifpy.auto._process import AutoError, restart_continuation, run_continuation
+from bifpy.auto._process import AutoError, restart, run
 from bifpy.results import (
     BoundaryValueSolution,
     BoundaryValueSolutionTangent,
@@ -113,8 +113,8 @@ from bifpy.results import (
 
 __all__ = [
     "AutoError",
-    "run_continuation",
-    "restart_continuation",
+    "run",
+    "restart",
     "IPS_ALGEBRAIC_SYSTEM",
     "IPS_EQUILIBRIUM",
     "IPS_MAP",

@@ -1,20 +1,20 @@
-"""End-to-end test of restart_continuation for a map (IPS_MAP,
+"""End-to-end test of restart for a map (IPS_MAP,
 IPS=-1) - continuing the *locus* of a period-doubling bifurcation in
 two parameters, the same idea already verified for algebraic,
 equilibrium, periodic-orbit and general-BVP continuations elsewhere
-(see tests/test_restart_continuation.py and
-tests/test_general_bvp_restart_continuation.py), now extended to
+(see tests/test_restart.py and
+tests/test_general_bvp_restart.py), now extended to
 maps.
 
 Unlike the periodic-orbit/general-BVP case, this needs only a single
-restart_continuation call, not two: maps dispatch through the same
+restart call, not two: maps dispatch through the same
 AUTODS/AUTOAE-family machinery algebraic and equilibrium continuations
 use (see
 tests/test_maps.py's own docstring), not the AUTOBV-family extended-
 system machinery periodic orbits and general BVP use, so there is no
 "generating starting data" sub-run to go through first - the same
 single-call shape the existing algebraic/equilibrium locus tests in
-test_restart_continuation.py already have.
+test_restart.py already have.
 
 The model extends the logistic map already used and verified in
 test_maps.py (period-doubling at mu=3 exactly, for the standard
@@ -68,9 +68,9 @@ def _settings():
     )
 
 
-def test_restart_continuation_traces_the_period_doubling_locus():
+def test_restart_traces_the_period_doubling_locus():
     settings = _settings()
-    result = auto.run_continuation(_func, _stpnt, settings, icu=[1])
+    result = auto.run(_func, _stpnt, settings, icu=[1])
 
     # Auto-07p's own automatic branch-switching (see test_maps.py's
     # own docstring) lands on the nontrivial fixed point's family as
@@ -90,7 +90,7 @@ def test_restart_continuation_traces_the_period_doubling_locus():
     restart_settings["nicu"] = 2
     icu2 = [1, 2]
 
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _func, restart_settings, icu=icu2, restart_point=period_doubling,
     )
 

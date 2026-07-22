@@ -1,4 +1,4 @@
-"""End-to-end test of HomCont's restart_continuation support
+"""End-to-end test of HomCont's restart support
 (bifpy.auto.IPS_HOMCONT) - the sixth problem type to get it, after
 algebraic systems/equilibria, periodic orbits, general BVP, maps, and
 IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS.
@@ -84,7 +84,7 @@ def _saddle_homoclinic_settings(nmx, ds, dsmax):
 
 
 def _find_initial_point():
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt,
         _saddle_homoclinic_settings(nmx=1, ds=0.1, dsmax=0.5),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
@@ -101,7 +101,7 @@ def test_restart_carries_tangent_data_the_original_run_needs():
 def test_restarted_orbits_match_closed_form_at_every_mesh_point():
     point = _find_initial_point()
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _saddle_homoclinic_func,
         _saddle_homoclinic_settings(nmx=3, ds=0.01, dsmax=0.02),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
@@ -125,7 +125,7 @@ def test_restart_genuinely_continues_the_branch_not_just_rereads_it():
     point = _find_initial_point()
     starting_mu = point.parameters[0]
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _saddle_homoclinic_func,
         _saddle_homoclinic_settings(nmx=3, ds=0.01, dsmax=0.02),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],

@@ -1,6 +1,6 @@
 """End-to-end test of Auto-07p's own UZR AUTO-constant (see the
 manual's "Description of AUTO-Constants", section "UZR") - bifpy's
-own uzr argument to run_continuation/restart_continuation. Also
+own uzr argument to run/restart. Also
 covers UZSTOP, Auto-07p's own separate always-stop AUTO-constant -
 added here, not in its own file, since it needed no new
 Fortran/trampoline plumbing at all: auto/src/support.f90's INIT3
@@ -64,7 +64,7 @@ def _settings(nmx=100):
 
 
 def test_uzr_labels_points_without_stopping_the_run():
-    result = auto.run_continuation(
+    result = auto.run(
         _func, _stpnt, _settings(), icu=[1], uzr={1: [2.0, 5.0]},
     )
     branch = result.branches[0]
@@ -86,7 +86,7 @@ def test_uzr_labels_points_without_stopping_the_run():
 
 
 def test_negative_uzr_index_stops_the_run_there():
-    result = auto.run_continuation(
+    result = auto.run(
         _func, _stpnt, _settings(), icu=[1], uzr={-1: 5.0},
     )
     branch = result.branches[0]
@@ -97,11 +97,11 @@ def test_negative_uzr_index_stops_the_run_there():
     assert math.isclose(final_point.state[0], math.sqrt(5.0), rel_tol=1e-6)
 
 
-def test_restart_continuation_also_supports_uzr():
-    result = auto.run_continuation(_func, _stpnt, _settings(nmx=5), icu=[1])
+def test_restart_also_supports_uzr():
+    result = auto.run(_func, _stpnt, _settings(nmx=5), icu=[1])
     restart_point = result.branches[0].points[-1]
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _func, _settings(nmx=50), icu=[1], restart_point=restart_point, isw=1,
         uzr={-1: 20.0},
     )
@@ -114,8 +114,8 @@ def test_restart_continuation_also_supports_uzr():
 
 
 def test_uzstop_stops_the_run_exactly_like_a_negative_uzr_index():
-    via_uzstop = auto.run_continuation(_func, _stpnt, _settings(), icu=[1], uzstop={1: 5.0})
-    via_negative_uzr = auto.run_continuation(_func, _stpnt, _settings(), icu=[1], uzr={-1: 5.0})
+    via_uzstop = auto.run(_func, _stpnt, _settings(), icu=[1], uzstop={1: 5.0})
+    via_negative_uzr = auto.run(_func, _stpnt, _settings(), icu=[1], uzr={-1: 5.0})
 
     for result in (via_uzstop, via_negative_uzr):
         final_point = result.branches[0].points[-1]
@@ -138,7 +138,7 @@ def test_uzr_and_uzstop_combine_rather_than_override():
     confirming _flatten_uzr concatenates rather than merges by
     dict key (which would silently lose one if both ended up at the
     same effective, possibly-negated index)."""
-    result = auto.run_continuation(
+    result = auto.run(
         _func, _stpnt, _settings(), icu=[1], uzr={1: 2.0}, uzstop={1: 6.0},
     )
     branch = result.branches[0]
@@ -157,11 +157,11 @@ def test_uzr_and_uzstop_combine_rather_than_override():
     assert math.isclose(final_point.parameters[0], 6.0, rel_tol=1e-6)
 
 
-def test_restart_continuation_also_supports_uzstop():
-    result = auto.run_continuation(_func, _stpnt, _settings(nmx=5), icu=[1])
+def test_restart_also_supports_uzstop():
+    result = auto.run(_func, _stpnt, _settings(nmx=5), icu=[1])
     restart_point = result.branches[0].points[-1]
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _func, _settings(nmx=50), icu=[1], restart_point=restart_point, isw=1,
         uzstop={1: 20.0},
     )

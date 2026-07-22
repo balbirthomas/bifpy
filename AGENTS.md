@@ -97,7 +97,7 @@ real Auto-07p, not a from-scratch reinterpretation of it. Concretely:
     field-for-field), `_worker.py` (the code that actually drives
     Auto-07p inside a subprocess), `_process.py` (subprocess
     orchestration/dispatch - the two public entry points,
-    `run_continuation`/`restart_continuation`, are defined here and
+    `run`/`restart`, are defined here and
     re-exported through `__init__.py`), `_parsing.py` (Auto-07p's own
     file formats - `fort.7`/`fort.8`/`fort.9` parsing, restart-file
     writing), and `_lib/` (the compiled shared library, gitignored -
@@ -360,8 +360,8 @@ scientific Python ecosystem.
    already happened) but before the driver dispatch.
 3. Rebuild and copy the shared library (see "Building" above).
 4. Thread a matching Python parameter through `bifpy.auto._worker.run`/
-   `restart` and `bifpy.auto._process.run_continuation`/
-   `restart_continuation`, with a docstring explaining the
+   `restart` and `bifpy.auto._process.run`/
+   `restart`, with a docstring explaining the
    AUTO-constant's own real meaning (cite the manual section and, where
    relevant, the exact vendored subroutine that reads it).
 5. Verify against a real Auto-07p demo that actually exercises the new

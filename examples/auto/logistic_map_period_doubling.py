@@ -44,12 +44,12 @@ approximately 4.6692.
 Because settings["ilp"]/settings["mxbf"] direct Auto-07p to detect and
 automatically follow bifurcating families it discovers (mxbf is
 always enabled - not currently an exposed setting - see
-bifpy.auto._capi.BifpySettings), a single run_continuation call below
+bifpy.auto._capi.BifpySettings), a single run call below
 returns *two* branches: the trivial fixed point's own family (where
 the transcritical bifurcation is found), and the nontrivial family
 Auto-07p automatically switches onto there (where the period-doubling
 bifurcation is found) - this is Auto-07p's own built-in behavior for
-this problem type, not bifpy's own restart_continuation machinery
+this problem type, not bifpy's own restart machinery
 (see hopf_branch_switching.py for that other, explicit way of moving
 onto a new family from a special point).
 
@@ -110,7 +110,7 @@ def main():
         iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
     )
 
-    result = auto.run_continuation(logistic_map, starting_point, settings, icu=[1])
+    result = auto.run(logistic_map, starting_point, settings, icu=[1])
 
     print(f"Computed {len(result.branches)} branches:")
     print()

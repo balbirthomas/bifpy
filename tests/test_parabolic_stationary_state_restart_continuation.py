@@ -1,11 +1,11 @@
-"""End-to-end test of restart_continuation for
+"""End-to-end test of restart for
 IPS_PARABOLIC_STATIONARY_STATE (IPS=17) - a plain branch extension
 (isw=1), not a locus continuation: auto/src/parabolic.f90's own
 AUTOPE, CASE(17) (and its two siblings, IPS=14/16), calls AUTOBV
 *directly*, bypassing
 toolboxbv.f90's own INITBVP/ISW-dispatch logic general BVP's own
 fold-of-BVP locus continuation needs (see
-tests/test_general_bvp_restart_continuation.py) - so none of these
+tests/test_general_bvp_restart.py) - so none of these
 three parabolic sub-modes ever get INITBVP's own extended-system
 doubling for a fold or branch-point locus, unlike general BVP or
 IPS_PARABOLIC_WAVE_TRAIN (IPS=12, which reuses periodic.f90's own
@@ -76,7 +76,7 @@ def _settings(nmx):
 
 
 def _find_initial_point():
-    result = auto.run_continuation(
+    result = auto.run(
         _bistable_reaction_func, _bistable_reaction_stpnt, _settings(nmx=3),
         icu=[auto.PARABOLIC_DOMAIN_LENGTH_INDEX], bcnd=_bistable_reaction_bcnd,
     )
@@ -92,7 +92,7 @@ def test_restarted_front_matches_closed_form_at_the_new_domain_length():
     point = _find_initial_point()
     starting_length = point.all_parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1]
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _bistable_reaction_func, _settings(nmx=5), icu=[auto.PARABOLIC_DOMAIN_LENGTH_INDEX],
         restart_point=point, isw=1, bcnd=_bistable_reaction_bcnd,
     )

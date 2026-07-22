@@ -55,7 +55,7 @@ def _default_settings():
 
 
 def test_pitchfork_bifurcation_produces_correctly_grouped_branches():
-    result = auto.run_continuation(_func, _stpnt, _default_settings(), icu=[1])
+    result = auto.run(_func, _stpnt, _default_settings(), icu=[1])
 
     assert len(result.branches) > 1
 

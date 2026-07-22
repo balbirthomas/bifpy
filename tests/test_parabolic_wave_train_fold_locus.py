@@ -1,4 +1,4 @@
-"""End-to-end test of restart_continuation tracing a FOLD locus in two
+"""End-to-end test of restart tracing a FOLD locus in two
 parameters for IPS_PARABOLIC_WAVE_TRAIN (IPS=12).
 
 No real Auto-07p demo exercises this combination directly (the only
@@ -112,7 +112,7 @@ def _wave_train_settings(nmx, ilp):
 
 
 def _find_wave_train_fold():
-    result = auto.run_continuation(
+    result = auto.run(
         _wav_func, _wav_stpnt, _reduced_pde_settings(), icu=[3],
     )
     hopf = next(
@@ -121,7 +121,7 @@ def _find_wave_train_fold():
     )
     assert math.isclose(hopf.parameters[0], 635.591, rel_tol=1e-4)
 
-    wave_train = auto.restart_continuation(
+    wave_train = auto.restart(
         _wav_func, _wave_train_settings(nmx=3000, ilp=1),
         icu=[3, auto.WAVE_TRAIN_WAVELENGTH_INDEX],
         restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
@@ -144,7 +144,7 @@ def test_wave_train_fold_matches_real_auto07p():
     assert fold.all_parameters is not None
 
 
-def test_restart_continuation_traces_the_wave_train_fold_locus():
+def test_restart_traces_the_wave_train_fold_locus():
     fold = _find_wave_train_fold()
 
     locus_settings = _wave_train_settings(nmx=60, ilp=0)
@@ -155,10 +155,10 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
     # at a plain fold of periodic orbits only produces a short
     # "generating starting data" sub-run, not the locus itself - the
     # same two-call pattern already established for periodic orbits'
-    # own fold-of-orbits locus (tests/test_restart_continuation.py's
+    # own fold-of-orbits locus (tests/test_restart.py's
     # Bautin test) - IPS_PARABOLIC_WAVE_TRAIN reuses the identical
     # AUTOBV-family machinery.
-    generated = auto.restart_continuation(
+    generated = auto.restart(
         _wav_func, locus_settings, icu=icu2, restart_point=fold,
     )
     assert len(generated.branches) == 1
@@ -170,7 +170,7 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
 
     # Stage 2: restarting *again*, from stage 1's own output, traces
     # the real locus.
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _wav_func, locus_settings, icu=icu2, restart_point=starting_point,
     )
     assert len(locus.branches) == 1
@@ -180,7 +180,7 @@ def test_restart_continuation_traces_the_wave_train_fold_locus():
     # point.parameters has 5 entries, not 3, despite icu2 only naming
     # three - Auto-07p's own AUTOBV-family fold-of-orbits continuation
     # auto-appends its own internal parameters (NPARI, set by INITPS -
-    # the same pattern test_restart_continuation.py's own Bautin
+    # the same pattern test_restart.py's own Bautin
     # fold-of-orbits test documents) *between* the named ones here:
     # (PAR(3), auto-appended, auto-appended, wave_speed, wavelength).
     assert all(len(point.parameters) == 5 for point in branch.points)

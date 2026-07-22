@@ -125,7 +125,7 @@ def _settings(ips, nbc):
 def main():
     print("Periodic boundary conditions (IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC):")
     print()
-    periodic_result = auto.run_continuation(
+    periodic_result = auto.run(
         no_reaction, periodic_starting_point,
         _settings(auto.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, nbc=0),
         icu=[auto.TIME_INDEX],
@@ -139,7 +139,7 @@ def main():
     print()
     print("User-supplied boundary conditions (IPS_PARABOLIC_TIME_EVOLUTION):")
     print()
-    dirichlet_result = auto.run_continuation(
+    dirichlet_result = auto.run(
         no_reaction, dirichlet_starting_point,
         _settings(auto.IPS_PARABOLIC_TIME_EVOLUTION, nbc=2),
         icu=[auto.TIME_INDEX], bcnd=fixed_zero_boundary,

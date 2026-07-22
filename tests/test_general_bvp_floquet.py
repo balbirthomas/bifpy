@@ -113,7 +113,7 @@ def _circle_bvp_settings():
 
 def test_floquet_multipliers_and_stability_match_closed_form_for_general_bvp_recast():
     icu = [1, auto.PERIOD_INDEX]
-    result = auto.run_continuation(
+    result = auto.run(
         _circle_bvp_func, _circle_bvp_stpnt, _circle_bvp_settings(), icu=icu, bcnd=_circle_bvp_bcnd,
     )
 

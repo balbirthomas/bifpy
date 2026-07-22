@@ -66,7 +66,7 @@ def _sphere_constraint_settings():
 
 
 def _run():
-    return auto.run_continuation(
+    return auto.run(
         _sphere_constraint_func, _sphere_constraint_stpnt, _sphere_constraint_settings(),
         icu=[auto.OBJECTIVE_FUNCTION_INDEX, 1],
         fopt=_sphere_constraint_fopt,

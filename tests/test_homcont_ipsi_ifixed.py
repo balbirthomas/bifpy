@@ -1,6 +1,6 @@
 """End-to-end test of HomCont's IPSI/IFIXED AUTO-constants (see the
 manual's HomCont chapter) - bifpy's own ipsi/ifixed arguments to
-run_continuation/restart_continuation.
+run/restart.
 
 IPSI activates monitoring of the named test functions
 (auto/src/homcont.f90's own PSIHO) without fixing them; IFIXED adds
@@ -99,7 +99,7 @@ def _twisted_settings():
 
 
 def test_ipsi_monitoring_does_not_perturb_the_converged_orbit():
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _twisted_stpnt, _twisted_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX], ipsi=[9, 10],
     )
@@ -124,7 +124,7 @@ def test_ipsi_monitoring_does_not_perturb_the_converged_orbit():
 def test_ifixed_adds_a_genuine_boundary_condition():
     settings = _twisted_settings()
     settings["nicu"] = 3
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _twisted_stpnt, settings,
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX, 15], ifixed=[9],
         keep_output=True,

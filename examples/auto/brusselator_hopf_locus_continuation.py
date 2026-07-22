@@ -98,7 +98,7 @@ def main():
     )
 
     print(f"Continuing in b (a fixed at {_A}) to find a Hopf bifurcation...")
-    result = auto.run_continuation(equation, starting_point, settings, icu=[2])
+    result = auto.run(equation, starting_point, settings, icu=[2])
 
     hopf = next(
         point
@@ -113,7 +113,7 @@ def main():
     locus_settings["nicu"] = 2      # now continuing in two parameters: b and a
     locus_settings["rl0"] = 0.1     # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 5.0     # (b, still icu[0] - see below) for this second run
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         equation, locus_settings, icu=[2, 1], restart_point=hopf,
     )
 

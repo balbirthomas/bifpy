@@ -101,7 +101,7 @@ def main():
     # see OBJECTIVE_FUNCTION_INDEX's own docstring.
     icu = [auto.OBJECTIVE_FUNCTION_INDEX, 1]
 
-    result = auto.run_continuation(
+    result = auto.run(
         constraint, starting_point, settings, icu=icu, fopt=objective,
     )
 

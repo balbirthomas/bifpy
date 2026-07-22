@@ -1,9 +1,9 @@
-"""End-to-end test of restart_continuation for
+"""End-to-end test of restart for
 IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC (IPS=14) and
 IPS_PARABOLIC_TIME_EVOLUTION (IPS=16): both work, via the same plain
 branch-extension (isw=1) restart already verified for
 IPS_PARABOLIC_STATIONARY_STATE in
-tests/test_parabolic_stationary_state_restart_continuation.py's own
+tests/test_parabolic_stationary_state_restart.py's own
 docstring (AUTOPE's own CASE(14)/CASE(16)/CASE(17) all call AUTOBV
 directly, bypassing the extended-system machinery general BVP's own
 locus continuations need) - reusing the exact decaying-Fourier-mode
@@ -72,7 +72,7 @@ def _periodic_settings(nmx):
 
 
 def test_periodic_time_evolution_restart_continues_and_matches_closed_form():
-    result = auto.run_continuation(
+    result = auto.run(
         _cosine_mode_func, _cosine_mode_stpnt, _periodic_settings(nmx=5),
         icu=[auto.TIME_INDEX],
     )
@@ -82,7 +82,7 @@ def test_periodic_time_evolution_restart_continues_and_matches_closed_form():
     assert point.boundary_value_solution.tangent is not None
     starting_time = point.parameters[0]
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _cosine_mode_func, _periodic_settings(nmx=15), icu=[auto.TIME_INDEX],
         restart_point=point, isw=1,
     )
@@ -141,7 +141,7 @@ def _user_bc_settings(nmx):
 
 
 def test_user_supplied_bc_time_evolution_restart_continues_and_matches_closed_form():
-    result = auto.run_continuation(
+    result = auto.run(
         _sine_mode_func, _sine_mode_stpnt, _user_bc_settings(nmx=5),
         icu=[auto.TIME_INDEX], bcnd=_sine_mode_bcnd,
     )
@@ -149,7 +149,7 @@ def test_user_supplied_bc_time_evolution_restart_continues_and_matches_closed_fo
     assert point.boundary_value_solution.tangent is not None
     starting_time = point.parameters[0]
 
-    restarted = auto.restart_continuation(
+    restarted = auto.restart(
         _sine_mode_func, _user_bc_settings(nmx=15), icu=[auto.TIME_INDEX],
         restart_point=point, isw=1, bcnd=_sine_mode_bcnd,
     )

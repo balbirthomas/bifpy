@@ -12,7 +12,7 @@ FUNC, equations and analytic derivatives alike.
 
 Run under bifpy.auto.IPS_EQUILIBRIUM rather than plp's own real
 IPS_ALGEBRAIC_SYSTEM (IPS=1) - both dispatch through the exact same
-AUTOAE-family driver (see bifpy.auto.run_continuation's own comment on
+AUTOAE-family driver (see bifpy.auto.run's own comment on
 this), so this makes no difference to the actual computation. This
 substitution is necessary because Hopf/branch-point detection is never
 attempted at all for IPS_ALGEBRAIC_SYSTEM: Auto-07p's own CHECKSP
@@ -135,7 +135,7 @@ def _assert_matches_real_auto07p(branch):
 
 
 def test_analytic_jacobian_matches_real_auto07p():
-    result = auto.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
+    result = auto.run(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
     assert len(result.branches) == 1
     _assert_matches_real_auto07p(result.branches[0])
 
@@ -147,8 +147,8 @@ def test_analytic_jacobian_matches_finite_differencing():
     gets written into Auto-07p's own column-major DFDU/DFDP buffers
     would show up as numerical disagreement here.
     """
-    analytic = auto.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
-    differenced = auto.run_continuation(_func, _stpnt, _settings(jac=0), icu=[4])
+    analytic = auto.run(_func, _stpnt, _settings(jac=1), icu=[4], jac=_jac)
+    differenced = auto.run(_func, _stpnt, _settings(jac=0), icu=[4])
 
     assert len(analytic.branches) == 1
     assert len(differenced.branches) == 1
@@ -173,4 +173,4 @@ def test_missing_jac_callback_raises_before_starting_subprocess():
     derivative memory.
     """
     with pytest.raises(ValueError, match="jac"):
-        auto.run_continuation(_func, _stpnt, _settings(jac=1), icu=[4])
+        auto.run(_func, _stpnt, _settings(jac=1), icu=[4])

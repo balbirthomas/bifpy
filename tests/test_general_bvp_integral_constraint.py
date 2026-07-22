@@ -109,7 +109,7 @@ def test_integral_constraint_pins_the_eigenfunction_amplitude_to_the_closed_form
     # predicted to stay fixed at exactly 1 throughout (see this
     # module's own docstring for why)
     icu = [2, 1]
-    result = auto.run_continuation(_func, _stpnt, _settings(), icu=icu, bcnd=_bcnd, icnd=_icnd)
+    result = auto.run(_func, _stpnt, _settings(), icu=icu, bcnd=_bcnd, icnd=_icnd)
 
     branch = result.branches[0]
     assert len(branch.points) > 10

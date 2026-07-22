@@ -46,7 +46,7 @@ def _default_settings():
 
 
 def test_algebraic_continuation_follows_sqrt_branch():
-    result = auto.run_continuation(
+    result = auto.run(
         _func, _stpnt, _default_settings(), icu=[1]
     )
 
@@ -90,7 +90,7 @@ def test_invalid_continuation_parameter_raises_autoerror_and_keeps_output():
     bifpy.auto.ContinuationResult.output_directory).
     """
     with pytest.raises(auto.AutoError) as raised:
-        auto.run_continuation(_func, _stpnt, _default_settings(), icu=[0])
+        auto.run(_func, _stpnt, _default_settings(), icu=[0])
 
     message = str(raised.value)
     assert "Invalid parameter index" in message

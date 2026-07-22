@@ -1,7 +1,7 @@
-"""End-to-end test of restart_continuation for the *other* half of
+"""End-to-end test of restart for the *other* half of
 general BVP's own extended-system locus continuation: a curve of
 branch points, not folds (see
-tests/test_general_bvp_restart_continuation.py for the fold-of-BVP
+tests/test_general_bvp_restart.py for the fold-of-BVP
 case already verified). Auto-07p's own manual is explicit these are a
 documented capability: "Determine folds and branch points along
 solution families to [a general] boundary value problem... Curves of
@@ -42,7 +42,7 @@ fold-of-BVP case:
    collected is freed when that process exits regardless.
 
 No changes were needed to the restart dispatch itself
-(`_RESTART_SUPPORTED_IPS_VALUES`, `restart_continuation`'s own post-
+(`_RESTART_SUPPORTED_IPS_VALUES`, `restart`'s own post-
 processing): `IPS_GENERAL_BVP` was already listed (for the fold case),
 and the existing `write_boundary_value_solution_restart_record`/
 `parse_fort8_boundary_value_solutions` machinery is fully generic
@@ -115,7 +115,7 @@ def _predicted_s(m):
 
 
 def test_branch_point_is_found_at_the_exact_closed_form_value():
-    result = auto.run_continuation(
+    result = auto.run(
         _sspg_func, _sspg_stpnt, _sspg_settings(), icu=[1], bcnd=_sspg_bcnd,
     )
     bp = next(
@@ -127,8 +127,8 @@ def test_branch_point_is_found_at_the_exact_closed_form_value():
     assert bp.boundary_value_solution.tangent is not None
 
 
-def test_restart_continuation_traces_the_branch_point_locus():
-    result = auto.run_continuation(
+def test_restart_traces_the_branch_point_locus():
+    result = auto.run(
         _sspg_func, _sspg_stpnt, _sspg_settings(), icu=[1], bcnd=_sspg_bcnd,
     )
     bp = next(
@@ -142,13 +142,13 @@ def test_restart_continuation_traces_the_branch_point_locus():
     # first call: only generates starting data for the locus (a short
     # sub-run - the same "generating starting data" two-call pattern
     # already established for fold-of-BVP continuation)
-    generated = auto.restart_continuation(
+    generated = auto.restart(
         _sspg_func, restart_settings, icu=icu2, restart_point=bp, bcnd=_sspg_bcnd,
     )
     starting_point = next(point for point in generated.branches[0].points if point.is_labeled)
 
     # second call, from that new point: traces the real locus
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _sspg_func, restart_settings, icu=icu2, restart_point=starting_point, bcnd=_sspg_bcnd,
     )
 

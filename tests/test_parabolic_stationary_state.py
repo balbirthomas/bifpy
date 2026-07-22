@@ -93,7 +93,7 @@ def _settings():
 
 
 def test_stationary_front_matches_closed_form_at_every_mesh_point():
-    result = auto.run_continuation(
+    result = auto.run(
         _bistable_reaction_func, _bistable_reaction_stpnt, _settings(),
         icu=[auto.PARABOLIC_DOMAIN_LENGTH_INDEX],
         bcnd=_bistable_reaction_bcnd,

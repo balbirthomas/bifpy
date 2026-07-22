@@ -59,7 +59,7 @@ def _decay_settings():
 
 
 def test_every_step_matches_the_exact_implicit_euler_recursion():
-    result = auto.run_continuation(
+    result = auto.run(
         _decay_func, _decay_stpnt, _decay_settings(),
         icu=[auto.TIME_INDEX],
     )
@@ -82,7 +82,7 @@ def test_every_step_matches_the_exact_implicit_euler_recursion():
 
 
 def test_converges_to_the_known_equilibrium():
-    result = auto.run_continuation(
+    result = auto.run(
         _decay_func, _decay_stpnt, _decay_settings(),
         icu=[auto.TIME_INDEX],
     )

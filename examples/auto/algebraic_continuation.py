@@ -78,7 +78,7 @@ def main():
         epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
     )
 
-    result = auto.run_continuation(
+    result = auto.run(
         equation, starting_point, settings, icu=[1]
     )
 

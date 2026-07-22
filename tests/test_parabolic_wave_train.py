@@ -89,7 +89,7 @@ def _settings():
 
 
 def test_wave_train_matches_closed_form_at_every_mesh_point():
-    result = auto.run_continuation(
+    result = auto.run(
         _sine_reaction_func, _sine_reaction_stpnt, _settings(),
         icu=[1, auto.WAVE_TRAIN_WAVELENGTH_INDEX],
     )

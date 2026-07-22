@@ -6,7 +6,7 @@ and its own detailed "ops" demo walkthrough (manual section 17.2).
 Restart-only (see bifpy.auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's
 own docstring for why - auto/src/optimization.f90's own STPNPO always
 reads a restart file, never a cold start), so this reuses the same
-Bautin fold-of-limit-cycles model tests/test_restart_continuation.py
+Bautin fold-of-limit-cycles model tests/test_restart.py
 already established and verified (a supercritical/subcritical Hopf
 normal form with an added quintic term):
 
@@ -16,8 +16,8 @@ normal form with an added quintic term):
 whose circular limit cycle has amplitude r^2 = [a + sqrt(a^2+4*mu)]/2,
 existing only for mu >= -a^2/4 - a fold (turning point) of periodic
 orbits at exactly mu = -a^2/4, already independently verified in
-test_restart_continuation.py's own
-test_restart_continuation_traces_the_bautin_fold_of_orbits_locus.
+test_restart.py's own
+test_restart_traces_the_bautin_fold_of_orbits_locus.
 
 The objective functional used here is the integral of mu itself:
 
@@ -110,7 +110,7 @@ def _predicted_fold_of_orbits_mu(a):
 def test_optimization_of_periodic_solutions_locates_the_known_extremum():
     periodic_orbit_settings = _bautin_periodic_orbit_settings()
     icu = [1, auto.PERIOD_INDEX]
-    periodic_orbit_result = auto.run_continuation(
+    periodic_orbit_result = auto.run(
         _bautin_func, _bautin_stpnt, periodic_orbit_settings, icu=icu,
     )
 
@@ -136,7 +136,7 @@ def test_optimization_of_periodic_solutions_locates_the_known_extremum():
     optimization_settings["nmx"] = 15
     icu_optimization = [1, auto.PERIOD_INDEX, 12, -21, -31]
 
-    result = auto.restart_continuation(
+    result = auto.restart(
         _bautin_func, optimization_settings, icu=icu_optimization, restart_point=restart_point,
         source_ips=auto.IPS_PERIODIC_ORBIT, isw=1, fopt=_bautin_objective,
     )
@@ -156,7 +156,7 @@ def test_optimization_of_periodic_solutions_locates_the_known_extremum():
     # matches the closed form...
     assert math.isclose(extremum.parameters[0], _predicted_fold_of_orbits_mu(_BAUTIN_A), rel_tol=1e-6)
     # ...and independently matches the same fold already found via
-    # native IPS=2 fold detection in test_restart_continuation.py, a
+    # native IPS=2 fold detection in test_restart.py, a
     # second, unrelated Auto-07p subsystem computing the same answer
     already_verified_fold_mu = -0.25
     assert math.isclose(extremum.parameters[0], already_verified_fold_mu, rel_tol=1e-6)

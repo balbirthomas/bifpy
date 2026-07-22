@@ -152,7 +152,7 @@ def main():
     # elsewhere in this project's examples does.
     icu = [1, auto.HOMCONT_ORBIT_LENGTH_INDEX]
 
-    result = auto.run_continuation(equation, starting_point, settings, icu=icu)
+    result = auto.run(equation, starting_point, settings, icu=icu)
 
     labeled_point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     orbit = labeled_point.homoclinic_orbit

@@ -10,7 +10,7 @@ internal consistency).
 Each of the four follows the same recipe: continue an equilibrium
 family in one parameter to find an ordinary codimension-1 special
 point (a FOLD or a HOPF_BIFURCATION), then restart that point as a
-*locus* in two parameters (bifpy.auto.restart_continuation) and
+*locus* in two parameters (bifpy.auto.restart) and
 continue it until it reaches a codimension-2 point - where a second
 condition becomes true simultaneously with the first:
 
@@ -75,7 +75,7 @@ condition becomes true simultaneously with the first:
   detection spuriously; only the final BOGDANOV_TAKENS point matters
   for what this test actually checks.
 
-Every restart_continuation call below uses whichever ds sign (see each
+Every restart call below uses whichever ds sign (see each
 test's own comment) actually moves toward the codimension-2 point -
 the same closed-form locus can be continued in either direction, and
 only one direction reaches the point within a reasonable number of
@@ -113,7 +113,7 @@ def _cusp_settings():
 
 def test_cusp_point():
     settings = _cusp_settings()
-    result = auto.run_continuation(_cusp_func, _cusp_stpnt, settings, icu=[1])
+    result = auto.run(_cusp_func, _cusp_stpnt, settings, icu=[1])
     fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 1.0)
 
@@ -123,7 +123,7 @@ def test_cusp_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = -0.01
-    locus = auto.restart_continuation(_cusp_func, restart_settings, icu=[1, 2], restart_point=fold)
+    locus = auto.restart(_cusp_func, restart_settings, icu=[1, 2], restart_point=fold)
     branch = locus.branches[0]
 
     cusp_points = [p for p in branch.points if p.point_type == auto.PointType.CUSP]
@@ -164,7 +164,7 @@ def _bautin_settings():
 
 def test_generalized_hopf_point():
     settings = _bautin_settings()
-    result = auto.run_continuation(_bautin_func, _bautin_stpnt, settings, icu=[1])
+    result = auto.run(_bautin_func, _bautin_stpnt, settings, icu=[1])
     hopf = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.HOPF_BIFURCATION)
     assert math.isclose(hopf.all_parameters[0], 0.0, abs_tol=1e-5)
 
@@ -175,7 +175,7 @@ def test_generalized_hopf_point():
     restart_settings["ds"] = -0.05
     restart_settings["dsmax"] = 0.05
     restart_settings["dsmin"] = 0.0005
-    locus = auto.restart_continuation(_bautin_func, restart_settings, icu=[1, 2], restart_point=hopf)
+    locus = auto.restart(_bautin_func, restart_settings, icu=[1, 2], restart_point=hopf)
     branch = locus.branches[0]
 
     gh_points = [p for p in branch.points if p.point_type == auto.PointType.GENERALIZED_HOPF]
@@ -218,7 +218,7 @@ def _fold_hopf_settings():
 
 def test_zero_hopf_point():
     settings = _fold_hopf_settings()
-    result = auto.run_continuation(_fold_hopf_func, _fold_hopf_stpnt, settings, icu=[2])
+    result = auto.run(_fold_hopf_func, _fold_hopf_stpnt, settings, icu=[2])
     fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 0.0, abs_tol=1e-9)
 
@@ -229,7 +229,7 @@ def test_zero_hopf_point():
     restart_settings["ds"] = 0.05
     restart_settings["dsmax"] = 0.05
     restart_settings["dsmin"] = 0.0005
-    locus = auto.restart_continuation(_fold_hopf_func, restart_settings, icu=[2, 1], restart_point=fold)
+    locus = auto.restart(_fold_hopf_func, restart_settings, icu=[2, 1], restart_point=fold)
     branch = locus.branches[0]
 
     zero_hopf_points = [p for p in branch.points if p.point_type == auto.PointType.ZERO_HOPF]
@@ -273,7 +273,7 @@ def _bt_settings():
 
 def test_bogdanov_takens_point():
     settings = _bt_settings()
-    result = auto.run_continuation(_bt_func, _bt_stpnt, settings, icu=[1])
+    result = auto.run(_bt_func, _bt_stpnt, settings, icu=[1])
     hopf = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.HOPF_BIFURCATION)
     assert math.isclose(hopf.all_parameters[0], 0.0, abs_tol=1e-5)
 
@@ -289,7 +289,7 @@ def test_bogdanov_takens_point():
     restart_settings["ds"] = 0.02
     restart_settings["dsmax"] = 0.02
     restart_settings["dsmin"] = 0.0002
-    locus = auto.restart_continuation(_bt_func, restart_settings, icu=[1, 2], restart_point=hopf)
+    locus = auto.restart(_bt_func, restart_settings, icu=[1, 2], restart_point=hopf)
     branch = locus.branches[0]
 
     bt_points = [p for p in branch.points if p.point_type == auto.PointType.BOGDANOV_TAKENS]

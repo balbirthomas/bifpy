@@ -92,7 +92,7 @@ fold/branch-point-locus continuation, are not yet verified):
 `um3`, `bvp` (ported above), `int` (ported above)
 
 **HomCont** (`IPS` 9), not yet ported (problem type now supported,
-including restart_continuation, family continuation, twisted orbits,
+including restart, family continuation, twisted orbits,
 heteroclinic orbits, and `iequib` values that continue the equilibrium
 too - `iequib=1`/`-2`; `iequib=2`, homoclinic orbits to a saddle-node,
 needs a `dat`-file starting guess like `mtn`'s own, see

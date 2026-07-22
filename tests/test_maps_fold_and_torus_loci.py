@@ -1,11 +1,11 @@
-"""End-to-end test of restart_continuation for a map (IPS_MAP, IPS=-1)
+"""End-to-end test of restart for a map (IPS_MAP, IPS=-1)
 tracing a FOLD locus and a TORUS (Neimark-Sacker) locus in two
 parameters - the two special-point kinds
-tests/test_maps_restart_continuation.py's own period-doubling locus
+tests/test_maps_restart.py's own period-doubling locus
 test left untried.
 
 Both need no new bifpy machinery at all: the same single-call
-restart_continuation shape test_maps_restart_continuation.py's own
+restart shape test_maps_restart.py's own
 period-doubling locus already established (maps dispatch through the
 same AUTODS/AUTOAE-family machinery algebraic and equilibrium
 continuations use, with no "generating starting data" sub-run) works
@@ -85,13 +85,13 @@ def _predicted_fold_c(mu):
     return 1.0 / (4.0 * mu)
 
 
-def test_restart_continuation_traces_the_map_fold_locus():
+def test_restart_traces_the_map_fold_locus():
     settings = _fold_settings()
     # c is the primary continuation parameter (icu=[2]) so the run
     # starts at the trivial fixed point u=0, c=0 and grows c towards
     # the fold at c=0.25 (mu fixed at 1) - see this module's own
     # docstring for the closed form.
-    result = auto.run_continuation(_fold_func, _fold_stpnt, settings, icu=[2])
+    result = auto.run(_fold_func, _fold_stpnt, settings, icu=[2])
 
     fold = next(
         point for branch in result.branches for point in branch.points
@@ -107,7 +107,7 @@ def test_restart_continuation_traces_the_map_fold_locus():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     icu2 = [2, 1]  # c (the original run's own parameter) first, then mu
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _fold_func, restart_settings, icu=icu2, restart_point=fold,
     )
 
@@ -121,7 +121,7 @@ def test_restart_continuation_traces_the_map_fold_locus():
         assert math.isclose(c, _predicted_fold_c(mu), rel_tol=1e-5)
         # a locus continuation's own points are REGULAR with respect to
         # the extended (fold-condition-augmented) system, not FOLD
-        # again - the same distinction test_restart_continuation.py's
+        # again - the same distinction test_restart.py's
         # own cusp-fold-locus test already documents
         assert point.point_type in (auto.PointType.REGULAR, auto.PointType.END_POINT)
 
@@ -165,11 +165,11 @@ def _torus_settings():
     )
 
 
-def test_restart_continuation_traces_the_map_torus_locus():
+def test_restart_traces_the_map_torus_locus():
     settings = _torus_settings()
     # a is held fixed at 1 for the cold-start run (icu=[1]), so the
     # torus bifurcation must be found exactly at r=1.
-    result = auto.run_continuation(_torus_func, _torus_stpnt, settings, icu=[1])
+    result = auto.run(_torus_func, _torus_stpnt, settings, icu=[1])
 
     torus = next(
         point for branch in result.branches for point in branch.points
@@ -190,7 +190,7 @@ def test_restart_continuation_traces_the_map_torus_locus():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     icu2 = [1, 2]
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _torus_func, restart_settings, icu=icu2, restart_point=torus,
     )
 
@@ -214,5 +214,5 @@ def test_restart_continuation_traces_the_map_torus_locus():
         # it stays fixed at this model's own constant theta throughout
         # the locus, the same way a Hopf locus's own
         # auto-appended period tracks the bifurcating orbit
-        # (test_restart_continuation.py's own Brusselator test)
+        # (test_restart.py's own Brusselator test)
         assert math.isclose(point.all_parameters[11], _THETA, rel_tol=1e-5)

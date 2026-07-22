@@ -92,7 +92,7 @@ def _saddle_homoclinic_settings():
 
 
 def test_converged_orbit_matches_closed_form_at_every_mesh_point():
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )
@@ -115,7 +115,7 @@ def test_converged_orbit_matches_closed_form_at_every_mesh_point():
 
 
 def test_orbit_approaches_the_saddle_equilibrium_at_both_ends():
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_homoclinic_func, _saddle_homoclinic_stpnt, _saddle_homoclinic_settings(),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )

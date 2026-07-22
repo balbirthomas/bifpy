@@ -52,8 +52,8 @@ def test_thu_reweights_a_fast_state_variable():
         epsl=1e-7, epsu=1e-7, epss=1e-5,
     )
 
-    unweighted = auto.run_continuation(func, stpnt, settings, icu=[1])
-    reweighted = auto.run_continuation(func, stpnt, settings, icu=[1], thu={2: 1e-6})
+    unweighted = auto.run(func, stpnt, settings, icu=[1])
+    reweighted = auto.run(func, stpnt, settings, icu=[1], thu={2: 1e-6})
 
     for result in (unweighted, reweighted):
         for point in result.branches[0].points:
@@ -97,8 +97,8 @@ def test_thl_reweights_a_large_magnitude_parameter():
         epsl=1e-7, epsu=1e-7, epss=1e-5,
     )
 
-    unweighted = auto.run_continuation(func, stpnt, settings, icu=[1])
-    reweighted = auto.run_continuation(func, stpnt, settings, icu=[1], thl={1: 1e-6})
+    unweighted = auto.run(func, stpnt, settings, icu=[1])
+    reweighted = auto.run(func, stpnt, settings, icu=[1], thl={1: 1e-6})
 
     for result in (unweighted, reweighted):
         for point in result.branches[0].points:

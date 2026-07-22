@@ -113,7 +113,7 @@ def _kpr_settings():
 
 
 def test_istart_3_matches_real_auto07p():
-    result = auto.run_continuation(
+    result = auto.run(
         _kpr_func, _kpr_stpnt, _kpr_settings(),
         icu=[auto.HOMCONT_ORBIT_LENGTH_INDEX, _HOMOTOPY_OMEGA_INDEX],
         uzr={_HOMOTOPY_OMEGA_INDEX: 0.0},
@@ -146,7 +146,7 @@ def test_orbit_grows_from_the_tiny_initial_displacement():
     connection - checked directly, not just at the two reference
     points above.
     """
-    result = auto.run_continuation(
+    result = auto.run(
         _kpr_func, _kpr_stpnt, _kpr_settings(),
         icu=[auto.HOMCONT_ORBIT_LENGTH_INDEX, _HOMOTOPY_OMEGA_INDEX],
         uzr={_HOMOTOPY_OMEGA_INDEX: 0.0},

@@ -98,7 +98,7 @@ def main():
     )
 
     print("Run 1: continuing the equilibrium in d...")
-    result = auto.run_continuation(
+    result = auto.run(
         reaction_chain, starting_point, equilibrium_settings, icu=[1],
         uzstop={1: 0.4}, thl=_THL,
     )
@@ -117,7 +117,7 @@ def main():
     periodic_orbit_settings["nmx"] = 200
 
     for hopf in hopf_points:
-        orbits = auto.restart_continuation(
+        orbits = auto.restart(
             reaction_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
             uzstop={1: 0.25}, thl=_THL,

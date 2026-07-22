@@ -31,12 +31,12 @@ algebraic systems and equilibria use; see auto/capi/bifpy_capi.f90's
 own comments on IPS_MAP).
 
 Auto-07p's own automatic branch-switching (bifpy_capi.f90 always sets
-mxbf > 0) means a single run_continuation call here returns more than
+mxbf > 0) means a single run call here returns more than
 one branch: branch 1 is the trivial fixed point's own family (where
 the transcritical bifurcation is found), and branch 2 is the family
 Auto-07p automatically switches onto at that point (the nontrivial
 fixed point's own family, where the period-doubling bifurcation is
-found) - this is not bifpy's own restart_continuation machinery, just
+found) - this is not bifpy's own restart machinery, just
 Auto-07p's own built-in behavior for this problem type.
 """
 
@@ -70,7 +70,7 @@ def _logistic_map_settings(iid=2):
 
 
 def test_trivial_branch_multiplier_matches_closed_form():
-    result = auto.run_continuation(
+    result = auto.run(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(), icu=[1],
     )
     trivial_branch = result.branches[0]
@@ -95,7 +95,7 @@ def test_trivial_branch_multiplier_matches_closed_form():
 
 
 def test_transcritical_bifurcation_found_at_mu_equals_one():
-    result = auto.run_continuation(
+    result = auto.run(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(), icu=[1],
     )
     trivial_branch = result.branches[0]
@@ -108,7 +108,7 @@ def test_transcritical_bifurcation_found_at_mu_equals_one():
 
 
 def test_period_doubling_bifurcation_found_at_mu_equals_three():
-    result = auto.run_continuation(
+    result = auto.run(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(), icu=[1],
     )
     # Auto-07p's own automatic branch-switching lands on the nontrivial
@@ -143,7 +143,7 @@ def test_period_doubling_bifurcation_found_at_mu_equals_three():
 
 
 def test_map_multipliers_absent_when_iid_left_at_default():
-    result = auto.run_continuation(
+    result = auto.run(
         _logistic_map_func, _logistic_map_stpnt, _logistic_map_settings(iid=0), icu=[1],
     )
     for branch in result.branches:

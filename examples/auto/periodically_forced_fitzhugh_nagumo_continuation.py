@@ -58,7 +58,7 @@ it the way it does for ISW_HOPF_TO_PERIODIC_ORBIT/
 ISW_SPECIAL_POINT_LOCUS elsewhere in this directory - restarting from
 an ordinary (non-bifurcation) labeled point works exactly the same way
 restarting from a special one does, since bifpy.auto's own
-restart_continuation reads its starting data from restart_point
+restart reads its starting data from restart_point
 directly either way).
 
 Run this example with:
@@ -142,7 +142,7 @@ def main():
     )
 
     print("Run 1: homotopy in r (beta fixed at 100) from the known r=0 solution to r=0.2...")
-    result = auto.run_continuation(
+    result = auto.run(
         periodically_forced_fitzhugh_nagumo, starting_point, settings,
         icu=[3, auto.PERIOD_INDEX], uzr={3: 0.2},
     )
@@ -159,7 +159,7 @@ def main():
     r_02 = next(point for point in points if point.point_type == auto.PointType.USER_SPECIFIED_VALUE)
     print(f"\nRun 2: restarting from r = {r_02.parameters[0]:.6f}, now continuing in beta instead of r...")
     settings_2 = dict(settings, nmx=20, ds=-0.5, dsmax=5.0)
-    result_2 = auto.restart_continuation(
+    result_2 = auto.restart(
         periodically_forced_fitzhugh_nagumo, settings_2, icu=[5, auto.PERIOD_INDEX],
         restart_point=r_02, isw=_ISW_ORDINARY_CONTINUATION,
     )

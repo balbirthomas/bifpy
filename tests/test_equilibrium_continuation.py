@@ -59,7 +59,7 @@ def _default_settings():
 
 
 def test_hopf_bifurcation_detected_with_correct_stability():
-    result = auto.run_continuation(_func, _stpnt, _default_settings(), icu=[1])
+    result = auto.run(_func, _stpnt, _default_settings(), icu=[1])
 
     assert len(result.branches) == 1
     branch = result.branches[0]
@@ -118,7 +118,7 @@ def test_algebraic_system_never_evaluates_stability():
         rl0=0.0, rl1=10.0, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,
     )
-    result = auto.run_continuation(func, stpnt, settings, icu=[1])
+    result = auto.run(func, stpnt, settings, icu=[1])
 
     for point in result.branches[0].points:
         assert point.stability == auto.Stability.NOT_EVALUATED

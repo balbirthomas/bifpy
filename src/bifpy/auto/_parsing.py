@@ -2,7 +2,7 @@
 result objects (see bifpy.results), and writes the one file format
 bifpy needs to hand back to Auto-07p rather than just read: a restart
 record, used to resume a continuation from a point a previous run
-already found (see bifpy.auto._process.restart_continuation).
+already found (see bifpy.auto._process.restart).
 
 fort.7 is the text file Auto-07p writes describing the bifurcation
 diagram of a continuation run: one line per computed point, plus a
@@ -45,7 +45,7 @@ SolutionPoint (with its tangent, or its periodic_orbit.tangent,
 already populated), each writes a file Auto-07p's own restart
 mechanism (its "IRS" AUTO-constant) can read back in, to resume a
 continuation from exactly that point rather than starting cold - see
-bifpy.auto._process.restart_continuation, the only caller that needs this.
+bifpy.auto._process.restart, the only caller that needs this.
 
 Nothing outside this module (and bifpy.auto._process, which calls it)
 needs to know anything about these files' text formats.
@@ -177,7 +177,7 @@ def _point_type_for_code(type_code: int) -> results.PointType:
     LBTYPE recognises every code in _POINT_TYPE_BY_CODE directly, but
     also a further family of codes it does not enumerate explicitly:
     continuing the *locus* of a special point (for example, a curve of
-    folds in two parameters - see bifpy.auto._process.restart_continuation)
+    folds in two parameters - see bifpy.auto._process.restart)
     tracks its own point types offset by a multiple of ten from the
     codes above - an END_POINT on such a locus is reported as code 29,
     not the ordinary 9, for instance. LBTYPE handles this by reducing
@@ -308,7 +308,7 @@ def _parse_point_line(line: str, state_count: int, stability_is_evaluated: bool)
     label, the value of the first continuation parameter, the solution
     measure, one value per state column, and then the values of any
     remaining continuation parameters (there is more than one
-    whenever icu, the argument to bifpy.auto._process.run_continuation,
+    whenever icu, the argument to bifpy.auto._process.run,
     has more than one entry - for example, continuing a periodic
     orbit's period alongside a model parameter). Auto-07p only ever
     prints the *first* continuation parameter's value right after the
@@ -850,7 +850,7 @@ def attach_optimality_orbits(continuation_result, orbits_by_label, metadata_by_l
 
     The tangent data on each orbit is kept, not dropped, the same way
     attach_boundary_value_solutions keeps it - bifpy.auto._process.
-    restart_continuation needs it to restart from a located extremum
+    restart needs it to restart from a located extremum
     at all (in particular, for Auto-07p's own branch-switching onto
     the family with nonzero adjoint variables - see
     bifpy.results.OptimalityOrbitTangent's own docstring).
@@ -892,7 +892,7 @@ def attach_homoclinic_orbits(continuation_result, orbits_by_label, metadata_by_l
 
     The tangent data on each orbit is kept, not dropped, the same way
     attach_boundary_value_solutions keeps it - bifpy.auto._process.
-    restart_continuation needs it for a HomCont restart the same way
+    restart needs it for a HomCont restart the same way
     it needs PeriodicOrbit.tangent for a periodic-orbit one.
 
     continuation_result and the two dicts are left unmodified -
@@ -943,7 +943,7 @@ def attach_boundary_value_solutions(continuation_result, solutions_by_label, met
     every label those dicts actually have data for.
 
     Unlike attach_homoclinic_orbits, the tangent data on each solution
-    is kept, not dropped - bifpy.auto._process.restart_continuation needs
+    is kept, not dropped - bifpy.auto._process.restart needs
     it for a general-BVP restart the same way it needs
     PeriodicOrbit.tangent for a periodic-orbit one.
 
@@ -1236,7 +1236,7 @@ def write_restart_record(point, ips, path):
     for a labeled point of an algebraic or equilibrium continuation -
     matching WRTSP8 field-for-field, and matching what FINDLB/READSOL
     (auto/src/io.f90, the routines that read it back in) expect. See
-    tests/test_restart_continuation.py for an end-to-end check against
+    tests/test_restart.py for an end-to-end check against
     Auto-07p's own analytic answer for a fold-locus continuation of the
     cusp normal form, matching to 5 significant figures.
 
@@ -1274,13 +1274,13 @@ def write_restart_record(point, ips, path):
     is meaningful for Auto-07p to read back on a restart
     (auto/src/homcont.f90's own GETIPS3) and the caller is in the best
     position to know it precisely - see
-    bifpy.auto._process.restart_continuation's own source_ips, which
+    bifpy.auto._process.restart's own source_ips, which
     is not always identical to the target run's settings["ips"] (the
     Hopf branch-switch case).
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy.auto._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart, the only caller that needs
     this function: it always writes to a fresh temporary directory's
     fort.3, the file Auto-07p's own restart mechanism reads from by
     default.
@@ -1412,9 +1412,9 @@ def write_periodic_orbit_restart_record(point, ips, path):
     """Writes one Auto-07p restart-file record for point to path, in
     exactly the format Auto-07p's own WRTBV8 (auto/src/bvp.f90) writes
     for a labeled point of a periodic-orbit continuation - matching
-    WRTBV8 field-for-field. See tests/test_restart_continuation.py for
+    WRTBV8 field-for-field. See tests/test_restart.py for
     an end-to-end check against a known closed-form fold-of-periodic-
-    orbits locus (bifpy.auto._process.restart_continuation's own docstring
+    orbits locus (bifpy.auto._process.restart's own docstring
     explains why periodic-orbit restarts need two calls).
 
     Unlike write_restart_record's format, the tangent data here is not
@@ -1446,7 +1446,7 @@ def write_periodic_orbit_restart_record(point, ips, path):
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy.auto._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart, the only caller that needs
     this function.
     """
     orbit = point.periodic_orbit
@@ -1480,7 +1480,7 @@ def write_optimality_orbit_restart_record(point, ips, path):
 
     This is what makes Auto-07p's own branch-switching at a located
     extremum possible at all (the manual's own "ops" demo Run 4,
-    isw=ISW_SPECIAL_POINT_LOCUS negated - a plain restart_continuation
+    isw=ISW_SPECIAL_POINT_LOCUS negated - a plain restart
     call with a negative isw): without this, there is no way to
     restart from a point this problem type itself produced.
 
@@ -1500,7 +1500,7 @@ def write_optimality_orbit_restart_record(point, ips, path):
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy.auto._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart, the only caller that needs
     this function.
     """
     orbit = point.optimality_orbit
@@ -1551,7 +1551,7 @@ def write_boundary_value_solution_restart_record(point, ips, path):
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy.auto._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart, the only caller that needs
     this function.
     """
     orbit = point.boundary_value_solution
@@ -1598,7 +1598,7 @@ def write_homoclinic_orbit_restart_record(point, ips, path):
 
     path is the filesystem path to write to (a string or a
     pathlib.Path) - overwritten if it already exists. See
-    bifpy.auto._process.restart_continuation, the only caller that needs
+    bifpy.auto._process.restart, the only caller that needs
     this function.
     """
     orbit = point.homoclinic_orbit
@@ -1921,7 +1921,7 @@ def attach_fort9_data(
     never has Floquet or map multipliers; a periodic-orbit continuation
     never has eigenvalues or map multipliers; a map continuation never
     has eigenvalues or Floquet multipliers), so
-    bifpy.auto._process.run_continuation and restart_continuation only ever
+    bifpy.auto._process.run and restart only ever
     pass the one that applies.
 
     continuation_result and the dicts are left unmodified - bifpy.results
@@ -1957,7 +1957,7 @@ def attach_fort9_data(
 
 def write_dat_file(normalized_time, state, path):
     """Writes a plain-text starting-orbit data file for Auto-07p's own
-    "dat" AUTO-constant to read (bifpy.auto._process.run_continuation's own
+    "dat" AUTO-constant to read (bifpy.auto._process.run's own
     dat= parameter), matching STPNUB (auto/src/toolboxbv.f90), the
     routine that reads it back in.
 
@@ -1980,7 +1980,7 @@ def write_dat_file(normalized_time, state, path):
     sequence of that point's own state values, ndim long. Passing an
     orbit object's own .normalized_time/.state attributes directly
     (rather than unpacking them) is exactly what
-    bifpy.auto._process.run_continuation's own dat= parameter does when
+    bifpy.auto._process.run's own dat= parameter does when
     given such an object.
 
     path is the filesystem path to write to (a string or a

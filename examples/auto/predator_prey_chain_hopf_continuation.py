@@ -39,7 +39,7 @@ first step still matches without it, but each subsequent step's own
 direction depends on the *previous* one, so a different constraint
 weighting compounds into a visibly different, still perfectly valid,
 but no longer matching branch after only a handful of steps. This
-example passes thl={11: 0.0} to run_continuation/restart_continuation
+example passes thl={11: 0.0} to run/restart
 throughout for exactly this reason, matching the real demo's own
 output digit for digit at every single computed point, not merely at
 its final one.
@@ -126,7 +126,7 @@ def main():
     )
 
     print("Run 1: continuing the equilibrium in p1...")
-    result = auto.run_continuation(
+    result = auto.run(
         food_chain, starting_point, equilibrium_settings, icu=[1],
         uzstop={1: [0.0, 0.6]}, thl=_THL,
     )
@@ -148,7 +148,7 @@ def main():
     periodic_orbit_settings["nmx"] = 15
     periodic_orbit_settings["ds"] = 0.1
     periodic_orbit_settings["dsmax"] = 0.5
-    orbits = auto.restart_continuation(
+    orbits = auto.restart(
         food_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
         restart_point=hopf_2, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, thl=_THL,
     )
@@ -168,7 +168,7 @@ def main():
     locus_settings["nmx"] = 100
     locus_settings["rl1"] = 0.58
     locus_settings["dsmax"] = 0.1
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         food_chain, locus_settings, icu=[1, 4], restart_point=hopf_2,
         uzstop={1: [0.0, 0.6]}, thl=_THL,
     )

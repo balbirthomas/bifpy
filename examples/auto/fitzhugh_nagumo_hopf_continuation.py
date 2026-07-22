@@ -97,7 +97,7 @@ def main():
     )
 
     print("Continuing the equilibrium in a to find a Hopf bifurcation...")
-    result = auto.run_continuation(
+    result = auto.run(
         fitzhugh_nagumo, starting_point, equilibrium_settings, icu=[1], uzstop={1: 1.0},
     )
     hopf = next(
@@ -113,7 +113,7 @@ def main():
     periodic_orbit_settings["nicu"] = 2   # a and the period are now both free
     periodic_orbit_settings["nmx"] = 500
     periodic_orbit_settings["ds"] = 0.05
-    orbits = auto.restart_continuation(
+    orbits = auto.restart(
         fitzhugh_nagumo, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
         restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, uzstop={1: 0.0},
     )
@@ -134,7 +134,7 @@ def main():
 
     for ds, direction in [(0.01, "increasing c"), (-0.01, "decreasing c")]:
         locus_settings["ds"] = ds
-        locus = auto.restart_continuation(
+        locus = auto.restart(
             fitzhugh_nagumo, locus_settings, icu=[1, 3], restart_point=hopf,
             uzstop={1: 0.0, 3: 10.0},
         )

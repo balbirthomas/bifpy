@@ -5,7 +5,7 @@ label of a branch point in a generic (non-symmetric) system then a
 locus of such points will be computed. Two additional free parameters
 must be specified"), as opposed to ISW=2's own non-generic (symmetric)
 case already verified in
-tests/test_general_bvp_branch_point_restart_continuation.py (one
+tests/test_general_bvp_branch_point_restart.py (one
 additional free parameter, auto-appended by Auto-07p itself - no
 manual index computation needed).
 
@@ -13,7 +13,7 @@ No real Auto-07p demo uses ISW=3 at all - not even sspg itself, despite
 being named "BPCONT for NON-GENERIC non-periodic BVP" (its own name
 says which case it is). This test reuses sspg's own model anyway
 (closed form already independently derived in
-tests/test_general_bvp_branch_point_restart_continuation.py's own
+tests/test_general_bvp_branch_point_restart.py's own
 docstring: s = m/(1-exp(-m))) - even though sspg is itself a symmetric
 problem, using the more general ISW=3 formulation on it gives the
 mathematically identical answer, just via a differently-shaped
@@ -104,7 +104,7 @@ _B_INDEX = _NPAR + 2 * 1 + 2 + 1
 
 
 def test_generic_branch_point_locus_matches_closed_form():
-    result = auto.run_continuation(
+    result = auto.run(
         _sspg_func, _sspg_stpnt, _sspg_settings(), icu=[1], bcnd=_sspg_bcnd,
     )
     bp = next(
@@ -116,7 +116,7 @@ def test_generic_branch_point_locus_matches_closed_form():
     icu2 = [1, 2, _B_INDEX]
 
     # Stage 1: generating starting data for the generic extended system.
-    generated = auto.restart_continuation(
+    generated = auto.restart(
         _sspg_func, restart_settings, icu=icu2, restart_point=bp, bcnd=_sspg_bcnd, isw=3,
     )
     assert len(generated.branches) == 1
@@ -125,7 +125,7 @@ def test_generic_branch_point_locus_matches_closed_form():
     assert math.isclose(starting_point.parameters[0], bp.parameters[0], rel_tol=1e-6)
 
     # Stage 2: traces the real locus.
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _sspg_func, restart_settings, icu=icu2, restart_point=starting_point, bcnd=_sspg_bcnd, isw=3,
     )
     assert len(locus.branches) == 1

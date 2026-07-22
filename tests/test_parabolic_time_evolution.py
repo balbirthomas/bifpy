@@ -85,7 +85,7 @@ def _periodic_settings():
 
 
 def test_periodic_time_evolution_matches_cosine_mode_decay():
-    result = auto.run_continuation(
+    result = auto.run(
         _cosine_mode_func, _cosine_mode_stpnt, _periodic_settings(),
         icu=[auto.TIME_INDEX],
     )
@@ -142,7 +142,7 @@ def _user_bc_settings():
 
 
 def test_user_supplied_bc_time_evolution_matches_sine_mode_decay():
-    result = auto.run_continuation(
+    result = auto.run(
         _sine_mode_func, _sine_mode_stpnt, _user_bc_settings(),
         icu=[auto.TIME_INDEX],
         bcnd=_sine_mode_bcnd,

@@ -95,7 +95,7 @@ def _settings():
 
 
 def test_trivial_branch_eigenvalues_match_closed_form():
-    result = auto.run_continuation(
+    result = auto.run(
         _linear_reaction_func, _linear_reaction_stpnt, _settings(), icu=[1],
     )
     branch = result.branches[0]

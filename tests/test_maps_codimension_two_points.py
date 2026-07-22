@@ -86,7 +86,7 @@ def _map_settings(ndim, npar):
 
 def test_fold_flip_point():
     settings = _map_settings(ndim=2, npar=3)
-    result = auto.run_continuation(_fold_flip_func, _fold_flip_stpnt, settings, icu=[2])
+    result = auto.run(_fold_flip_func, _fold_flip_stpnt, settings, icu=[2])
     fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 0.25, rel_tol=1e-5)
 
@@ -97,7 +97,7 @@ def test_fold_flip_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = -0.01
-    locus = auto.restart_continuation(_fold_flip_func, restart_settings, icu=[2, 3], restart_point=fold)
+    locus = auto.restart(_fold_flip_func, restart_settings, icu=[2, 3], restart_point=fold)
     branch = locus.branches[0]
 
     points = [p for p in branch.points if p.point_type == auto.PointType.FOLD_FLIP]
@@ -131,7 +131,7 @@ def _fold_torus_stpnt(state, parameters, normalized_time):
 
 def test_fold_torus_point():
     settings = _map_settings(ndim=3, npar=3)
-    result = auto.run_continuation(_fold_torus_func, _fold_torus_stpnt, settings, icu=[2])
+    result = auto.run(_fold_torus_func, _fold_torus_stpnt, settings, icu=[2])
     fold = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.all_parameters[1], 0.25, rel_tol=1e-5)
 
@@ -141,7 +141,7 @@ def test_fold_torus_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
-    locus = auto.restart_continuation(_fold_torus_func, restart_settings, icu=[2, 3], restart_point=fold)
+    locus = auto.restart(_fold_torus_func, restart_settings, icu=[2, 3], restart_point=fold)
     branch = locus.branches[0]
 
     points = [p for p in branch.points if p.point_type == auto.PointType.FOLD_TORUS]
@@ -171,7 +171,7 @@ def _flip_torus_stpnt(state, parameters, normalized_time):
 
 def test_flip_torus_point():
     settings = _map_settings(ndim=3, npar=2)
-    result = auto.run_continuation(_flip_torus_func, _flip_torus_stpnt, settings, icu=[1])
+    result = auto.run(_flip_torus_func, _flip_torus_stpnt, settings, icu=[1])
     pd = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.PERIOD_DOUBLING)
     assert math.isclose(pd.all_parameters[0], -1.0, abs_tol=1e-5)
 
@@ -180,7 +180,7 @@ def test_flip_torus_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
-    locus = auto.restart_continuation(_flip_torus_func, restart_settings, icu=[1, 2], restart_point=pd)
+    locus = auto.restart(_flip_torus_func, restart_settings, icu=[1, 2], restart_point=pd)
     branch = locus.branches[0]
 
     points = [p for p in branch.points if p.point_type == auto.PointType.FLIP_TORUS]
@@ -213,7 +213,7 @@ def _torus_torus_stpnt(state, parameters, normalized_time):
 
 def test_torus_torus_point():
     settings = dict(_map_settings(ndim=4, npar=2), ilp=0)
-    result = auto.run_continuation(_torus_torus_func, _torus_torus_stpnt, settings, icu=[1])
+    result = auto.run(_torus_torus_func, _torus_torus_stpnt, settings, icu=[1])
     torus = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.TORUS)
     assert math.isclose(torus.all_parameters[0], 1.0, rel_tol=1e-4)
 
@@ -222,7 +222,7 @@ def test_torus_torus_point():
     restart_settings = dict(settings)
     restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
-    locus = auto.restart_continuation(_torus_torus_func, restart_settings, icu=[1, 2], restart_point=torus)
+    locus = auto.restart(_torus_torus_func, restart_settings, icu=[1, 2], restart_point=torus)
     branch = locus.branches[0]
 
     points = [p for p in branch.points if p.point_type == auto.PointType.TORUS_TORUS]
@@ -250,7 +250,7 @@ def _resonance_stpnt(state, parameters, normalized_time):
 
 def test_strong_resonance_points():
     settings = dict(_map_settings(ndim=2, npar=2), ilp=0)
-    result = auto.run_continuation(_resonance_func, _resonance_stpnt, settings, icu=[1])
+    result = auto.run(_resonance_func, _resonance_stpnt, settings, icu=[1])
     torus = next(p for b in result.branches for p in b.points if p.point_type == auto.PointType.TORUS)
     assert math.isclose(torus.all_parameters[0], 1.0, rel_tol=1e-4)
 
@@ -266,7 +266,7 @@ def test_strong_resonance_points():
         restart_settings["nicu"] = 2
         restart_settings["ds"] = ds
         restart_settings["nmx"] = 400
-        locus = auto.restart_continuation(_resonance_func, restart_settings, icu=[1, 2], restart_point=torus)
+        locus = auto.restart(_resonance_func, restart_settings, icu=[1, 2], restart_point=torus)
         branch = locus.branches[0]
         for point in branch.points:
             if point.point_type in (

@@ -63,7 +63,7 @@ continued parameter and adding a genuine second model parameter, p2,
 in its place - "a 2-parameter branch", not "the same 1-parameter
 branch continued"). With the icu corrected to match (`[3, 2,
 PERIOD_INDEX, 22, -22, -23, -31]`, exactly `ops.auto`'s own
-`icp[1:3]=[2,11]` transformation), the same restart_continuation
+`icp[1:3]=[2,11]` transformation), the same restart
 machinery traces the further locus correctly - genuinely varying both
 p2 and p3, matching the real demo's own qualitative behavior (both
 grow together, moving away from the branch point) - with no further
@@ -143,7 +143,7 @@ _ICU_OPTIMIZATION = [3, auto.PERIOD_INDEX, 12, 22, -22, -23, -31]
 
 
 def _locate_branch_point():
-    equilibrium_result = auto.run_continuation(
+    equilibrium_result = auto.run(
         _ops_func, _ops_stpnt_equilibrium, _equilibrium_settings(), icu=[3],
     )
     hopf = next(
@@ -151,7 +151,7 @@ def _locate_branch_point():
         if p.point_type == auto.PointType.HOPF_BIFURCATION
     )
 
-    periodic_orbit_result = auto.restart_continuation(
+    periodic_orbit_result = auto.restart(
         _ops_func, _periodic_settings(), icu=[3, auto.PERIOD_INDEX], restart_point=hopf,
         source_ips=auto.IPS_EQUILIBRIUM, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
     )
@@ -166,7 +166,7 @@ def _locate_branch_point():
         if p.is_labeled and p.point_type == auto.PointType.FOLD
     )
 
-    extremum_result = auto.restart_continuation(
+    extremum_result = auto.restart(
         _ops_func, _optimization_settings(), icu=_ICU_OPTIMIZATION, restart_point=restart_point,
         source_ips=auto.IPS_PERIODIC_ORBIT, isw=1, fopt=_fopt,
     )
@@ -200,7 +200,7 @@ def _switched_settings():
 
 
 def _switch_branches(branch_point):
-    result = auto.restart_continuation(
+    result = auto.restart(
         _ops_func, _switched_settings(), icu=_ICU_OPTIMIZATION, restart_point=branch_point,
         source_ips=auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=-1, fopt=_fopt,
     )
@@ -253,7 +253,7 @@ def test_locus_continues_further_with_a_reconfigured_icu():
     further_settings["epsu"] = 1e-7
     icu_locus = [3, 2, auto.PERIOD_INDEX, 22, -22, -23, -31]
 
-    further_result = auto.restart_continuation(
+    further_result = auto.restart(
         _ops_func, further_settings, icu=icu_locus, restart_point=switched_endpoint,
         source_ips=auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, isw=1, fopt=_fopt,
     )

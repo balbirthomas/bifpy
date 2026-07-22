@@ -93,7 +93,7 @@ def _circle_bvp_settings():
 
 def test_integral_phase_condition_matches_closed_form_and_boundary_anchor_result():
     icu = [1, auto.PERIOD_INDEX]
-    result = auto.run_continuation(
+    result = auto.run(
         _circle_bvp_func, _circle_bvp_stpnt, _circle_bvp_settings(), icu=icu,
         bcnd=_circle_bvp_bcnd, icnd=_circle_bvp_icnd,
     )

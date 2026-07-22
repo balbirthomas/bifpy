@@ -92,7 +92,7 @@ def _pendulum_settings(nmx):
 def test_iequib_negative_2_solves_for_both_equilibria_once_continuation_advances():
     left_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     right_index = left_index + 2
-    result = auto.run_continuation(
+    result = auto.run(
         _pendulum_func, _pendulum_stpnt, _pendulum_settings(nmx=3),
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX],
     )

@@ -1,6 +1,6 @@
 """The code that actually drives Auto-07p, run only inside the
-subprocess started by bifpy.auto._process.run_continuation or
-bifpy.auto._process.restart_continuation - never in the process bifpy's
+subprocess started by bifpy.auto._process.run or
+bifpy.auto._process.restart - never in the process bifpy's
 caller is running in (see bifpy.auto._capi for why).
 
 Two entry points are provided, mirroring bifpy.auto._process's own two
@@ -168,8 +168,8 @@ them:
 settings["jac"]=1 requires every one of these that its problem type
 actually uses (jac always; bcnd_jac/icnd_jac/fopt_jac only when
 settings["nbc"]/settings["nint"] are positive, or the problem type is
-IPS_OPTIMIZATION, respectively) - bifpy.auto._process.run_continuation and
-restart_continuation check this before ever starting a subprocess (see
+IPS_OPTIMIZATION, respectively) - bifpy.auto._process.run and
+restart check this before ever starting a subprocess (see
 their own docstrings), so a missing one is reported immediately and
 clearly rather than as uninitialized derivative data silently reaching
 Auto-07p's own Newton corrector. settings["jac"]=-1 relaxes this:
@@ -406,7 +406,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
-    dedicated to this one run - see bifpy.auto._process.run_continuation.
+    dedicated to this one run - see bifpy.auto._process.run.
 
     func and stpnt are required and follow the conventions documented
     in this module's docstring. settings is a dict with exactly the
@@ -515,7 +515,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     state it computes is discarded in favor of the file's own data,
     Auto-07p's own real behavior, not bifpy's). False (the default)
     means stpnt alone supplies the whole starting orbit, as for every
-    problem type before this one. bifpy.auto._process.run_continuation is
+    problem type before this one. bifpy.auto._process.run is
     the only caller that should ever need this directly - it decides
     use_dat and writes the file itself from its own dat= parameter,
     in the parent process, before this function's own subprocess ever
@@ -523,7 +523,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run - in practice, this should not happen, since
-    bifpy.auto._process.run_continuation validates settings["ips"] before
+    bifpy.auto._process.run validates settings["ips"] before
     ever starting the subprocess that calls this function.
     """
     # Auto-07p's own general boundary value problem machinery can call
@@ -602,7 +602,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     found (Auto-07p's own "IRS" restart mechanism), rather than
     starting cold from a stpnt callback - see run() above for that.
     Must only be called inside a subprocess dedicated to this one run
-    - see bifpy.auto._process.restart_continuation, the only caller that
+    - see bifpy.auto._process.restart, the only caller that
     should ever need this function directly.
 
     func is required and follows the same convention as run()'s.
@@ -652,7 +652,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run for a reason other than Auto-07p's own
     AUTOSTOP error path (in practice, this should not happen, since
-    bifpy.auto._process.restart_continuation validates settings["ips"]
+    bifpy.auto._process.restart validates settings["ips"]
     itself before ever starting the subprocess that calls this
     function).
     """

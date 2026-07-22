@@ -184,11 +184,11 @@ def _run_locus_both_directions(func, settings, icu, restart_point, ds):
     equivalent is needed: every point is already returned directly).
     """
     forward_settings = dict(settings, ds=ds)
-    forward = auto.restart_continuation(
+    forward = auto.restart(
         func, forward_settings, icu=icu, restart_point=restart_point, uzstop=_UZSTOP,
     )
     backward_settings = dict(settings, ds=-ds)
-    backward = auto.restart_continuation(
+    backward = auto.restart(
         func, backward_settings, icu=icu, restart_point=restart_point, uzstop=_UZSTOP,
     )
     return list(reversed(forward.branches[0].points)) + list(backward.branches[0].points)
@@ -200,7 +200,7 @@ def main():
     # --- Run 1: fixed point solution branch for beta (alpha=2) -----
     print("Run 1: continuing in beta (alpha fixed at 2)...")
     settings_1 = dict(base, nicu=1, ilp=1, ds=0.02, rl0=-3.0, rl1=3.0)
-    run_1 = auto.run_continuation(
+    run_1 = auto.run(
         henon_map, starting_point, settings_1, icu=[2], uzstop=_UZSTOP,
     )
     points_1 = run_1.branches[0].points
@@ -241,7 +241,7 @@ def main():
     # --- Run 4: fixed point solution branch for alpha (beta=0) ------
     print("Run 4: a fresh cold start, continuing in alpha instead (beta fixed at 0)...")
     settings_4 = dict(base, nicu=1, ilp=1, ds=-0.02, rl0=-2.0, rl1=4.0)
-    run_4 = auto.run_continuation(
+    run_4 = auto.run(
         henon_map, starting_point, settings_4, icu=[1], uzstop=_UZSTOP,
     )
     points_4 = run_4.branches[0].points

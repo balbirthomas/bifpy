@@ -91,7 +91,7 @@ def main():
     )
 
     print("Continuing in mu (lambda fixed at 1) to find a fold...")
-    result = auto.run_continuation(equation, starting_point, settings, icu=[2])
+    result = auto.run(equation, starting_point, settings, icu=[2])
 
     fold = next(
         point
@@ -106,7 +106,7 @@ def main():
     locus_settings["nicu"] = 2       # now continuing in two parameters: mu and lambda
     locus_settings["rl0"] = -100.0   # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 100.0    # (mu, still icu[0] - see below) for this second run
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         equation, locus_settings, icu=[2, 1], restart_point=fold,
     )
 

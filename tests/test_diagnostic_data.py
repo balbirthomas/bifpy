@@ -65,7 +65,7 @@ def _hopf_normal_form_settings(iid):
 
 
 def test_eigenvalues_populated_for_every_point_when_iid_is_set():
-    result = auto.run_continuation(
+    result = auto.run(
         _hopf_normal_form_func, _hopf_normal_form_stpnt, _hopf_normal_form_settings(iid=2), icu=[1],
     )
 
@@ -97,7 +97,7 @@ def test_eigenvalues_populated_for_every_point_when_iid_is_set():
 
 
 def test_eigenvalues_absent_when_iid_left_at_default():
-    result = auto.run_continuation(
+    result = auto.run(
         _hopf_normal_form_func, _hopf_normal_form_stpnt, _hopf_normal_form_settings(iid=0), icu=[1],
     )
     for point in result.branches[0].points:
@@ -132,7 +132,7 @@ def test_floquet_multipliers_populated_for_every_point():
         iid=2, iplt=0,
     )
     icu = [1, auto.PERIOD_INDEX]
-    result = auto.run_continuation(_circle_func, _circle_stpnt, settings, icu=icu)
+    result = auto.run(_circle_func, _circle_stpnt, settings, icu=icu)
 
     branch = result.branches[0]
     assert len(branch.points) > 3

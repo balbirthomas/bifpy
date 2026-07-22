@@ -68,7 +68,7 @@ def _default_settings():
 
 def test_periodic_orbit_continuation_follows_exact_circle():
     icu = [1, auto.PERIOD_INDEX]
-    result = auto.run_continuation(_func, _stpnt, _default_settings(), icu=icu)
+    result = auto.run(_func, _stpnt, _default_settings(), icu=icu)
 
     assert len(result.branches) == 1
     branch = result.branches[0]
@@ -138,7 +138,7 @@ def test_invalid_ips_is_rejected_before_starting_a_subprocess():
     settings["ips"] = 999
 
     with pytest.raises(ValueError, match="999"):
-        auto.run_continuation(
+        auto.run(
             _func, _stpnt, settings,
             icu=[1, auto.PERIOD_INDEX],
         )

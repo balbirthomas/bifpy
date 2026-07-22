@@ -42,7 +42,7 @@ phenomenon Bratu's equation is famous for) - found here by continuing
 in p1 alone first, then traced as a two-parameter locus in (p1, p2) by
 restarting from it, the same two-stage "generate starting data, then
 continue the locus" pattern already established in
-tests/test_general_bvp_branch_point_restart_continuation.py.
+tests/test_general_bvp_branch_point_restart.py.
 
 **Why JAC=1 matters here, unlike most of this directory's other
 examples.** Every other general-BVP example so far (including
@@ -186,7 +186,7 @@ def _settings(nicu):
 def main():
     icu1 = [1]
     print("Run 1: continuing in p1 alone to find a fold...")
-    result = auto.run_continuation(
+    result = auto.run(
         bratu_periodic, starting_point, _settings(nicu=1), icu=icu1,
         bcnd=boundary_conditions, icnd=integral_constraint,
         jac=_make_jac(icu1), bcnd_jac=_make_bcnd_jac(icu1), icnd_jac=_make_icnd_jac(icu1),
@@ -201,7 +201,7 @@ def main():
     icu2 = [1, 2]
     settings_2 = _settings(nicu=2)
     print("Run 2: restarting from the fold with p2 also freed (generating starting data)...")
-    generated = auto.restart_continuation(
+    generated = auto.restart(
         bratu_periodic, settings_2, icu=icu2, restart_point=fold,
         bcnd=boundary_conditions, icnd=integral_constraint,
         jac=_make_jac(icu2), bcnd_jac=_make_bcnd_jac(icu2), icnd_jac=_make_icnd_jac(icu2),
@@ -212,7 +212,7 @@ def main():
           f"p1 = {starting.parameters[0]:.6f} - not the locus itself yet.\n")
 
     print("Run 3: restarting again from that point (the real fold locus)...")
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         bratu_periodic, settings_2, icu=icu2, restart_point=starting,
         bcnd=boundary_conditions, icnd=integral_constraint,
         jac=_make_jac(icu2), bcnd_jac=_make_bcnd_jac(icu2), icnd_jac=_make_icnd_jac(icu2),

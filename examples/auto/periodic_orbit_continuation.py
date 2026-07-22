@@ -102,7 +102,7 @@ def main():
     # branch rather than holding it fixed.
     icu = [1, auto.PERIOD_INDEX]
 
-    result = auto.run_continuation(equation, starting_point, settings, icu=icu)
+    result = auto.run(equation, starting_point, settings, icu=icu)
 
     points = result.branches[0].points
     print(f"Computed {len(points)} orbits along the branch:")

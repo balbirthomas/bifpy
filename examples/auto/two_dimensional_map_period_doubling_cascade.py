@@ -12,10 +12,10 @@ func does not supply an analytic Jacobian).
 
 Unlike logistic_map_period_doubling.py (where Auto-07p's own automatic
 branch-switching machinery finds the period-doubling route to chaos
-within a *single* run_continuation call, by following the model's own
+within a *single* run call, by following the model's own
 transcritical bifurcation onto a new family automatically), this
 example switches onto each successive period-doubled family
-*explicitly*, the same restart_continuation/ISW=-1 technique
+*explicitly*, the same restart/ISW=-1 technique
 hopf_branch_switching.py already establishes for a Hopf point - just
 at a PERIOD_DOUBLING point instead of a HOPF_BIFURCATION one, and for
 IPS_MAP instead of IPS_EQUILIBRIUM.
@@ -44,7 +44,7 @@ subtracting u (an internal counter, not part of this model's own three
 parameters, tracks k) - so a period-k orbit is represented by a single
 one of its own k points, satisfying func^(k)(u) = u; the rest of the
 cycle is recovered by applying func to it repeatedly, exactly as
-verified numerically below. This is why every restart_continuation
+verified numerically below. This is why every restart
 call in this example still uses ndim=2 and icu=[1], never a larger
 state - the branch switch itself, not any explicit dimension change,
 is what moves onto the next period-doubled family.
@@ -138,7 +138,7 @@ def main():
     # --- Run 1: fixed point solution branches for p1 ----------------
     print("Run 1: continuing in p1 (p2, p3 fixed at their classic values)...")
     settings_1 = dict(base, nicu=1)
-    run_1 = auto.run_continuation(
+    run_1 = auto.run(
         coupled_map, starting_point, settings_1, icu=[1], uzstop=_UZSTOP,
     )
     all_points_1 = [point for branch in run_1.branches for point in branch.points]
@@ -155,7 +155,7 @@ def main():
     # --- Run 2: the period-doubling locus in two parameters ---------
     print("Run 2: restarting from the period-doubling point, p1 and p2 both free (locus continuation)...")
     settings_2 = dict(base, nicu=2)
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         coupled_map, settings_2, icu=[1, 2], restart_point=period_doubling_1, uzstop=_UZSTOP,
     )
     points_2 = locus.branches[0].points
@@ -169,7 +169,7 @@ def main():
     # --- Run 3: branch-switch onto the period-2 family ---------------
     print("Run 3: branch-switching (ISW=-1) from the period-doubling point onto the period-2 family...")
     settings_3 = dict(base, nicu=1)
-    period_2 = auto.restart_continuation(
+    period_2 = auto.restart(
         coupled_map, settings_3, icu=[1], restart_point=period_doubling_1, isw=-1, uzstop=_UZSTOP,
     )
     points_3 = period_2.branches[0].points
@@ -189,7 +189,7 @@ def main():
     # --- Run 4: branch-switch again, onto the period-4 family --------
     print("Run 4: branch-switching (ISW=-1) again, from that point onto the period-4 family...")
     settings_4 = dict(base, nicu=1)
-    period_4 = auto.restart_continuation(
+    period_4 = auto.restart(
         coupled_map, settings_4, icu=[1], restart_point=period_doubling_2, isw=-1, uzstop=_UZSTOP,
     )
     points_4 = period_4.branches[0].points

@@ -1,9 +1,9 @@
 """Runs an Auto-07p continuation in a dedicated subprocess.
 
-Two entry points are provided: run_continuation, a cold start from a
-model's own stpnt callback, and restart_continuation, which resumes
-from a point run_continuation (or restart_continuation itself) already
-found - see restart_continuation's own docstring.
+Two entry points are provided: run, a cold start from a
+model's own stpnt callback, and restart, which resumes
+from a point run (or restart itself) already
+found - see restart's own docstring.
 
 Auto-07p can terminate its host process outright on certain
 unrecoverable errors (see auto/patches/support.f90.patch), which
@@ -143,13 +143,13 @@ _SUPPORTED_IPS_VALUES = (
     _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, _capi.IPS_PARABOLIC_TIME_EVOLUTION,
 )
 
-# The problem types restart_continuation supports. The first three
-# are also the ones run_continuation itself supports, split into two
+# The problem types restart supports. The first three
+# are also the ones run itself supports, split into two
 # unrelated restart-file formats (see bifpy.auto._parsing.write_restart_record
 # and write_periodic_orbit_restart_record, and bifpy_capi.f90's
 # bifpy_restart, which dispatches on this same split).
 # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS is different: restart-only,
-# with no run_continuation counterpart at all - see its own docstring
+# with no run counterpart at all - see its own docstring
 # in bifpy.auto._capi for why (auto/src/optimization.f90's own STPNPO
 # always reads a restart file, never a cold start).
 _RESTART_SUPPORTED_IPS_VALUES = (
@@ -201,10 +201,10 @@ _DAT_FILENAME = "bifpy.dat"
 
 
 def _write_dat_input(dat, output_dir):
-    """Writes run_continuation's own dat= parameter into output_dir,
+    """Writes run's own dat= parameter into output_dir,
     in whatever shape Auto-07p's STPNUB (auto/src/toolboxbv.f90)
     expects to find it (see bifpy.auto._parsing.write_dat_file), dispatching
-    on dat's own type - see run_continuation's own docstring for the
+    on dat's own type - see run's own docstring for the
     three shapes accepted. Returns nothing; writes directly.
     """
     destination = pathlib.Path(output_dir) / _DAT_FILENAME
@@ -225,10 +225,10 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
     that case (Auto-07p's own FUNI/BCNI/ICNI/FOPI only ever call the
     corresponding user routine with a nonzero IJAC, expecting analytic
     derivatives back, when JAC != 0). fopt_required is passed by the
-    caller rather than computed here, since run_continuation and
-    restart_continuation each check a different settings["ips"] value
+    caller rather than computed here, since run and
+    restart each check a different settings["ips"] value
     for it (IPS_OPTIMIZATION vs. IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
-    - see restart_continuation's own docstring for why they differ).
+    - see restart's own docstring for why they differ).
 
     Does nothing when settings["jac"] == 0 - jac/bcnd_jac/icnd_jac/fopt_jac
     are never called in that case regardless of whether they were given,
@@ -258,10 +258,10 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
         )
 
 
-def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
-                      uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False,
-                      jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-                      uzstop=None):
+def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
+        uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False,
+        jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
+        uzstop=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -328,7 +328,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
       orbit type bifpy itself already returns (bifpy.results.
       HomoclinicOrbit, PeriodicOrbit, BoundaryValueSolution, ...) has
       both, so a labeled point's own orbit from an *earlier*
-      run_continuation or restart_continuation call (for example,
+      run or restart call (for example,
       point.homoclinic_orbit) can be passed here directly, with no
       reshaping at all, to start a fresh cold-start run from it.
     - A plain (times, states) pair of array-likes otherwise: times is
@@ -457,7 +457,7 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         # universal sense (see that type's own docstring for why, the
         # same reasoning HomoclinicOrbit already has over reusing
         # PeriodicOrbit) - unlike HomoclinicOrbit, its own tangent data
-        # is kept, needed for bifpy.auto._process.restart_continuation.
+        # is kept, needed for bifpy.auto._process.restart.
         solutions_by_label, metadata_by_label = _parsing.parse_fort8_boundary_value_solutions(
             pathlib.Path(output_dir) / "fort.8"
         )
@@ -491,7 +491,7 @@ def _attach_fort9_data(result, output_dir, settings):
     result (see
     bifpy.results.SolutionPoint.eigenvalues/.floquet_multipliers/.map_multipliers),
     returning the updated ContinuationResult. Shared by
-    run_continuation and restart_continuation.
+    run and restart.
 
     Harmless, not just a fast path, when settings["iid"] was left at
     its default (0): fort.9 will not exist, and
@@ -501,7 +501,7 @@ def _attach_fort9_data(result, output_dir, settings):
 
     IPS_EQUILIBRIUM and IPS_PARABOLIC_WAVES both produce eigenvalues
     (auto/src/parabolic.f90's FNCSWS reuses equilibrium.f90's own
-    FNCSEQF wholesale - see run_continuation's own comment on this),
+    FNCSEQF wholesale - see run's own comment on this),
     IPS_PERIODIC_ORBIT and IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS
     both produce Floquet multipliers, and IPS_MAP produces map
     multipliers (an algebraic system, IPS_ALGEBRAIC_SYSTEM, has no
@@ -537,17 +537,17 @@ def _attach_fort9_data(result, output_dir, settings):
     return result
 
 
-def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
-                          stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-                          ifixed=None, ipsi=None, source_ips=None, keep_output=False,
-                          jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-                          uzstop=None):
+def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
+            stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
+            ifixed=None, ipsi=None, source_ips=None, keep_output=False,
+            jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
+            uzstop=None):
     """Restarts an Auto-07p continuation from a point a previous
-    run_continuation (or restart_continuation) call already found,
+    run (or restart) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
     "IRS" restart mechanism. Returns a bifpy.results.ContinuationResult
     holding the restarted run's parsed results, exactly like
-    run_continuation.
+    run.
 
     The most common use is continuing the *locus* of a special point
     (for example, a FOLD) in two parameters, rather than a plain
@@ -559,8 +559,8 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     with a second parameter freed, to trace out the curve of folds
     itself.
 
-    func follows the same convention as run_continuation's. Unlike
-    run_continuation, stpnt is optional and, for most restarts,
+    func follows the same convention as run's. Unlike
+    run, stpnt is optional and, for most restarts,
     genuinely never called: Auto-07p reads the starting point back
     from restart_point directly instead. The one real exception - a
     restart whose own target problem type has a genuinely larger state
@@ -571,10 +571,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     parameters are silently discarded by Auto-07p itself. See
     bifpy.auto._worker.restart's own docstring for the full explanation -
     passing the model's own ordinary stpnt (the same one
-    run_continuation would use) here is always safe, even where
+    run would use) here is always safe, even where
     Auto-07p never calls it.
 
-    settings follows the same convention as run_continuation's, and
+    settings follows the same convention as run's, and
     settings["ips"] selects the problem type of *this* restart run -
     usually, but not always, the same as restart_point's own problem
     type (see source_ips below for the one case where they genuinely
@@ -593,7 +593,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     for a periodic orbit, its periodic_orbit.tangent field) - true for
     every labeled point bifpy itself produces for these problem types,
     so in practice this is simply a point taken from an earlier
-    run_continuation or restart_continuation result. Which restart
+    run or restart result. Which restart
     file format gets written is decided from restart_point's own shape
     (whether restart_point.periodic_orbit is set), not from
     settings["ips"] - see source_ips below for why that distinction
@@ -605,7 +605,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     Hopf branch-switch described below) for what each value means.
 
     uzr/uzstop are Auto-07p's own UZR/UZSTOP AUTO-constants - see
-    run_continuation's own docstring (and bifpy.auto._worker.run's) for
+    run's own docstring (and bifpy.auto._worker.run's) for
     their conventions. ifixed/ipsi are only meaningful for HomCont -
     see the same docstrings.
 
@@ -618,19 +618,19 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     affects the header written into the restart file (which problem
     type produced restart_point), not which Fortran driver actually
     runs (settings["ips"] alone decides that, exactly as for
-    run_continuation).
+    run).
 
     Example: given a fold found while continuing an algebraic system
     in one parameter,
 
-        result = run_continuation(func, stpnt, settings, icu=[1])
+        result = run(func, stpnt, settings, icu=[1])
         fold = next(
             point
             for branch in result.branches
             for point in branch.points
             if point.point_type == results.PointType.FOLD
         )
-        fold_locus = restart_continuation(
+        fold_locus = restart(
             func, settings, icu=[1, 2], restart_point=fold,
         )
 
@@ -643,7 +643,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     this is exactly why source_ips exists), isw=ISW_HOPF_TO_PERIODIC_ORBIT,
     and icu including the period parameter:
 
-        equilibrium_result = run_continuation(func, stpnt, equilibrium_settings, icu=[1])
+        equilibrium_result = run(func, stpnt, equilibrium_settings, icu=[1])
         hopf = next(
             point
             for branch in equilibrium_result.branches
@@ -651,7 +651,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
             if point.point_type == results.PointType.HOPF_BIFURCATION
         )
         periodic_orbit_settings = dict(equilibrium_settings, ips=_capi.IPS_PERIODIC_ORBIT)
-        orbits = restart_continuation(
+        orbits = restart(
             func, periodic_orbit_settings, icu=[1, _capi.PERIOD_INDEX],
             restart_point=hopf, isw=_capi.ISW_HOPF_TO_PERIODIC_ORBIT,
         )
@@ -681,31 +681,31 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     labeled point - not the locus itself. Tracing the actual locus
     needs a *second* call to this function, from that new point:
 
-        result = run_continuation(func, stpnt, settings, icu=[1, 11])
+        result = run(func, stpnt, settings, icu=[1, 11])
         fold = next(
             point
             for branch in result.branches
             for point in branch.points
             if point.point_type == results.PointType.FOLD
         )
-        generated = restart_continuation(
+        generated = restart(
             func, settings, icu=[1, 2, 11], restart_point=fold,
         )
         starting_point = next(
             point for point in generated.branches[0].points if point.is_labeled
         )
-        locus = restart_continuation(
+        locus = restart(
             func, settings, icu=[1, 2, 11], restart_point=starting_point,
         )
 
     This is not a limitation bifpy adds - it is Auto-07p's own
     behaviour (the real demos/plp demo uses exactly this two-run
-    pattern) - restart_continuation deliberately
+    pattern) - restart deliberately
     does not hide it behind automatic chaining, so both of Auto-07p's
     own runs (including the intermediate one) stay visible and
     inspectable rather than one being silently thrown away.
 
-    bcnd/icnd follow the same convention as run_continuation's own -
+    bcnd/icnd follow the same convention as run's own -
     only meaningful for settings["ips"] ==
     bifpy.auto._capi.IPS_GENERAL_BVP/IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
     required whenever the run being restarted from used them (a
@@ -713,28 +713,28 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     conditions the original run did, so they must be supplied again
     here - there is nothing for bifpy to remember them from).
 
-    fopt follows the same convention as run_continuation's own - only
+    fopt follows the same convention as run's own - only
     meaningful for settings["ips"] ==
     bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, the one
-    problem type restart_continuation supports that run_continuation
+    problem type restart supports that run
     itself never can (see that constant's own docstring for why a
     cold start is impossible for it).
 
     jac/bcnd_jac/icnd_jac follow the same convention as
-    run_continuation's own. fopt_jac also follows the same convention,
+    run's own. fopt_jac also follows the same convention,
     but is required (when settings["jac"] is 1 or -1) whenever
     settings["ips"] == bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
     - the problem type fopt itself is required for here (see fopt's own
-    docstring above for why that differs from run_continuation's own
+    docstring above for why that differs from run's own
     IPS_OPTIMIZATION check).
 
-    thl/thu follow the same convention as run_continuation's own.
+    thl/thu follow the same convention as run's own.
 
-    keep_output follows the same convention as run_continuation's own
+    keep_output follows the same convention as run's own
     - see its docstring.
 
     Raises ValueError immediately, without starting a subprocess, if
-    settings["ips"] is not a problem type restart_continuation
+    settings["ips"] is not a problem type restart
     currently supports, if restart_point is missing the tangent
     data this needs (see bifpy.auto._parsing.write_restart_record and
     write_periodic_orbit_restart_record), or if settings["jac"] is 1 or
@@ -749,7 +749,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
     if settings["ips"] not in _RESTART_SUPPORTED_IPS_VALUES:
         raise ValueError(
             f'settings["ips"]={settings["ips"]!r} is not a problem type '
-            f"restart_continuation currently supports (one of "
+            f"restart currently supports (one of "
             f"{_RESTART_SUPPORTED_IPS_VALUES})."
         )
     _check_jac_callbacks(
@@ -805,7 +805,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
 
     result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
     if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
-        # See run_continuation's own identical branch - IPS_PARABOLIC_WAVE_TRAIN
+        # See run's own identical branch - IPS_PARABOLIC_WAVE_TRAIN
         # reuses periodic.f90's own machinery verbatim (same reasoning
         # as there), including its own fold-of-wave-train locus
         # continuation (auto/src/parabolic.f90's AUTOPE, CASE(12),
@@ -820,11 +820,11 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
         _capi.IPS_PARABOLIC_TIME_EVOLUTION,
     ):
-        # See run_continuation's own identical branch - same format,
+        # See run's own identical branch - same format,
         # same reasoning, needed again here for a restarted locus
         # continuation (for example, continuing a fold-of-BVP curve in
         # two parameters - see
-        # tests/test_general_bvp_restart_continuation.py) or a plain
+        # tests/test_general_bvp_restart.py) or a plain
         # branch extension (IPS_PARABOLIC_STATIONARY_STATE and its two
         # siblings never support a locus continuation at all - only
         # extending the same run further, ISW=1).
@@ -833,7 +833,7 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         )
         result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
     elif settings["ips"] == _capi.IPS_HOMCONT:
-        # See run_continuation's own identical branch - same format,
+        # See run's own identical branch - same format,
         # same reasoning, needed again here for a restarted HomCont run
         # (continuing the same orbit family further, ISW=1 - HomCont's
         # own idiomatic restart shape, unlike the ISW=2 locus-

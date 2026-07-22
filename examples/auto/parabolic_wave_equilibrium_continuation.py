@@ -113,7 +113,7 @@ def main():
         iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
     )
 
-    result = auto.run_continuation(decay_reaction, starting_point, settings, icu=[1])
+    result = auto.run(decay_reaction, starting_point, settings, icu=[1])
 
     points = result.branches[0].points
     print(f"Computed {len(points)} points along the trivial branch:")

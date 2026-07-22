@@ -1,10 +1,10 @@
-"""End-to-end test of restart_continuation for IPS_PARABOLIC_WAVES
+"""End-to-end test of restart for IPS_PARABOLIC_WAVES
 (IPS=11) - continuing the *locus* of a fold in two parameters, the
 same idea already verified for algebraic, equilibrium, periodic-orbit,
 general-BVP and maps continuations elsewhere (see
-tests/test_restart_continuation.py,
-tests/test_general_bvp_restart_continuation.py,
-tests/test_maps_restart_continuation.py), now extended to a parabolic
+tests/test_restart.py,
+tests/test_general_bvp_restart.py,
+tests/test_maps_restart.py), now extended to a parabolic
 PDE's own travelling-wave equilibria.
 
 A branch-point locus is not supported here: Auto-07p's own real
@@ -19,7 +19,7 @@ IPS_PARABOLIC_WAVES dispatches through the same AUTOAE/AUTODS-family
 machinery equilibria and maps use (see
 examples/auto/parabolic_wave_equilibrium_continuation.py's own
 docstring), so - like maps, unlike periodic orbits/general BVP - this
-needs only a single restart_continuation call, no "generating starting
+needs only a single restart call, no "generating starting
 data" sub-run first.
 
 The model is deliberately simple and exactly solvable: a reaction
@@ -74,7 +74,7 @@ def _settings(nmx, nicu):
 
 
 def _find_fold():
-    result = auto.run_continuation(
+    result = auto.run(
         _saddle_node_reaction_func, _saddle_node_reaction_stpnt, _settings(nmx=30, nicu=1),
         icu=[1],
     )
@@ -88,7 +88,7 @@ def test_fold_is_found_at_the_exact_closed_form_value():
 
 def test_fold_locus_stays_exactly_at_r_equals_zero_as_wave_speed_varies():
     fold = _find_fold()
-    locus = auto.restart_continuation(
+    locus = auto.restart(
         _saddle_node_reaction_func, _settings(nmx=20, nicu=2),
         icu=[1, auto.WAVE_SPEED_INDEX], restart_point=fold, isw=2,
     )
