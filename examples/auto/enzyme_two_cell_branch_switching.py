@@ -1,8 +1,7 @@
 """Continuing the steady states of a two-cell, one-substrate enzyme
 model with bifpy's Auto Python API (bifpy.auto), and letting Auto-07p
 automatically switch onto every bifurcating branch it finds along the
-way - the real demo bifpy.auto's MXBF AUTO-constant was added for
-(see docs/TODO.md's own Task #95 for the full history).
+way, using bifpy.auto's own mxbf setting.
 
 This is a direct port of Auto-07p's own "enz" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
