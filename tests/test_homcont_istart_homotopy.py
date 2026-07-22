@@ -100,7 +100,7 @@ def _kpr_settings():
         ndim=_NDIM, nicu=2, npar=15,
         nbc=0, nint=0, nmx=35,
         ntst=15, ncol=4, iad=1,
-        ilp=0, isp=0, iads=1, itmx=10, itnw=7, nwtn=3, jac=0,
+        ilp=0, isp=0, mxbf=10, iads=1, itmx=10, itnw=7, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=2.0,
         rl0=-1e300, rl1=1e300, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,

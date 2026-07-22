@@ -86,7 +86,7 @@ def _settings():
         ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=30,
         ntst=20, ncol=4, iad=3,
-        ilp=0, isp=2, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
+        ilp=0, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.05, dsmin=0.001, dsmax=0.2,
         rl0=-1e300, rl1=1e300, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,

@@ -465,6 +465,7 @@ class BifpySettings(ctypes.Structure):
         ("iad", ctypes.c_int),
         ("ilp", ctypes.c_int),
         ("isp", ctypes.c_int),
+        ("mxbf", ctypes.c_int),
         ("iads", ctypes.c_int),
         ("itmx", ctypes.c_int),
         ("itnw", ctypes.c_int),

@@ -77,7 +77,7 @@ def _pendulum_settings(nmx):
         ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 3,
         nbc=0, nint=0, nmx=nmx,
         ntst=30, ncol=4, iad=3,
-        ilp=0, isp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
+        ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,
         rl0=-1e300, rl1=1e300, a0=-1e300, a1=1e300,
         epsl=1e-6, epsu=1e-6, epss=1e-4,

@@ -88,6 +88,7 @@ module bifpy_capi
      integer(c_int) :: iad       ! mesh adaption frequency, 0: fixed mesh (periodic orbits and general BVPs only)
      integer(c_int) :: ilp       ! detect folds (limit points)? 1/0
      integer(c_int) :: isp       ! detect special points (branch points...)? 0,1,2
+     integer(c_int) :: mxbf      ! algebraic/equilibrium problems only (ae.f90): max number of branch points to trace bifurcating families from - positive traces the first mxbf in both directions, negative traces the first abs(mxbf) in one direction only (manual, "Description of AUTO-Constants" chapter, "Computation Constants" section, MXBF)
      integer(c_int) :: iads      ! step size adaption frequency (0: fixed step)
      integer(c_int) :: itmx      ! max iterations while locating a special point
      integer(c_int) :: itnw      ! max Newton/Chord iterations per step
@@ -536,7 +537,7 @@ contains
     ap%nmx = settings%nmx
     ap%nuzr = 0
     ap%npr = 0
-    ap%mxbf = 10
+    ap%mxbf = settings%mxbf
     ap%iis = 3
     ap%iid = settings%iid
     ap%itmx = settings%itmx

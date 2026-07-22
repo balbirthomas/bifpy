@@ -84,6 +84,7 @@ def main():
         ntst=20, ncol=4, iad=3,    # unused for this problem type; Auto-07p's own defaults
         ilp=1,                     # detect folds - this is what finds the extremum
         isp=1,                     # detect branch points and folds
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equations' Jacobian itself

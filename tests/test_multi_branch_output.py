@@ -47,7 +47,7 @@ def _default_settings():
         ips=auto.IPS_EQUILIBRIUM,
         ndim=1, nicu=1, npar=1, nmx=100,
         ntst=20, ncol=4, iad=3,
-        ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
+        ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,
         rl0=-2.0, rl1=2.0, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,

@@ -94,6 +94,7 @@ def main():
         ntst=10, ncol=4, iad=3,    # mesh: 10 intervals, 4 collocation points each, re-adapted every 3 steps
         ilp=1,                     # detect folds (turning points) - this is what finds lambda_c
         isp=1,                     # detect branch points and folds (not Hopf-style points, not meaningful for a BVP)
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equations' Jacobian itself

@@ -68,6 +68,7 @@ def main():
         ntst=20, ncol=4, iad=3,    # unused for an algebraic system; Auto-07p's own defaults
         ilp=1,                     # detect folds (turning points)
         isp=2,                     # detect every kind of special point Auto-07p knows about
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=9, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equation's Jacobian itself

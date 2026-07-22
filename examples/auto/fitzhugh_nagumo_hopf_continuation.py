@@ -84,6 +84,7 @@ def main():
         ntst=20, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
         ilp=0,                     # this model's own equilibrium branch has no folds
         isp=1,                     # detect ordinary special points, including Hopf bifurcations
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equation's Jacobian itself

@@ -57,7 +57,7 @@ def _sphere_constraint_settings():
         ndim=1, nicu=2, npar=auto.OBJECTIVE_FUNCTION_INDEX,
         nbc=0, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
-        ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
+        ilp=1, isp=1, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.0001, dsmax=0.1,
         rl0=-1e300, rl1=1e300, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,

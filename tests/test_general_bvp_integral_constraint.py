@@ -94,7 +94,7 @@ def _settings():
         ips=auto.IPS_GENERAL_BVP,
         ndim=2, nicu=2, npar=2, nbc=2, nint=1, nmx=30,
         ntst=40, ncol=4, iad=3,
-        ilp=1, isp=1, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
+        ilp=1, isp=1, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.05, dsmin=0.001, dsmax=0.1,
         rl0=0.1, rl1=1.5, a0=-1e300, a1=1e300,
         epsl=1e-7, epsu=1e-7, epss=1e-5,

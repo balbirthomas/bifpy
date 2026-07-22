@@ -50,7 +50,7 @@ def _decay_settings():
         ips=auto.IPS_TIME_INTEGRATION,
         ndim=1, nicu=1, npar=auto.TIME_INDEX, nmx=50,
         ntst=1, ncol=4, iad=3,
-        ilp=0, isp=0, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
+        ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=1e-5, dsmax=0.5,
         rl0=-1e300, rl1=1e300, a0=-1e300, a1=1e300,
         epsl=1e-6, epsu=1e-6, epss=1e-4,

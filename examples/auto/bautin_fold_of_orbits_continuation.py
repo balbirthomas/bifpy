@@ -102,6 +102,7 @@ def main():
         ntst=20, ncol=4, iad=3,    # mesh discretization settings
         ilp=1,                     # detect folds (essential - this is the point being restarted from)
         isp=2,                     # detect every kind of special point Auto-07p knows about
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=9, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equations' Jacobian itself

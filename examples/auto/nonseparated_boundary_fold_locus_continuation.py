@@ -170,6 +170,7 @@ def _settings(nicu):
         ntst=5, ncol=4, iad=3,     # mesh discretization settings
         ilp=1,                     # detect folds (essential - this is the point being restarted from)
         isp=1,                     # detect ordinary special points, including folds
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=1,                     # use the analytic Jacobian below - see this module's own docstring for why

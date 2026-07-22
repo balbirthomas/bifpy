@@ -111,6 +111,7 @@ def main():
         ntst=30, ncol=4, iad=3,    # mesh: 30 intervals, 4 collocation points each, re-adapted every 3 steps
         ilp=0,                     # folds are not exercised by this example
         isp=0,                     # nor other special points
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=7, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equations' Jacobian itself

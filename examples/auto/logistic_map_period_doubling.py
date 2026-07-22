@@ -98,6 +98,7 @@ def main():
         ntst=10, ncol=4, iad=3,    # unused for a map; Auto-07p's own defaults
         ilp=0,                     # folds are not a meaningful concept for a 1-dimensional map
         isp=2,                     # detect every kind of special point Auto-07p knows about, including period-doubling
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the map's Jacobian itself

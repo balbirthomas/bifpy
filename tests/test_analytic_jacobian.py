@@ -94,7 +94,7 @@ def _settings(jac):
         ips=auto.IPS_EQUILIBRIUM,
         ndim=2, nicu=1, npar=5, nmx=200,
         ntst=20, ncol=4, iad=3,
-        ilp=1, isp=1, iads=1, itmx=8, itnw=5, nwtn=3, jac=jac,
+        ilp=1, isp=1, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=jac,
         ds=0.1, dsmin=0.01, dsmax=3.0,
         rl0=-1e300, rl1=6.0, a0=-1e300, a1=1e300,
         epsl=1e-9, epsu=1e-9, epss=1e-7,
