@@ -400,9 +400,46 @@ def _flatten_index_value_dict(mapping):
     return count, c_indices, c_values
 
 
+def _flatten_stop(stop):
+    """Converts stop (a list of Auto-07p's own STOP-format strings,
+    e.g. ["HB3", "UZ3"] - already validated by
+    bifpy.auto._process._check_stop_entries, so not re-validated here)
+    into the (count, indices, values) shape bifpy_capi.f90's own
+    bifpy_run/bifpy_restart take, padded to at least one element the
+    same way _flatten_uzr's own return is (see its own docstring for
+    why - the same zero-length-array crash applies here). Unlike every
+    other flattener above, values here are int, not double - a stop
+    entry's own trailing number is always a whole occurrence count,
+    never a real value.
+
+    indices are not the entry's own type-code string (raw strings are
+    not marshalled across this boundary at all - see
+    bifpy.auto._capi.STOP_TYPE_INDICES's own docstring for why) but the
+    matching ATYPES index/indices bifpy_capi.f90's own populate_ac_stop
+    uses to look the string back up on the Fortran side. A "BP"/"LP"
+    entry expands into two (index, value) pairs, one per index
+    STOP_TYPE_INDICES maps it to - see that constant's own docstring
+    for why (Auto-07p's own INITSTOPCNTS, auto/src/support.f90, does
+    the same thing).
+    """
+    indices = []
+    values = []
+    for entry in stop or ():
+        code, count_text = _capi.STOP_ENTRY_PATTERN.match(entry).groups()
+        count = int(count_text)
+        for nty_index in _capi.STOP_TYPE_INDICES[code]:
+            indices.append(nty_index)
+            values.append(count)
+
+    count = len(indices)
+    c_indices = (ctypes.c_int * max(count, 1))(*indices)
+    c_values = (ctypes.c_int * max(count, 1))(*values)
+    return count, c_indices, c_values
+
+
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
         ifixed=None, ipsi=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-        thl=None, thu=None, uzstop=None):
+        thl=None, thu=None, uzstop=None, stop=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -505,6 +542,19 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     every other AUTO-constant here) - pass it explicitly for the same
     effect.
 
+    stop is Auto-07p's own STOP AUTO-constant (see the manual's
+    "Diagram Limits" chapter, "STOP" section): a list of strings, each
+    a fixed type code immediately followed by a whole number, e.g.
+    stop=["HB3", "UZ3"] - stop as soon as the 3rd Hopf bifurcation or
+    3rd user-defined point (whichever comes first) is reached, exactly
+    matching a real c.* file's own STOP syntax verbatim. Already
+    validated by bifpy.auto._process._check_stop_entries by the time it
+    reaches this function - see its own docstring for the checks
+    applied and bifpy.auto._capi.STOP_TYPE_INDICES for the valid type
+    codes. None (the default) means no stopping conditions beyond
+    whatever nmx/rl0/rl1/a0/a1 already provide, matching Auto-07p's own
+    STOP=[] default.
+
     use_dat is only meaningful for IPS_GENERAL_BVP or IPS_HOMCONT (the
     only two problem types whose own cold-start routine reads Auto-07p's
     "dat" AUTO-constant - see bifpy_run's own comment in
@@ -573,6 +623,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
     thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
     thu_count, c_thu_indices, c_thu_values = _flatten_index_value_dict(thu)
+    stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
     status = ctypes.c_int()
 
     lib.bifpy_run(
@@ -582,6 +633,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
         ctypes.c_int(ipsi_count), c_ipsi_values,
         ctypes.c_int(thl_count), c_thl_indices, c_thl_values,
         ctypes.c_int(thu_count), c_thu_indices, c_thu_values,
+        ctypes.c_int(stop_count), c_stop_indices, c_stop_values,
         ctypes.byref(status),
     )
 
@@ -596,7 +648,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
             uzr=None, ifixed=None, ipsi=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-            thl=None, thu=None, uzstop=None):
+            thl=None, thu=None, uzstop=None, stop=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -649,6 +701,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     thl/thu follow the same convention as run()'s own.
 
+    stop follows the same convention as run()'s own.
+
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run for a reason other than Auto-07p's own
     AUTOSTOP error path (in practice, this should not happen, since
@@ -691,6 +745,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
     thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
     thu_count, c_thu_indices, c_thu_values = _flatten_index_value_dict(thu)
+    stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
     status = ctypes.c_int()
 
     lib.bifpy_restart(
@@ -701,6 +756,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
         ctypes.c_int(ipsi_count), c_ipsi_values,
         ctypes.c_int(thl_count), c_thl_indices, c_thl_values,
         ctypes.c_int(thu_count), c_thu_indices, c_thu_values,
+        ctypes.c_int(stop_count), c_stop_indices, c_stop_values,
         ctypes.byref(status),
     )
 

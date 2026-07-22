@@ -258,10 +258,58 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
         )
 
 
+def _check_stop_entries(stop):
+    """Raises ValueError if stop (Auto-07p's own STOP AUTO-constant -
+    see the manual's "Diagram Limits" chapter, "STOP" section) contains
+    anything Auto-07p's own fixed CHARACTER(13) STOPS array
+    (auto/src/auto_constants.f90), or its own ATYPES-matching parser
+    (INITSTOPCNTS, auto/src/support.f90), cannot represent - or would
+    silently accept without ever having any effect. Real Auto-07p
+    itself does not validate this at all: an unrecognised type code, or
+    an entry with no trailing number, simply never matches anything in
+    INITSTOPCNTS's own loop and is silently ignored, with no error and
+    no effect on the run. bifpy validates explicitly instead, so a typo
+    fails loudly, in plain Python, before any subprocess starts -
+    matching _check_jac_callbacks's own "fail fast" precedent above.
+
+    Does nothing if stop is None or empty - matching every other
+    AUTO-constant argument's own "not given" convention.
+    """
+    for entry in stop or ():
+        if len(entry) > 13:
+            raise ValueError(
+                f"stop entry {entry!r} is longer than 13 characters - Auto-07p's own "
+                f"STOPS array (auto/src/auto_constants.f90) stores each entry in a "
+                f"fixed CHARACTER(13) slot; a longer value would be silently truncated "
+                f"by Fortran rather than rejected."
+            )
+        match = _capi.STOP_ENTRY_PATTERN.match(entry)
+        if match is None:
+            raise ValueError(
+                f"stop entry {entry!r} does not match Auto-07p's own STOP format (a "
+                f"type code immediately followed by a whole number, e.g. 'HB3') - see "
+                f"the manual's \"STOP\" section."
+            )
+        code, count_text = match.groups()
+        if code not in _capi.STOP_TYPE_INDICES:
+            raise ValueError(
+                f"stop entry {entry!r} has an unrecognized type code {code!r} - must be "
+                f"one of {', '.join(sorted(_capi.STOP_TYPE_INDICES))} (case-sensitive, "
+                f"matching Auto-07p's own ATYPES exactly - see the manual's \"STOP\" "
+                f"section)."
+            )
+        if int(count_text) <= 0:
+            raise ValueError(
+                f"stop entry {entry!r} must use a positive count - Auto-07p's own "
+                f"manual requires \"a number n greater than zero\" (see the manual's "
+                f"\"STOP\" section)."
+            )
+
+
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
         uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False,
         jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-        uzstop=None):
+        uzstop=None, stop=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -360,6 +408,22 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     thl/thu are Auto-07p's own THL/THU AUTO-constants - see
     bifpy.auto._worker.run's own docstring for their conventions.
 
+    stop is Auto-07p's own STOP AUTO-constant (manual, "Diagram
+    Limits" chapter, "STOP" section): a list of strings, each a fixed
+    type code immediately followed by a whole number, e.g.
+    stop=["HB3", "UZ3"] - stop as soon as the 3rd Hopf bifurcation or
+    3rd user-defined point (whichever comes first) is reached, exactly
+    matching the manual's own example and a real c.* file's own STOP
+    syntax verbatim (see the manual's "STOP" section for the full list
+    of valid type codes). Unlike real Auto-07p itself, which silently
+    ignores an entry it cannot parse or does not recognise (see
+    auto/src/support.f90's own INITSTOPCNTS), bifpy validates every
+    entry explicitly and raises ValueError immediately, before any
+    subprocess starts, if one is malformed, uses an unrecognized type
+    code, uses a count that is not a positive whole number, or is
+    longer than Auto-07p's own fixed 13-character limit per entry
+    allows.
+
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
     directory is deleted once its results have been read into the
@@ -375,8 +439,10 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
 
     Raises ValueError immediately, without starting a subprocess, if
     settings["ips"] is not a problem type bifpy currently implements,
-    or if settings["jac"] is 1 or -1 while jac/bcnd_jac/icnd_jac/fopt_jac
-    are missing wherever Auto-07p would actually need them (see above).
+    if settings["jac"] is 1 or -1 while jac/bcnd_jac/icnd_jac/fopt_jac
+    are missing wherever Auto-07p would actually need them (see above),
+    or if stop contains an entry Auto-07p's own STOP format cannot
+    represent (see above).
     Raises AutoError if the run does not complete successfully.
     """
     if settings["ips"] not in _SUPPORTED_IPS_VALUES:
@@ -388,6 +454,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
         settings, jac, bcnd_jac, icnd_jac, fopt_jac,
         fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION,
     )
+    _check_stop_entries(stop)
 
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
@@ -401,7 +468,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
         args=(
             func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
             dat is not None, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop,
         ),
     )
     _run_process(process, output_dir)
@@ -541,7 +608,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
             stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
             ifixed=None, ipsi=None, source_ips=None, keep_output=False,
             jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-            uzstop=None):
+            uzstop=None, stop=None):
     """Restarts an Auto-07p continuation from a point a previous
     run (or restart) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -730,6 +797,8 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
 
     thl/thu follow the same convention as run's own.
 
+    stop follows the same convention as run's own - see its docstring.
+
     keep_output follows the same convention as run's own
     - see its docstring.
 
@@ -737,9 +806,11 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     settings["ips"] is not a problem type restart
     currently supports, if restart_point is missing the tangent
     data this needs (see bifpy.auto._parsing.write_restart_record and
-    write_periodic_orbit_restart_record), or if settings["jac"] is 1 or
+    write_periodic_orbit_restart_record), if settings["jac"] is 1 or
     -1 while jac/bcnd_jac/icnd_jac/fopt_jac are missing wherever
-    Auto-07p would actually need them (see above).
+    Auto-07p would actually need them (see above), or if stop contains
+    an entry Auto-07p's own STOP format cannot represent (see run's
+    own docstring).
     Raises AutoError if the run does not complete successfully -
     including if restart_point's label cannot be found in the restart
     file this function writes, which should not normally happen, since
@@ -756,6 +827,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
         settings, jac, bcnd_jac, icnd_jac, fopt_jac,
         fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
     )
+    _check_stop_entries(stop)
     if source_ips is None:
         source_ips = settings["ips"]
 
@@ -789,7 +861,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
         args=(
             func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
             ifixed, ipsi, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop,
         ),
     )
     _run_process(process, output_dir)
@@ -877,7 +949,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
 
 def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
                         use_dat, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu,
-                        uzstop):
+                        uzstop, stop):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -894,13 +966,13 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
             func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
             ifixed=ifixed, ipsi=ipsi, use_dat=use_dat,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
-            thl=thl, thu=thu, uzstop=uzstop,
+            thl=thl, thu=thu, uzstop=uzstop, stop=stop,
         )
 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
                                 ifixed, ipsi, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
-                                thl, thu, uzstop):
+                                thl, thu, uzstop, stop):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy.auto._worker.restart instead of bifpy.auto._worker.run.
     sys.stdout.flush()
@@ -913,5 +985,5 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
             func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
             uzr=uzr, ifixed=ifixed, ipsi=ipsi,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
-            thl=thl, thu=thu, uzstop=uzstop,
+            thl=thl, thu=thu, uzstop=uzstop, stop=stop,
         )

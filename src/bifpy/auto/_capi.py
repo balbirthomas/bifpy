@@ -16,6 +16,7 @@ bifpy.auto._process.run.
 
 import ctypes
 import pathlib
+import re
 import sys
 
 # Matches PARAMETER (NPARX=36) in auto/include/auto.h: the number
@@ -367,6 +368,54 @@ name exists so a call site reads as what it does ("switch onto the
 bifurcating periodic orbits") rather than the numerically-identical
 but semantically unrelated "nothing special is happening here" a bare
 isw=1 would suggest."""
+
+
+
+# Auto-07p's own fixed set of special-point type codes its STOP
+# AUTO-constant accepts (see the manual's "STOP" section), each mapped
+# to its own ITP-family index - support.f90's own private
+# ATYPES(-9:14) PARAMETER array, duplicated here the same way this
+# module already duplicates every other Auto-07p-internal constant it
+# needs but cannot import directly (support.f90 does not export
+# ATYPES). Matching Auto-07p's own case-sensitive string comparison
+# exactly - "hb3" is not "HB3". Used by
+# bifpy.auto._process._check_stop_entries (validation, before any
+# subprocess starts) and bifpy.auto._worker._flatten_stop (turning a
+# validated stop list into the same flat (count, indices, values)
+# shape uzr/thl/thu already use, rather than marshalling raw strings
+# across the ctypes boundary).
+#
+# "BP" and "LP" each map to two indices: the algebraic/equilibrium
+# family and the BVP family use the same short code for what
+# bifpy.results.SolutionPoint.point_type_code already treats as two
+# raw codes for one conceptual PointType. Auto-07p's own
+# INITSTOPCNTS (support.f90) sets both indices' own stop-counters from
+# a single matching STOP entry, not just one - bifpy mirrors that
+# exactly rather than trying to guess which family a caller means.
+STOP_TYPE_INDICES = {
+    "MX": (-9,), "R4": (-8,), "R3": (-7,), "R2": (-6,), "R1": (-5,),
+    "UZ": (-4,), "ZH": (-3,), "CP": (-2,), "BT": (-1,),
+    "BP": (1, 6), "LP": (2, 5), "HB": (3,),
+    "PD": (7,), "TR": (8,), "EP": (9,),
+    "GH": (10,), "LPD": (11,), "LTR": (12,), "PTR": (13,), "TTR": (14,),
+}
+
+# Splits one stop entry (e.g. "HB3") into its own type-code prefix and
+# trailing occurrence count, e.g. ("HB", "3") - see STOP_TYPE_INDICES
+# above for the valid prefixes. The prefix group is bounded to 2-3
+# letters, matching every ATYPES entry's own actual length exactly (no
+# valid code is shorter or longer) - not left unbounded, since an
+# unbounded prefix would still ultimately be rejected by the
+# STOP_TYPE_INDICES membership check in _check_stop_entries, but only
+# after silently mis-describing a malformed entry (e.g. "HELLO3") as
+# an "unrecognized type code" rather than the real problem, that it
+# does not look like a stop entry's own format at all. The count group
+# deliberately accepts a leading "-" even though the manual requires
+# "a number n greater than zero": rejecting a negative count needs its
+# own specific error message (see _check_stop_entries), which needs
+# the malformed-entry check (this pattern not matching at all) to stay
+# a separate, distinct failure from the wrong-sign check.
+STOP_ENTRY_PATTERN = re.compile(r"^([A-Za-z]{2,3})(-?[0-9]+)$")
 
 
 def _library_path():

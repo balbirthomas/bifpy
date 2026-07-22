@@ -174,7 +174,8 @@ contains
   ! DATFILE at all, so use_dat is only meaningful for these two.
   subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
-       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, status) &
+       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, &
+       stop_count, stop_indices, stop_values, status) &
        bind(c, name="bifpy_run")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
@@ -191,6 +192,9 @@ contains
     integer(c_int), intent(in), value :: thu_count
     integer(c_int), intent(in) :: thu_indices(thu_count)
     real(c_double), intent(in) :: thu_values(thu_count)
+    integer(c_int), intent(in), value :: stop_count
+    integer(c_int), intent(in) :: stop_indices(stop_count)
+    integer(c_int), intent(in) :: stop_values(stop_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -202,6 +206,7 @@ contains
     call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
     call populate_ac_thl(thl_count, thl_indices, thl_values)
     call populate_ac_thu(thu_count, thu_indices, thu_values)
+    call populate_ac_stop(stop_count, stop_indices, stop_values)
     ap = build_autoparameters(settings, icu, irs=0, isw=1)
     ap%nuzr = uzr_count
     call init1(ap)
@@ -309,7 +314,8 @@ contains
   ! record for label irs is found in fort.3.
   subroutine bifpy_restart(settings, icu, irs, isw, uzr_count, uzr_indices, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
-       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, status) &
+       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, &
+       stop_count, stop_indices, stop_values, status) &
        bind(c, name="bifpy_restart")
     type(bifpy_settings), intent(in) :: settings
     integer(c_int), intent(in) :: icu(settings%nicu)
@@ -328,6 +334,9 @@ contains
     integer(c_int), intent(in), value :: thu_count
     integer(c_int), intent(in) :: thu_indices(thu_count)
     real(c_double), intent(in) :: thu_values(thu_count)
+    integer(c_int), intent(in), value :: stop_count
+    integer(c_int), intent(in) :: stop_indices(stop_count)
+    integer(c_int), intent(in) :: stop_values(stop_count)
     integer(c_int), intent(out) :: status
 
     type(autoparameters) :: ap
@@ -340,6 +349,7 @@ contains
     call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
     call populate_ac_thl(thl_count, thl_indices, thl_values)
     call populate_ac_thu(thu_count, thu_indices, thu_values)
+    call populate_ac_stop(stop_count, stop_indices, stop_values)
     ap = build_autoparameters(settings, icu, irs=irs, isw=isw)
     ap%nuzr = uzr_count
     call init1(ap)
@@ -788,6 +798,48 @@ contains
        ivthu(i)%var = thu_values(i)
     end do
   end subroutine populate_ac_thu
+
+  ! Populates AUTO_CONSTANTS::STOPS - the manual's own STOP AUTO-
+  ! constant (see the manual's "Diagram Limits" chapter, "STOP"
+  ! section): a list of type-code-plus-count entries (e.g. "HB3") that
+  ! stop the run as soon as the Nth special point of that kind is
+  ! found. bifpy.auto._process._check_stop_entries validates every
+  ! entry's own text on the Python side before this ever runs, so
+  ! stop_indices/stop_values arrive here already as plain (ATYPES
+  ! index, count) integer pairs, not raw strings - see
+  ! bifpy.auto._capi.STOP_TYPE_INDICES's own docstring for why a
+  ! string is never marshalled across this boundary at all, and
+  ! bifpy.auto._worker._flatten_stop for how a "BP"/"LP" entry becomes
+  ! two pairs, one per index.
+  !
+  ! atypes here is bifpy's own copy of support.f90's own private
+  ! ATYPES(-9:14) PARAMETER array - not importable directly
+  ! (support.f90 keeps it out of its own PUBLIC list), so duplicated
+  ! here the same way this whole module already duplicates every other
+  ! Auto-07p-internal constant it needs but cannot import (e.g. the
+  ! IPS_* parameters above). Writing the trimmed type code immediately
+  ! followed by the count, with no separator, into a fixed
+  ! CHARACTER(13) slot reproduces exactly what a real Auto-07p c.* file
+  ! itself writes into fort.2/c.* and what INITSTOPCNTS's own
+  ! SCAN-then-list-directed-READ (support.f90) expects back - Fortran's
+  ! own WRITE to a fixed-length CHARACTER variable left-justifies and
+  ! blank-pads the remainder automatically, exactly matching that.
+  subroutine populate_ac_stop(stop_count, stop_indices, stop_values)
+    integer(c_int), intent(in) :: stop_count
+    integer(c_int), intent(in) :: stop_indices(stop_count)
+    integer(c_int), intent(in) :: stop_values(stop_count)
+    character(len=3), parameter :: atypes(-9:14) = &
+         (/ 'MX ','R4 ','R3 ','R2 ','R1 ','UZ ','ZH ','CP ','BT ','   ', &
+            'BP ','LP ','HB ','   ','LP ','BP ','PD ','TR ','EP ', &
+            'GH ','LPD','LTR','PTR','TTR' /)
+    integer :: i
+
+    if (allocated(stops)) deallocate(stops)
+    allocate(stops(stop_count))
+    do i = 1, stop_count
+       write(stops(i), '(A,I0)') trim(atypes(stop_indices(i))), stop_values(i)
+    end do
+  end subroutine populate_ac_stop
 
   ! Allocates and initializes the AUTO_CONSTANTS module state that
   ! Auto-07p's internals expect to already be set up, mirroring what
