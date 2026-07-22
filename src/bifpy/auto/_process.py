@@ -425,19 +425,19 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         # really is periodic (it repeats), unlike HomCont's own
         # homoclinic_orbit - so PeriodicOrbit is reused as-is here,
         # not given its own separate type.
-        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
+        result = _parsing.attach_periodic_orbits(result, orbits_by_label, metadata_by_label)
     elif settings["ips"] == _capi.IPS_HOMCONT:
         # HomCont's fort.8 uses the exact same format periodic orbits'
         # does (both written by auto/src/bvp.f90's WRTBV8) - only the
         # attach target differs (homoclinic_orbit, not periodic_orbit
         # - see bifpy.results.HomoclinicOrbit's own docstring for why).
-        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
+        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, metadata_by_label)
     elif settings["ips"] in (
         _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
         _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
@@ -458,10 +458,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         # same reasoning HomoclinicOrbit already has over reusing
         # PeriodicOrbit) - unlike HomoclinicOrbit, its own tangent data
         # is kept, needed for bifpy.auto._process.restart_continuation.
-        solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
+        solutions_by_label, metadata_by_label = _parsing.parse_fort8_boundary_value_solutions(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, all_parameters_by_label)
+        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
     elif settings["ips"] in (
         _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES,
     ):
@@ -471,10 +471,10 @@ def run_continuation(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None
         # (auto/src/parabolic.f90's FNCSWS just calls equilibrium.f90's
         # own FNCSEQF, passing FNWS in place of FUNI) - so its fort.8
         # data is in the identical algebraic-data format.
-        tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
+        tangents_by_label, metadata_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
+        result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
     result = _attach_fort9_data(result, output_dir, settings)
 
     if keep_output:
@@ -811,10 +811,10 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # continuation (auto/src/parabolic.f90's AUTOPE, CASE(12),
         # ITP==5 - the same ITP==5/restart-then-restart-again "two-
         # call" pattern general BVP's own fold-locus needs).
-        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_periodic_orbits(result, orbits_by_label, all_parameters_by_label)
+        result = _parsing.attach_periodic_orbits(result, orbits_by_label, metadata_by_label)
     elif settings["ips"] in (
         _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
         _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
@@ -828,20 +828,20 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # branch extension (IPS_PARABOLIC_STATIONARY_STATE and its two
         # siblings never support a locus continuation at all - only
         # extending the same run further, ISW=1).
-        solutions_by_label, all_parameters_by_label = _parsing.parse_fort8_boundary_value_solutions(
+        solutions_by_label, metadata_by_label = _parsing.parse_fort8_boundary_value_solutions(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, all_parameters_by_label)
+        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
     elif settings["ips"] == _capi.IPS_HOMCONT:
         # See run_continuation's own identical branch - same format,
         # same reasoning, needed again here for a restarted HomCont run
         # (continuing the same orbit family further, ISW=1 - HomCont's
         # own idiomatic restart shape, unlike the ISW=2 locus-
         # continuation restart every other problem type above uses).
-        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_periodic_orbits(
+        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, all_parameters_by_label)
+        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, metadata_by_label)
     elif settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS:
         # fort.8 is in the same WRTBV8-based format IPS_PERIODIC_ORBIT's
         # own is (AUTOOP dispatches into the same shared AUTOBV driver),
@@ -857,15 +857,15 @@ def restart_continuation(func, settings, icu, restart_point, isw=_capi.ISW_SPECI
         # produces possible at all - in particular, Auto-07p's own
         # branch-switching onto the family with nonzero adjoint
         # variables (the manual's own "ops" demo Run 4).
-        orbits_by_label, all_parameters_by_label = _parsing.parse_fort8_optimality_orbits(
+        orbits_by_label, metadata_by_label = _parsing.parse_fort8_optimality_orbits(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_optimality_orbits(result, orbits_by_label, all_parameters_by_label)
+        result = _parsing.attach_optimality_orbits(result, orbits_by_label, metadata_by_label)
     else:
-        tangents_by_label, all_parameters_by_label = _parsing.parse_fort8_algebraic_data(
+        tangents_by_label, metadata_by_label = _parsing.parse_fort8_algebraic_data(
             pathlib.Path(output_dir) / "fort.8"
         )
-        result = _parsing.attach_algebraic_data(result, tangents_by_label, all_parameters_by_label)
+        result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
     result = _attach_fort9_data(result, output_dir, settings)
 
     if keep_output:

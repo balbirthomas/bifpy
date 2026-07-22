@@ -998,6 +998,132 @@ class SolutionPoint:
     happens - all_parameters there always has exactly as many entries
     as the model declares."""
 
+    active_parameter_count: int | None = None
+    """Auto-07p's own NFPR: how many parameters were free when this
+    point was computed. Equals len(tangent.active_parameters) (or the
+    periodic_orbit.tangent/homoclinic_orbit.tangent/
+    optimality_orbit.tangent/boundary_value_solution.tangent
+    equivalent) whenever a tangent is present, but captured
+    independently from fort.8's own header since a labeled point can
+    exist without direction data. Populated under exactly the same
+    conditions as all_parameters above, since both come from the same
+    fort.8 record."""
+
+    isw: int | None = None
+    """Auto-07p's own ISW for the run that computed this point (as
+    opposed to bifpy.auto._process.restart_continuation's own isw
+    argument, which selects the mode for a new, about-to-start run -
+    this field instead reports what a *previous* run already used to
+    produce this point). Populated under exactly the same conditions
+    as all_parameters above."""
+
+    mesh_point_count: int | None = None
+    """Auto-07p's own NTPL: the number of mesh points this point's
+    fort.8 record holds in its body. For a point with a full mesh
+    profile (periodic_orbit/homoclinic_orbit/optimality_orbit/
+    boundary_value_solution below), this equals
+    len(<that orbit>.normalized_time); for an algebraic or equilibrium
+    point (no mesh at all), Auto-07p's own writer always sets this to
+    1 - a format constant of that record kind rather than a
+    measurement, captured here for completeness rather than because
+    it varies. Populated under exactly the same conditions as
+    all_parameters above."""
+
+    values_per_mesh_point: int | None = None
+    """Auto-07p's own NAR: the width of one row of this point's fort.8
+    record body, always the state dimension plus one. Equal to
+    len(state)+1 (or the per-mesh-point state width, for a point with
+    a full mesh profile) by construction of the file format itself;
+    captured directly from the file rather than only ever derived.
+    Populated under exactly the same conditions as all_parameters
+    above."""
+
+    restart_record_row_count: int | None = None
+    """Auto-07p's own NROWPR: how many lines this point's fort.8
+    record body spans in the file - a pure navigational value Auto-07p
+    itself uses only to skip to the next record while searching a
+    file for a label, not physical/model information, captured for
+    completeness. Populated under exactly the same conditions as
+    all_parameters above."""
+
+    direction_data_present: bool | None = None
+    """For an algebraic or equilibrium point only: Auto-07p's own flag
+    (from fort.8's own header) for whether this record's body includes
+    tangent/direction data - the same physical header slot the
+    mesh-profile problem types (periodic orbit, HomCont, optimization
+    of periodic solutions, general BVP) instead use for their own,
+    unrelated mesh_interval_count. Equals whether tangent is not None,
+    captured independently from the file for completeness. Always None
+    for a point with a full mesh profile, where this header slot's
+    real meaning already lives in that orbit's own
+    mesh_interval_count field."""
+
+    collocation_slot_reserved: int | None = None
+    """For an algebraic or equilibrium point only: Auto-07p's own
+    writer always writes a literal 0 into this fort.8 header slot -
+    the mesh-profile problem types' own header slot for
+    collocation_points_per_interval, unused and fixed at 0 for an
+    algebraic or equilibrium point. Captured for completeness even
+    though it never varies. Always None for a point with a full mesh
+    profile."""
+
+    all_parameters_declared_count: int | None = None
+    """Auto-07p's own NPAR, equal to len(all_parameters) by
+    construction of the file format; captured directly from fort.8's
+    own header rather than only ever derived from all_parameters
+    itself. Populated under exactly the same conditions as
+    all_parameters above."""
+
+    internal_parameter_count: int | None = None
+    """Auto-07p's own NPARI: the count of trailing all_parameters
+    entries that are internal/auxiliary bookkeeping Auto-07p itself
+    appended, not real model parameters - this happens while
+    continuing a locus of special points (for example a fold-of-folds
+    or a branch point of a general BVP; see auto/src/toolboxbv.f90's
+    own INITBVP/AUTOBVP). Getting this value wrong on a restart is not
+    a cosmetic issue: Auto-07p's own READBV (auto/src/io.f90) uses
+    this exact count to know where a restart file's regular parameters
+    end and its internal ones begin, so a wrong value there corrupts
+    memory rather than merely producing a wrong answer -
+    bifpy.auto._process.restart_continuation always writes this field's
+    real, parsed value back out rather than assuming 0. Populated
+    under exactly the same conditions as all_parameters above; 0 for
+    an ordinary point not part of such a locus continuation."""
+
+    original_dimension: int | None = None
+    """Auto-07p's own NDM: the model's own true state dimension,
+    before any extension for locus continuation (see
+    internal_parameter_count above for what that extension is). Can
+    differ from len(state) for an extended-system record - Auto-07p's
+    own READLB/READBV (auto/src/io.f90) both compare this against the
+    actual written dimension to detect exactly that case. Populated
+    under exactly the same conditions as all_parameters above."""
+
+    ips: int | None = None
+    """Auto-07p's own IPS for the run that computed this point - not
+    necessarily identical to whatever settings["ips"] a later
+    bifpy.auto._process.restart_continuation call happens to pass (for
+    example, a Hopf branch switch already has this codebase's own
+    source_ips differing from the target run's settings["ips"]
+    elsewhere in _process.py). Populated under exactly the same
+    conditions as all_parameters above."""
+
+    toolbox_private_field: int | None = None
+    """Auto-07p's own reserved IPRIV; expected to always read back 0
+    for every point bifpy produces, since no vendored toolbox bifpy
+    uses ever sets it, captured anyway for completeness. Populated
+    under exactly the same conditions as all_parameters above."""
+
+    leading_placeholder: float | None = None
+    """For an algebraic or equilibrium point only: the body of this
+    point's fort.8 record always starts with a literal 0.0 Auto-07p's
+    own writer emits unconditionally (a point with a full mesh profile
+    instead starts its body with real normalized-time data - see
+    normalized_time on periodic_orbit/homoclinic_orbit/
+    optimality_orbit/boundary_value_solution). Captured for
+    completeness even though it never varies. Always None for a point
+    with a full mesh profile."""
+
     eigenvalues: tuple[complex, ...] | None = None
     """The eigenvalues of the Jacobian of the model's equations at
     this point, one per state variable, as plain Python complex
