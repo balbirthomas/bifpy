@@ -41,7 +41,7 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         derivative; func continues to see, and only ever needs to
         return equations for, the model's own true (undoubled) state.
 
-    pvls(state, parameters)
+    pvls(state, parameters, extras)
         Optional. Used to record derived quantities into unused
         parameter slots (typically so uzstop/stop can then bound one).
         Assign into parameters[:] in place. Defaults to doing nothing.
@@ -62,11 +62,22 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         - the same shape convention bifpy.results.PeriodicOrbit.state
         already uses for a finished orbit, so a pvls callback written
         mid-run and code written to inspect a result afterwards look
-        the same. A model relying on Auto-07p's own GETP-style
-        whole-orbit measures (norm/integral/max/min over the mesh, the
-        real "int"/"pp3" demos' own PVLS use) needs this full-mesh
-        shape to compute the equivalent directly (e.g.
-        numpy.linalg.norm(state) for GETP('NRM',...)'s own L2-norm).
+        the same.
+
+        extras (bifpy.auto._worker.PvlsExtras) gives access to
+        Auto-07p's own real GETP function (auto/src/support.f90) -
+        the same one a real Auto-07p PVLS routine calls directly, e.g.
+        the real "pp3" demo's own "GETP('NRM',1,U)" becomes
+        extras.getp('NRM', 1) here. Always a real object, for every
+        problem type (never None) - GETP's own SELECT CASE already
+        handles the single-point-vs-whole-mesh distinction internally,
+        the same way it does for a real Fortran PVLS, so bifpy does
+        not need to gate this separately. See PvlsExtras.getp's own
+        docstring for the most useful codes (the whole-mesh
+        norm/integral/max/min a model needs to reproduce Auto-07p's
+        own weighted-quadrature measures exactly, not just
+        approximately) and bifpy.auto._capi.GETP_CODES for every code
+        it recognizes.
 
     bcnd(state_at_left, state_at_right, parameters) -> boundary_residuals
         Only used for a general boundary value problem
@@ -289,7 +300,59 @@ _MESH_BASED_IPS = frozenset((
 ))
 
 
-def _make_pvls_trampoline(pvls, ips, ntst, ncol):
+class PvlsExtras:
+    """Passed to pvls as its third argument, giving it access to
+    Auto-07p's own GETP function (auto/src/support.f90) - the same
+    function a real Auto-07p PVLS routine calls directly, e.g. the
+    real "pp3" demo's own "GETP('NRM',1,U)". Not constructed directly -
+    bifpy.auto._worker builds a fresh one for each pvls call.
+    """
+
+    def __init__(self, lib, state_ptr):
+        self._lib = lib
+        self._state_ptr = state_ptr
+
+    def getp(self, code, ic):
+        """Returns Auto-07p's own GETP(code, ic, state) - see
+        bifpy.auto._capi.GETP_CODES for every code it recognizes.
+        Matches real Auto-07p's own call convention almost exactly
+        (GETP('NRM',1,U) becomes extras.getp('NRM', 1)) - state itself
+        is never passed explicitly here, since GETP always operates on
+        the exact same state pvls itself was just called with.
+
+        A handful of the most useful codes, all needing a mesh (see
+        pvls's own docstring for which problem types have one) to mean
+        anything other than a single point's own raw value:
+
+        'NRM'/'MAX'/'MIN'/'INT' - the L2-norm/maximum/minimum/integral
+            of state's own ic'th component (1-based, matching icu's
+            own convention), over the *entire* mesh - a properly
+            weighted quadrature over Auto-07p's own (possibly
+            non-uniform, adaptively remeshed) intervals, not a naive
+            discrete approximation. For a single-point problem type,
+            each of these instead just returns that one point's own
+            ic'th value directly (Auto-07p's real GETP already handles
+            this distinction internally - bifpy does not need to).
+        'DTM' - the width of mesh interval ic (1-based) - what the
+            quadrature above actually weights each mesh point by.
+
+        Raises ValueError immediately, before ever calling into
+        Fortran, for a code that is not exactly 3 characters or is not
+        one of GETP_CODES - GETP's own dummy argument is a fixed
+        CHARACTER(3); a shorter caller-supplied code would make
+        Fortran read past the end of it, a real memory-safety issue,
+        not just an unhelpful answer.
+        """
+        if len(code) != 3 or code.upper() not in _capi.GETP_CODES:
+            raise ValueError(
+                f"getp code {code!r} is not one of Auto-07p's own recognized "
+                f"GETP codes (bifpy.auto._capi.GETP_CODES) - must be exactly 3 "
+                f"characters, one of {', '.join(sorted(_capi.GETP_CODES))}."
+            )
+        return self._lib.getp_c(code.encode("ascii"), ic, self._state_ptr)
+
+
+def _make_pvls_trampoline(pvls, ips, ntst, ncol, lib):
     # Auto-07p's own mesh has ntst*ncol+1 points (auto/src/toolboxbv.f90's
     # own STPNUB: "DO J=0,NTST*NCOL"), each ndim values - matching
     # bifpy.results.PeriodicOrbit.state's own already-established
@@ -310,7 +373,8 @@ def _make_pvls_trampoline(pvls, ips, ntst, ncol):
             # of the same memory, not a copy.
             state = _as_fortran_matrix(state_ptr, ndim, mesh_point_count).T
         parameters = _as_array(parameters_ptr, _capi.NPARX)
-        pvls(state, parameters)
+        extras = PvlsExtras(lib, state_ptr)
+        pvls(state, parameters, extras)
 
     return _capi.PVLS_C(trampoline)
 
@@ -670,7 +734,8 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
     stpnt_cb = _make_stpnt_trampoline(stpnt)
     pvls_cb = _make_pvls_trampoline(
-        pvls or (lambda state, parameters: None), settings["ips"], settings["ntst"], settings["ncol"],
+        pvls or (lambda state, parameters, extras: None),
+        settings["ips"], settings["ntst"], settings["ncol"], lib,
     )
     bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
     icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
@@ -789,7 +854,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
     pvls_cb = _make_pvls_trampoline(
-        pvls or (lambda state, parameters: None), settings["ips"], settings["ntst"], settings["ncol"],
+        pvls or (lambda state, parameters, extras: None),
+        settings["ips"], settings["ntst"], settings["ncol"], lib,
     )
     bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
     icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None

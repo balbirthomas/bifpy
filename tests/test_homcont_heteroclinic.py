@@ -30,9 +30,9 @@ along its own manifold, exactly the defining property of a
 heteroclinic orbit.
 
 Unlike every HomCont test elsewhere in this project, this needs a
-pvls callback (bifpy.auto._worker's own docstring - same signature as
-stpnt minus normalized_time), not just stpnt: the manual is explicit
-that IEQUIB=-1's own two equilibria are set via PVLS, not STPNT
+pvls callback (bifpy.auto._worker's own docstring), not just stpnt:
+the manual is explicit that IEQUIB=-1's own two equilibria are set via
+PVLS, not STPNT
 (auto/src/homcont.f90's own FBHO: "IF ((IEQUIB==0).OR.(IEQUIB==-1))
 THEN CALL PVLS(NDM,U0,PAR)"). The left equilibrium goes at
 PAR(12)/PAR(13) (bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX), the
@@ -72,7 +72,7 @@ def _pendulum_stpnt(state, parameters, normalized_time):
     state[0], state[1] = _exact_orbit(1.0, t)
 
 
-def _pendulum_pvls(state, parameters):
+def _pendulum_pvls(state, parameters, extras):
     left_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     right_index = left_index + 2  # NDIM=2 - see this module's own docstring
     parameters[left_index] = -math.pi

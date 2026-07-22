@@ -50,7 +50,22 @@ module bifpy_capi
   use optimization, only: autoop
   use parabolic, only: autope
   use io, only: findlb
-  use support, only: autostop
+  ! ap => av: bifpy_run/bifpy_restart's own "ap" is deliberately not a
+  ! private local variable - it is support.f90's own module-level AV,
+  ! renamed on import, mirroring upstream Auto-07p's own real front end
+  ! exactly (main.f90, not vendored here, does the identical
+  ! "USE SUPPORT, ONLY: AP=>AV"). GETP (support.f90) reads AV directly
+  ! and has no other way to learn anything about the run in progress -
+  ! without this alias, AV would stay at Fortran's zero-initialized
+  ! default for the whole run (nothing else ever writes to it), making
+  ! GETP silently take its own "single point" code path regardless of
+  ! problem type. Aliasing ap to AV from its very first assignment
+  ! instead means every subroutine ap is later passed to by reference
+  ! (init1, the driver dispatch, findlb, ...) is - exactly as in real
+  ! Auto-07p - already updating the same memory GETP reads, with no
+  ! separate re-synchronization step needed anywhere, at any point
+  ! during the run.
+  use support, only: ap => av, autostop
 
   implicit none
   private
@@ -198,7 +213,9 @@ contains
     integer(c_int), intent(in) :: stop_values(stop_count)
     integer(c_int), intent(out) :: status
 
-    type(autoparameters) :: ap
+    ! ap itself is support.f90's own module-level AV (see this module's
+    ! own "use support, only: ap => av" above) - not declared locally
+    ! here on purpose.
     integer, allocatable :: icp(:)
 
     call init_constants_module
@@ -340,7 +357,9 @@ contains
     integer(c_int), intent(in) :: stop_values(stop_count)
     integer(c_int), intent(out) :: status
 
-    type(autoparameters) :: ap
+    ! ap itself is support.f90's own module-level AV (see this module's
+    ! own "use support, only: ap => av" above) - not declared locally
+    ! here on purpose.
     integer, allocatable :: icp(:)
     integer :: irs_found, nfpr_found, npar_found
     logical :: found

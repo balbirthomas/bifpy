@@ -17,6 +17,17 @@ Regardless of the parameter omega (the angular frequency), this has an
 exactly circular periodic orbit x^2 + y^2 = 1, with period 2*pi/omega
 - both known in closed form, which is what makes this a good check of
 bifpy's numerics rather than just a check that nothing crashes.
+
+test_pvls_extras_getp_rejects_an_unrecognized_code is a documented
+exception to "tests only use the public API" (AGENTS.md's own Testing
+Conventions): it imports bifpy.auto._worker.PvlsExtras directly to
+test its own getp validation, since a ValueError raised inside a live
+ctypes callback is swallowed by ctypes itself (printed, not
+propagated) - there is no way to observe this validation failing
+through the public auto.run() API at all, the same kind of genuine
+exception tests/test_multiprocessing_context.py's own docstring
+already explains for a different, similarly unobservable-through-the-
+public-API reason.
 """
 
 import math
@@ -26,6 +37,7 @@ import pytest
 from bifpy import auto
 
 _STARTING_ANGULAR_FREQUENCY = 1.0
+_NTST = 20
 
 
 def _func(state, parameters):
@@ -58,7 +70,7 @@ def _default_settings():
     return dict(
         ips=auto.IPS_PERIODIC_ORBIT,
         ndim=2, nicu=2, npar=1, nmx=30,
-        ntst=20, ncol=4, iad=3,
+        ntst=_NTST, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,
         rl0=0.1, rl1=5.0, a0=-1e300, a1=1e300,
@@ -133,7 +145,7 @@ def test_periodic_orbit_continuation_follows_exact_circle():
         assert point.periodic_orbit is None
 
 
-def _circle_invariant_pvls(state, parameters):
+def _circle_invariant_pvls(state, parameters, extras):
     """Confirms pvls receives the *whole* mesh for a periodic orbit,
     not a single (truncated) point - see bifpy.auto._worker's own
     docstring for why this differs by problem type. state here must
@@ -145,9 +157,29 @@ def _circle_invariant_pvls(state, parameters):
     unused by func/stpnt) for the test itself to check after the run,
     since pvls runs inside bifpy's own dedicated subprocess and has no
     other way to report back to the caller.
+
+    Also confirms extras.getp - Auto-07p's own real GETP function -
+    agrees with a direct computation from the same state, and that its
+    own mesh-interval widths ('DTM') sum to exactly 1.0 (Auto-07p's
+    mesh always spans normalized time [0, 1], however unevenly IAD's
+    own adaptive remeshing has redistributed the individual widths) -
+    both real, closed-form invariants, recorded into further spare
+    parameter slots (PAR(3)/PAR(4)) the same way.
     """
-    deviations = [abs(x ** 2 + y ** 2 - 1.0) for x, y in state]
+    xs = [point[0] for point in state]
+    ys = [point[1] for point in state]
+    deviations = [abs(x ** 2 + y ** 2 - 1.0) for x, y in zip(xs, ys)]
     parameters[1] = max(deviations)
+
+    # extras.getp('MAX', ic) and a direct Python max over the same
+    # state both read the identical underlying mesh - one via
+    # Fortran's own real GETP, one directly - so any disagreement
+    # would mean the ctypes wiring itself is wrong, not a numerical-
+    # approximation difference.
+    parameters[2] = abs(extras.getp("MAX", 1) - max(xs))
+
+    interval_widths = [extras.getp("DTM", ic) for ic in range(1, _NTST + 1)]
+    parameters[3] = abs(sum(interval_widths) - 1.0)
 
 
 def test_pvls_receives_the_whole_mesh_for_a_periodic_orbit():
@@ -163,9 +195,9 @@ def test_pvls_receives_the_whole_mesh_for_a_periodic_orbit():
     for point in labeled_points:
         # all_parameters (unlike parameters, which only ever holds the
         # actively-continued entries) is where a spare, non-continued
-        # slot like this one's PAR(2) shows up - only ever populated
-        # for a labeled point (bifpy.results.SolutionPoint's own
-        # fort.8-derived fields). If pvls had instead received a
+        # slot like this one's PAR(2)/PAR(3)/PAR(4) shows up - only
+        # ever populated for a labeled point (bifpy.results.SolutionPoint's
+        # own fort.8-derived fields). If pvls had instead received a
         # single, truncated point (the exact bug this fixes), this
         # invariant would only ever be checked at one arbitrary mesh
         # point rather than the whole orbit, or state's own memory
@@ -173,6 +205,33 @@ def test_pvls_receives_the_whole_mesh_for_a_periodic_orbit():
         # way this would not stay close to zero for every labeled
         # point along the whole branch.
         assert point.all_parameters[1] < 1e-6
+        # extras.getp's own agreement with a direct computation, and
+        # the mesh-interval widths summing to 1.0.
+        assert point.all_parameters[2] < 1e-9
+        assert point.all_parameters[3] < 1e-9
+
+
+def test_pvls_extras_getp_rejects_an_unrecognized_code():
+    """Exercises bifpy.auto._worker.PvlsExtras.getp's own validation
+    directly, without spawning a subprocess - a documented exception to
+    "tests only use the public API" (AGENTS.md's own Testing
+    Conventions), justified the same way tests/test_import.py and
+    tests/test_multiprocessing_context.py already are: an exception
+    raised inside a live ctypes callback is swallowed by ctypes itself
+    (printed, not propagated), so there is no way to observe this
+    validation failing loudly through auto.run() at all - the only way
+    to test it is to call it directly. Constructing PvlsExtras with
+    lib=None, state_ptr=None is safe here specifically because the
+    validation this test targets always runs before either is ever
+    touched.
+    """
+    from bifpy.auto._worker import PvlsExtras
+
+    extras = PvlsExtras(lib=None, state_ptr=None)
+    with pytest.raises(ValueError, match="not one of Auto-07p's own recognized GETP codes"):
+        extras.getp("XYZ", 1)
+    with pytest.raises(ValueError, match="not one of Auto-07p's own recognized GETP codes"):
+        extras.getp("AB", 1)
 
 
 def test_invalid_ips_is_rejected_before_starting_a_subprocess():

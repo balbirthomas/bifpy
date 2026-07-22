@@ -94,6 +94,7 @@ from bifpy.auto._capi import (
     WAVE_TRAIN_WAVELENGTH_INDEX,
 )
 from bifpy.auto._process import AutoError, restart, run
+from bifpy.auto._worker import PvlsExtras
 from bifpy.results import (
     BoundaryValueSolution,
     BoundaryValueSolutionTangent,
@@ -157,4 +158,5 @@ __all__ = [
     "SolutionPoint",
     "SolutionBranch",
     "ContinuationResult",
+    "PvlsExtras",
 ]

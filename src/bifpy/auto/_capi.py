@@ -417,6 +417,21 @@ STOP_TYPE_INDICES = {
 # a separate, distinct failure from the wrong-sign check.
 STOP_ENTRY_PATTERN = re.compile(r"^([A-Za-z]{2,3})(-?[0-9]+)$")
 
+# Every 3-letter code Auto-07p's own GETP function (auto/src/support.f90)
+# recognizes - see bifpy.auto._worker.PvlsExtras.getp's own docstring for
+# what each one means and which need a mesh (rather than a single point)
+# to be meaningful. Validated case-insensitively in Python before ever
+# calling into Fortran (getp_c/GETP expect exactly 3 characters - a
+# shorter caller-supplied code would make Fortran read past the end of
+# that buffer, a real memory-safety concern, not just a nicety - see
+# _worker.PvlsExtras.getp), matching real Auto-07p's own SELECT CASE,
+# which accepts both cases for every one of these identically.
+GETP_CODES = frozenset((
+    "NRM", "INT", "MAX", "MIN", "MXT", "MNT", "DTM", "WIN", "BV0", "BV1",
+    "STP", "FLD", "STA", "EIG", "NDI", "NDX", "NTS", "NCO", "NBC", "NIN",
+    "HBF", "BIF", "SPB",
+))
+
 
 def _library_path():
     """Returns the path to the compiled Auto-07p shared library bundled
@@ -443,7 +458,23 @@ def load_library():
     Auto-07p's module-level Fortran state (open file units,
     allocatable arrays, ...) never carries over from a previous run.
     """
-    return ctypes.CDLL(str(_library_path()))
+    lib = ctypes.CDLL(str(_library_path()))
+
+    # getp_c (auto/src/user_c.f90 - upstream, vendored, already a
+    # bind(c) wrapper around Auto-07p's own real GETP function,
+    # auto/src/support.f90 - no bifpy-side Fortran wrapper needed at
+    # all) is bifpy's first ctypes-bound function that returns an
+    # actual value rather than void - ctypes assumes a C int return
+    # by default, so restype must be set explicitly here or every
+    # call would silently misinterpret the returned double.
+    lib.getp_c.argtypes = [
+        ctypes.c_char_p,  # code(3), in - a 3-letter code, e.g. b"NRM"
+        ctypes.c_int,  # ic, in - by value
+        ctypes.POINTER(ctypes.c_double),  # u(*), in - the same state/mesh data pvls itself received
+    ]
+    lib.getp_c.restype = ctypes.c_double
+
+    return lib
 
 
 class BifpySettings(ctypes.Structure):
