@@ -133,6 +133,48 @@ def test_periodic_orbit_continuation_follows_exact_circle():
         assert point.periodic_orbit is None
 
 
+def _circle_invariant_pvls(state, parameters):
+    """Confirms pvls receives the *whole* mesh for a periodic orbit,
+    not a single (truncated) point - see bifpy.auto._worker's own
+    docstring for why this differs by problem type. state here must
+    be a sequence of (x, y) pairs, one per mesh point, since x^2+y^2=1
+    exactly at every single point of this model's own circular orbit,
+    regardless of the orbit's own phase (see this module's own
+    docstring) - the largest deviation from that invariant, across the
+    whole mesh, is recorded into a spare parameter slot (PAR(2),
+    unused by func/stpnt) for the test itself to check after the run,
+    since pvls runs inside bifpy's own dedicated subprocess and has no
+    other way to report back to the caller.
+    """
+    deviations = [abs(x ** 2 + y ** 2 - 1.0) for x, y in state]
+    parameters[1] = max(deviations)
+
+
+def test_pvls_receives_the_whole_mesh_for_a_periodic_orbit():
+    icu = [1, auto.PERIOD_INDEX]
+    result = auto.run(
+        _func, _stpnt, _default_settings(), icu=icu, pvls=_circle_invariant_pvls,
+    )
+
+    branch = result.branches[0]
+    assert len(branch.points) > 2
+    labeled_points = branch.labeled_points
+    assert len(labeled_points) >= 2
+    for point in labeled_points:
+        # all_parameters (unlike parameters, which only ever holds the
+        # actively-continued entries) is where a spare, non-continued
+        # slot like this one's PAR(2) shows up - only ever populated
+        # for a labeled point (bifpy.results.SolutionPoint's own
+        # fort.8-derived fields). If pvls had instead received a
+        # single, truncated point (the exact bug this fixes), this
+        # invariant would only ever be checked at one arbitrary mesh
+        # point rather than the whole orbit, or state's own memory
+        # would be misread past the first two values entirely - either
+        # way this would not stay close to zero for every labeled
+        # point along the whole branch.
+        assert point.all_parameters[1] < 1e-6
+
+
 def test_invalid_ips_is_rejected_before_starting_a_subprocess():
     settings = _default_settings()
     settings["ips"] = 999

@@ -42,10 +42,31 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         return equations for, the model's own true (undoubled) state.
 
     pvls(state, parameters)
-        Optional. Same arguments as stpnt (aside from
-        normalized_time); used to record derived quantities into
-        unused parameter slots. Assign into parameters[:] in place.
-        Defaults to doing nothing.
+        Optional. Used to record derived quantities into unused
+        parameter slots (typically so uzstop/stop can then bound one).
+        Assign into parameters[:] in place. Defaults to doing nothing.
+
+        state's own shape depends on the problem type, matching
+        real Auto-07p's own PVLSI/GETP (auto/src/interfaces.f90,
+        support.f90) exactly: for an algebraic system or equilibrium
+        (and every other problem type whose own driver call passes
+        Auto-07p's own AUTOAE a single point - see
+        bifpy.auto._worker._MESH_BASED_IPS's own docstring for the
+        complete, directly-verified list of which problem types are
+        which), state is a single length-ndim array, the same as
+        stpnt's own. For a periodic orbit, general BVP, HomCont,
+        or a mesh-based parabolic-PDE sub-mode, Auto-07p's own PVLS
+        instead receives the *entire* mesh - state here is a 2-D
+        array, shape (mesh_point_count, ndim), one row per mesh
+        point (mesh_point_count == settings["ntst"] * settings["ncol"] + 1)
+        - the same shape convention bifpy.results.PeriodicOrbit.state
+        already uses for a finished orbit, so a pvls callback written
+        mid-run and code written to inspect a result afterwards look
+        the same. A model relying on Auto-07p's own GETP-style
+        whole-orbit measures (norm/integral/max/min over the mesh, the
+        real "int"/"pp3" demos' own PVLS use) needs this full-mesh
+        shape to compute the equivalent directly (e.g.
+        numpy.linalg.norm(state) for GETP('NRM',...)'s own L2-norm).
 
     bcnd(state_at_left, state_at_right, parameters) -> boundary_residuals
         Only used for a general boundary value problem
@@ -239,9 +260,55 @@ def _make_stpnt_trampoline(stpnt):
     return _capi.STPNT_C(trampoline)
 
 
-def _make_pvls_trampoline(pvls):
+# The problem types whose own real Auto-07p driver call site passes
+# PVLS the *entire* mesh (Auto-07p's own UPS(NDIM, 0:NTST*NCOL)) rather
+# than a single ndim-length point - verified by checking every call
+# site of PVLSI directly (auto/src/toolboxbv.f90, periodic.f90,
+# homcont.f90, optimization.f90, parabolic.f90), not inferred from the
+# manual's own prose or from which top-level problem types "sound"
+# mesh-based (the same mistake already made once for MXBF - see
+# AGENTS.md's own Recipe, step 7). The dividing line is which of
+# Auto-07p's own two top-level drivers a problem type reaches: AUTOAE
+# (a single point; toolboxae.f90/equilibrium.f90/maps.f90/timeint.f90,
+# and IPS_OPTIMIZATION's/IPS_PARABOLIC_WAVES's own algebraic-family
+# sub-cases) always passes PVLS a single point; AUTOBV (the whole
+# mesh; periodic.f90/toolboxbv.f90/homcont.f90, and
+# IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's/parabolic wave-train/
+# time-evolution/stationary-state's own sub-cases) always passes the
+# whole mesh.
+_MESH_BASED_IPS = frozenset((
+    _capi.IPS_PERIODIC_ORBIT,
+    _capi.IPS_GENERAL_BVP,
+    _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+    _capi.IPS_HOMCONT,
+    _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
+    _capi.IPS_PARABOLIC_WAVE_TRAIN,
+    _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+    _capi.IPS_PARABOLIC_TIME_EVOLUTION,
+    _capi.IPS_PARABOLIC_STATIONARY_STATE,
+))
+
+
+def _make_pvls_trampoline(pvls, ips, ntst, ncol):
+    # Auto-07p's own mesh has ntst*ncol+1 points (auto/src/toolboxbv.f90's
+    # own STPNUB: "DO J=0,NTST*NCOL"), each ndim values - matching
+    # bifpy.results.PeriodicOrbit.state's own already-established
+    # "ntst*ncol+1 points, each a length-ndim tuple" convention exactly
+    # (see parse_fort8_periodic_orbits's own mesh_point_count field).
+    mesh_point_count = ntst * ncol + 1 if ips in _MESH_BASED_IPS else None
+
     def trampoline(ndim, state_ptr, parameters_ptr):
-        state = _as_array(state_ptr, ndim)
+        if mesh_point_count is None:
+            state = _as_array(state_ptr, ndim)
+        else:
+            # _as_fortran_matrix(state_ptr, ndim, mesh_point_count) is
+            # a variables-by-points view (matching Auto-07p's own
+            # column-major UPS(NDIM, 0:NTST*NCOL) layout exactly); .T
+            # gives the points-by-variables shape PeriodicOrbit.state
+            # already uses - still a zero-copy view, since transposing
+            # an F-contiguous array is itself just a C-contiguous view
+            # of the same memory, not a copy.
+            state = _as_fortran_matrix(state_ptr, ndim, mesh_point_count).T
         parameters = _as_array(parameters_ptr, _capi.NPARX)
         pvls(state, parameters)
 
@@ -602,7 +669,9 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     # CFUNCTYPE instance leaves a dangling function pointer behind.
     func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
     stpnt_cb = _make_stpnt_trampoline(stpnt)
-    pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
+    pvls_cb = _make_pvls_trampoline(
+        pvls or (lambda state, parameters: None), settings["ips"], settings["ntst"], settings["ncol"],
+    )
     bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
     icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
     fopt_cb = _make_fopt_trampoline(fopt, icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
@@ -719,7 +788,9 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     lib = _capi.load_library()
 
     func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
-    pvls_cb = _make_pvls_trampoline(pvls or (lambda state, parameters: None))
+    pvls_cb = _make_pvls_trampoline(
+        pvls or (lambda state, parameters: None), settings["ips"], settings["ntst"], settings["ncol"],
+    )
     bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
     icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
     fopt_cb = _make_fopt_trampoline(fopt, icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
