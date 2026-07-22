@@ -663,45 +663,18 @@ contains
     integer, intent(in) :: nicu
     integer(c_int), intent(in) :: icu(nicu)
     integer, allocatable, intent(out) :: icp(:)
-    integer :: nnicp, extended_ndim, extended_nbc, extended_nint
+    integer :: nnicp
 
-    ! For bifpy_restart continuing a periodic-orbit-family locus,
-    ! AP%NBC/NINT/NDIM here are still this run's *pre-restart* values
-    ! - INITPS (auto/src/periodic.f90), which extends them for the
-    ! larger augmented system such a continuation solves, only runs
-    ! later, inside AUTOPS/AUTOBV, after this array is already
-    ! allocated. The one extension this module actually implements
-    ! (a fold of periodic orbits, INITPS's ITP==5 branch) sets
-    ! NDIM=2*NDIM, NBC=NDIM (post-extension), NINT=3; other kinds of
-    ! periodic-orbit-family restart this module does not implement yet
-    ! (a branch point or torus bifurcation of periodic orbits) could
-    ! need more. This array is small and cheap, so size it generously
-    ! for that known case plus extra headroom, rather than requiring
-    ! every future extended system's exact size to be re-derived here
-    ! by hand - bifpy_run's own (never-extended) case is included too,
-    ! via the plain max() below, so this is safe for both callers.
-    extended_ndim = 2 * ap%ndim
-    extended_nbc = extended_ndim
-    extended_nint = 10
-    ! General BVP's own branch-point-of-BVP locus continuation
-    ! (auto/src/toolboxbv.f90's INITBVP, ITP==6 - Dercole's own BPCONT
-    ! algorithm) needs far more headroom than the fold-locus case
-    ! above: its own auto-appended ICP indices (ICP(NXP+I+2), ICP(2*NXP+
-    ! NDIM+I+1), etc.) can reach roughly 3-5x AP%NPAR for a *restart* of
-    ! an already-once-extended locus - too little headroom here causes
-    ! a SIGSEGV (an out-of-bounds ICP write, not an Auto-07p-reported
-    ! error), not a clean failure. AP%NPAR itself is already sized by
-    ! the caller to fit whatever a given run's own auto-appended
-    ! parameters need (Auto-07p's own AUTOSTOP reports the exact
-    ! minimum required, same as every other reserved-parameter-range
-    ! problem type in this module), so it is a reliable, already-
-    ! available proxy for how large ICP might need to be too - unlike
-    ! extended_ndim/extended_nbc/extended_nint above, which assume the
-    ! much smaller fold-locus-style doubling.
-    nnicp = max(5*(extended_nbc + extended_nint - extended_ndim + 1) + extended_ndim + extended_nint + 3, &
-                5*(ap%nbc + ap%nint - ap%ndim + 1) + ap%ndim + ap%nint + 3, &
-                5*nicu + ap%ndim + 3, &
-                5*ap%npar + ap%ndim + 20)
+    ! Exactly Auto-07p's own AUTOI (upstream src/main.f90's own
+    ! NNICP=MAX(5*(NBC+NINT-NDIM+1)+NDIM+NINT+3,5*SIZE(ICU)+NDIM+3)) -
+    ! not a bifpy-specific formula. AP%NBC/NINT/NDIM here are this
+    ! run's own pre-restart values, the same ones AUTOI itself would
+    ! use at this same point (any locus-continuation extension, e.g.
+    ! INITPS/INITBVP, only runs later, inside AUTOPS/AUTOBV, after this
+    ! array is already allocated - identically true of real Auto-07p's
+    ! own AUTOI).
+    nnicp = max(5*(ap%nbc + ap%nint - ap%ndim + 1) + ap%ndim + ap%nint + 3, &
+                5*nicu + ap%ndim + 3)
     allocate(icp(nnicp))
     icp(:nicu) = icu(:)
     icp(nicu+1:) = 0
