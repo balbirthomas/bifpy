@@ -62,6 +62,21 @@ real Auto-07p, not a from-scratch reinterpretation of it. Concretely:
 - Every file under `examples/` meant to replicate a real Auto-07p demo
   is expected to produce the *same result* as that demo running under
   the actual installed Auto-07p - a concrete, checkable acceptance bar.
+  **Matching the result is necessary but not sufficient: a faithful
+  port also uses the same settings the real demo's own `c.*` file
+  does**, not just settings that happen to converge to a numerically
+  close answer. Concretely, if the real demo's own `c.*` file sets
+  `JAC=1` (an analytic Jacobian), the ported example must supply one
+  via `jac=`/`bcnd_jac=`/`icnd_jac=`/`fopt_jac=` too, transcribed from
+  the real demo's own Fortran `DFDU`/`DFDP` - not substitute `jac=0`
+  (finite differencing) for convenience, even where the two happen to
+  agree to several significant figures. The same standard applies to
+  every other `c.*` setting a port might otherwise be tempted to
+  simplify or approximate rather than transcribe as-is. A deviation is
+  only acceptable when the real setting genuinely cannot be
+  replicated at all (not merely inconvenient to transcribe) - and even
+  then must be disclosed explicitly and prominently in the ported
+  example's own docstring, stating exactly what differs and why.
 - **Verify claimed implementation difficulty against the actual code,
   not architectural intuition alone.** Before describing something as
   hard (a plumbing constraint, a design limitation, a missing
