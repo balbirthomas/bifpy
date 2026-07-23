@@ -92,7 +92,7 @@ def _settings(jac):
     """
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=2, nicu=1, npar=5, nmx=200,
+        ndim=2, npar=5, nmx=200,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=1, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=jac,
         ds=0.1, dsmin=0.01, dsmax=3.0,
@@ -174,3 +174,16 @@ def test_missing_jac_callback_raises_before_starting_subprocess():
     """
     with pytest.raises(ValueError, match="jac"):
         auto.run(_func, _stpnt, _settings(jac=1), icu=[4])
+
+
+def test_nicu_in_settings_raises_before_starting_subprocess():
+    """settings["nicu"] must be rejected immediately
+    (bifpy.auto._process._check_no_nicu) - bifpy.auto always derives it
+    from len(icu) itself, matching Auto-07p's own real
+    AP%NICP=SIZE(ICU) (auto/src/main.f90), which has no user-settable
+    NICP AUTO-constant at all.
+    """
+    settings = dict(_settings(jac=0), nicu=1)
+    with pytest.raises(ValueError, match="nicu"):
+        auto.run(_func, _stpnt, settings, icu=[4])
+
