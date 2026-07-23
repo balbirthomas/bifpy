@@ -48,7 +48,7 @@ Run this example with:
 
 from bifpy import auto
 
-_A = 1.0  # fixed value of a for the first, single-parameter run
+A = 1.0  # fixed value of a for the first, single-parameter run
 
 
 def equation(state, parameters):
@@ -66,15 +66,15 @@ def equation(state, parameters):
 
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point for the first, single-parameter
-    run: the exact steady state (a, b/a) at a = _A, b = 1 (b is not
+    run: the exact steady state (a, b/a) at a = A, b = 1 (b is not
     itself fixed - see main() for where it becomes the first free
     parameter). normalized_time is not meaningful for an equilibrium -
     this example does not use it.
     """
-    parameters[0] = _A
+    parameters[0] = A
     parameters[1] = 1.0
-    state[0] = _A
-    state[1] = 1.0 / _A
+    state[0] = A
+    state[1] = 1.0 / A
 
 
 def main():
@@ -98,7 +98,7 @@ def main():
         epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
     )
 
-    print(f"Continuing in b (a fixed at {_A}) to find a Hopf bifurcation...")
+    print(f"Continuing in b (a fixed at {A}) to find a Hopf bifurcation...")
     result = auto.run(equation, starting_point, settings, icu=[2])
 
     hopf = next(

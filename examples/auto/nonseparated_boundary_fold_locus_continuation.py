@@ -72,7 +72,7 @@ import math
 
 from bifpy import auto
 
-_THL = {2: 0.0}  # p2 is excluded from the pseudo-arclength weighting once it becomes free - see predator_prey_chain_hopf_continuation.py's own "A note on THL"
+THL = {2: 0.0}  # p2 is excluded from the pseudo-arclength weighting once it becomes free - see predator_prey_chain_hopf_continuation.py's own "A note on THL"
 
 
 def bratu_periodic(state, parameters):
@@ -111,7 +111,7 @@ def integral_constraint(state, state_at_previous_step, tangent, tangent_at_previ
     return [state[0] - parameters[2]]
 
 
-def _make_jac(icu):
+def make_jac(icu):
     """Builds the func/jac pair's own analytic-derivative half for the
     given icu, matching int.f90's own DFDU/DFDP exactly. The state-
     derivative part (d_equations_d_state) never depends on icu; the
@@ -132,7 +132,7 @@ def _make_jac(icu):
     return jac
 
 
-def _make_bcnd_jac(icu):
+def make_bcnd_jac(icu):
     """boundary_conditions's own analytic derivative, matching int.f90's
     own DBC exactly - only p2's own icu column (if present) is
     nonzero, since the boundary residual depends on p2 alone.
@@ -145,7 +145,7 @@ def _make_bcnd_jac(icu):
     return bcnd_jac
 
 
-def _make_icnd_jac(icu):
+def make_icnd_jac(icu):
     """integral_constraint's own analytic derivative, matching int.f90's
     own DINT exactly - the integrand depends on p3, which is never
     itself a continuation parameter in any run below, so its own
@@ -158,7 +158,7 @@ def _make_icnd_jac(icu):
     return icnd_jac
 
 
-def _settings(nicu):
+def settings(nicu):
     return dict(
         ips=auto.IPS_GENERAL_BVP,  # continuing solutions of a general two-point boundary value problem
         ndim=2,                    # two state variables: u1, u2
@@ -188,10 +188,10 @@ def main():
     icu1 = [1]
     print("Run 1: continuing in p1 alone to find a fold...")
     result = auto.run(
-        bratu_periodic, starting_point, _settings(nicu=1), icu=icu1,
+        bratu_periodic, starting_point, settings(nicu=1), icu=icu1,
         bcnd=boundary_conditions, icnd=integral_constraint,
-        jac=_make_jac(icu1), bcnd_jac=_make_bcnd_jac(icu1), icnd_jac=_make_icnd_jac(icu1),
-        uzr={1: [1.0, 3.0]}, thl=_THL,
+        jac=make_jac(icu1), bcnd_jac=make_bcnd_jac(icu1), icnd_jac=make_icnd_jac(icu1),
+        uzr={1: [1.0, 3.0]}, thl=THL,
     )
     fold = next(
         point for point in result.branches[0].points
@@ -200,13 +200,13 @@ def main():
     print(f"Found a fold at p1 = {fold.parameters[0]:.6f}\n")
 
     icu2 = [1, 2]
-    settings_2 = _settings(nicu=2)
+    settings_2 = settings(nicu=2)
     print("Run 2: restarting from the fold with p2 also freed (generating starting data)...")
     generated = auto.restart(
         bratu_periodic, settings_2, icu=icu2, restart_point=fold,
         bcnd=boundary_conditions, icnd=integral_constraint,
-        jac=_make_jac(icu2), bcnd_jac=_make_bcnd_jac(icu2), icnd_jac=_make_icnd_jac(icu2),
-        thl=_THL,
+        jac=make_jac(icu2), bcnd_jac=make_bcnd_jac(icu2), icnd_jac=make_icnd_jac(icu2),
+        thl=THL,
     )
     starting = next(point for point in generated.branches[0].points if point.is_labeled)
     print(f"Stage 1 produced {len(generated.branches[0].points)} points, ending at "
@@ -216,8 +216,8 @@ def main():
     locus = auto.restart(
         bratu_periodic, settings_2, icu=icu2, restart_point=starting,
         bcnd=boundary_conditions, icnd=integral_constraint,
-        jac=_make_jac(icu2), bcnd_jac=_make_bcnd_jac(icu2), icnd_jac=_make_icnd_jac(icu2),
-        uzr={1: [3.0]}, thl=_THL,
+        jac=make_jac(icu2), bcnd_jac=make_bcnd_jac(icu2), icnd_jac=make_icnd_jac(icu2),
+        uzr={1: [3.0]}, thl=THL,
     )
     points = locus.branches[0].points
     print(f"Computed {len(points)} points along the fold locus:\n")

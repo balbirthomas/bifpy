@@ -46,9 +46,9 @@ from scipy.special import ellipj, ellipk
 
 from bifpy import auto
 
-_DIFFUSION_COEFFICIENT = 1.0
-_ELLIPTIC_MODULUS = 0.6
-_INITIAL_GROWTH_RATE = 1.0
+DIFFUSION_COEFFICIENT = 1.0
+ELLIPTIC_MODULUS = 0.6
+INITIAL_GROWTH_RATE = 1.0
 
 
 def exact_profile(x, growth_rate):
@@ -56,12 +56,12 @@ def exact_profile(x, growth_rate):
     this module's own docstring), evaluated at position x for the
     given growth rate.
     """
-    argument = math.sqrt(growth_rate / _DIFFUSION_COEFFICIENT) * x
-    sn, cn, dn, _ = ellipj(argument, _ELLIPTIC_MODULUS ** 2)
-    u = 2 * math.asin(_ELLIPTIC_MODULUS * sn)
+    argument = math.sqrt(growth_rate / DIFFUSION_COEFFICIENT) * x
+    sn, cn, dn, _ = ellipj(argument, ELLIPTIC_MODULUS ** 2)
+    u = 2 * math.asin(ELLIPTIC_MODULUS * sn)
     v = (
-        2 * _ELLIPTIC_MODULUS * cn * dn / math.sqrt(1 - _ELLIPTIC_MODULUS ** 2 * sn ** 2)
-        * math.sqrt(growth_rate / _DIFFUSION_COEFFICIENT)
+        2 * ELLIPTIC_MODULUS * cn * dn / math.sqrt(1 - ELLIPTIC_MODULUS ** 2 * sn ** 2)
+        * math.sqrt(growth_rate / DIFFUSION_COEFFICIENT)
     )
     return u, v
 
@@ -70,7 +70,7 @@ def exact_wavelength(growth_rate):
     """This model's own closed-form exact spatial period, for the
     given growth rate.
     """
-    return math.sqrt(_DIFFUSION_COEFFICIENT / growth_rate) * 4 * ellipk(_ELLIPTIC_MODULUS ** 2)
+    return math.sqrt(DIFFUSION_COEFFICIENT / growth_rate) * 4 * ellipk(ELLIPTIC_MODULUS ** 2)
 
 
 def sine_reaction(state, parameters):
@@ -91,13 +91,13 @@ def starting_point(state, parameters, normalized_time):
     mesh, the same way periodic_orbit_continuation.py's own
     starting_point is.
     """
-    parameters[0] = _INITIAL_GROWTH_RATE
+    parameters[0] = INITIAL_GROWTH_RATE
     parameters[auto.WAVE_SPEED_INDEX - 1] = 0.0  # standing, not travelling
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
-    wavelength = exact_wavelength(_INITIAL_GROWTH_RATE)
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = DIFFUSION_COEFFICIENT
+    wavelength = exact_wavelength(INITIAL_GROWTH_RATE)
     parameters[auto.WAVE_TRAIN_WAVELENGTH_INDEX - 1] = wavelength
     x = wavelength * normalized_time
-    state[0], state[1] = exact_profile(x, _INITIAL_GROWTH_RATE)
+    state[0], state[1] = exact_profile(x, INITIAL_GROWTH_RATE)
 
 
 def main():

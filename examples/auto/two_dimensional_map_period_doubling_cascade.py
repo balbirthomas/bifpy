@@ -8,7 +8,10 @@ This is a direct port of Auto-07p's own "dd2" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
 model, parameter names/order, and continuation settings as the real
 demo's own dd2.f90/c.dd2/c.dd2.2, except jac=0 (this example's own
-func does not supply an analytic Jacobian).
+func does not supply an analytic Jacobian). It also uses c.dd2's own
+parnames/unames AUTO-constants (p1/p2 and u1/u2 - p3 has no registered
+name, matching the real demo's own c.dd2 exactly), so icu and every
+named parameter/state value below is addressed by name.
 
 Unlike logistic_map_period_doubling.py (where Auto-07p's own automatic
 branch-switching machinery finds the period-doubling route to chaos
@@ -45,7 +48,7 @@ parameters, tracks k) - so a period-k orbit is represented by a single
 one of its own k points, satisfying func^(k)(u) = u; the rest of the
 cycle is recovered by applying func to it repeatedly, exactly as
 verified numerically below. This is why every restart
-call in this example still uses ndim=2 and icu=[1], never a larger
+call in this example still uses ndim=2 and icu=["p1"], never a larger
 state - the branch switch itself, not any explicit dimension change,
 is what moves onto the next period-doubled family.
 
@@ -57,7 +60,12 @@ Run this example with:
 
 from bifpy import auto
 
-_UZSTOP = {1: [0.0, 5.0]}  # Auto-07p's own c.dd2 UZSTOP bound on p1, reused for every run
+UZSTOP = {"p1": [0.0, 5.0]}  # Auto-07p's own c.dd2 UZSTOP bound on p1, reused for every run
+
+# Matches the real demo's own c.dd2: parnames = {1:"p1", 2:"p2"},
+# unames = {1:"u1", 2:"u2"} (p3 has no registered name there either).
+PARNAMES = {1: "p1", 2: "p2"}
+UNAMES = {1: "u1", 2: "u2"}
 
 
 def coupled_map(state, parameters):
@@ -90,7 +98,7 @@ def starting_point(state, parameters, normalized_time):
     state[1] = 0.0
 
 
-def _base_settings():
+def base_settings():
     """The AUTO-constants common to every run below, matching
     Auto-07p's own c.dd2 exactly (NICU/ISW/DS are set individually per
     run in main()) - including its own A1 = 5.0 (an upper bound on the
@@ -119,7 +127,7 @@ def _base_settings():
     )
 
 
-def _print_cycle(state, parameters, iterations):
+def print_cycle(state, parameters, iterations):
     """Prints the full period-k cycle a single representative point
     (state) belongs to, by repeatedly applying coupled_map to it -
     the direct numerical demonstration that Auto-07p's own single-
@@ -134,75 +142,79 @@ def _print_cycle(state, parameters, iterations):
 
 
 def main():
-    base = _base_settings()
+    base = base_settings()
 
     # --- Run 1: fixed point solution branches for p1 ----------------
     print("Run 1: continuing in p1 (p2, p3 fixed at their classic values)...")
     settings_1 = dict(base, nicu=1)
     run_1 = auto.run(
-        coupled_map, starting_point, settings_1, icu=[1], uzstop=_UZSTOP,
+        coupled_map, starting_point, settings_1, icu=["p1"], uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     all_points_1 = [point for branch in run_1.branches for point in branch.points]
     for point in all_points_1:
         if point.point_type.name != "REGULAR":
-            print(f"  {point.point_type.name:<22} p1={point.parameters[0]:10.6f}  "
-                  f"u1={point.state[0]:10.6f}  u2={point.state[1]:10.6f}")
+            print(f"  {point.point_type.name:<22} p1={point.parameters['p1']:10.6f}  "
+                  f"u1={point.state['u1']:10.6f}  u2={point.state['u2']:10.6f}")
     period_doubling_1 = next(
         point for point in all_points_1 if point.point_type == auto.PointType.PERIOD_DOUBLING
     )
-    print(f"  -> period-doubling at p1 = {period_doubling_1.parameters[0]:.6f} (exact: 3, matching "
+    print(f"  -> period-doubling at p1 = {period_doubling_1.parameters['p1']:.6f} (exact: 3, matching "
           f"logistic_map_period_doubling.py's own mu=3 result along this model's own u2=0 sub-family)\n")
 
     # --- Run 2: the period-doubling locus in two parameters ---------
     print("Run 2: restarting from the period-doubling point, p1 and p2 both free (locus continuation)...")
     settings_2 = dict(base, nicu=2)
     locus = auto.restart(
-        coupled_map, settings_2, icu=[1, 2], restart_point=period_doubling_1, uzstop=_UZSTOP,
+        coupled_map, settings_2, icu=["p1", "p2"], restart_point=period_doubling_1, uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     points_2 = locus.branches[0].points
     print(f"  Computed {len(points_2)} points; p1 stays pinned at 3 throughout "
           f"(this model's own period-doubling condition does not depend on p2):")
     print(f"  {'p1':>10}  {'p2':>10}")
     for point in list(points_2[::20]) + [points_2[-1]]:
-        print(f"  {point.parameters[0]:10.6f}  {point.parameters[1]:10.6f}")
+        print(f"  {point.parameters['p1']:10.6f}  {point.parameters['p2']:10.6f}")
     print()
 
     # --- Run 3: branch-switch onto the period-2 family ---------------
     print("Run 3: branch-switching (ISW=-1) from the period-doubling point onto the period-2 family...")
     settings_3 = dict(base, nicu=1)
     period_2 = auto.restart(
-        coupled_map, settings_3, icu=[1], restart_point=period_doubling_1, isw=-1, uzstop=_UZSTOP,
+        coupled_map, settings_3, icu=["p1"], restart_point=period_doubling_1, isw=-1, uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     points_3 = period_2.branches[0].points
     for point in points_3:
         if point.point_type.name != "REGULAR":
-            print(f"  {point.point_type.name:<22} p1={point.parameters[0]:10.6f}  "
-                  f"u1={point.state[0]:10.6f}  u2={point.state[1]:10.6f}")
+            print(f"  {point.point_type.name:<22} p1={point.parameters['p1']:10.6f}  "
+                  f"u1={point.state['u1']:10.6f}  u2={point.state['u2']:10.6f}")
     period_doubling_2 = next(
         point for point in points_3 if point.point_type == auto.PointType.PERIOD_DOUBLING
     )
     print(f"  -> a second period-doubling (period-2 -> period-4) at "
-          f"p1 = {period_doubling_2.parameters[0]:.6f}")
+          f"p1 = {period_doubling_2.parameters['p1']:.6f}")
     print("  The period-doubling point just found is one point of the genuine period-2 cycle:")
-    _print_cycle(period_doubling_2.state, period_doubling_2.all_parameters, iterations=2)
+    print_cycle(period_doubling_2.state, period_doubling_2.all_parameters, iterations=2)
     print()
 
     # --- Run 4: branch-switch again, onto the period-4 family --------
     print("Run 4: branch-switching (ISW=-1) again, from that point onto the period-4 family...")
     settings_4 = dict(base, nicu=1)
     period_4 = auto.restart(
-        coupled_map, settings_4, icu=[1], restart_point=period_doubling_2, isw=-1, uzstop=_UZSTOP,
+        coupled_map, settings_4, icu=["p1"], restart_point=period_doubling_2, isw=-1, uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     points_4 = period_4.branches[0].points
     for point in points_4:
         if point.point_type.name != "REGULAR":
-            print(f"  {point.point_type.name:<22} p1={point.parameters[0]:10.6f}  "
-                  f"u1={point.state[0]:10.6f}  u2={point.state[1]:10.6f}")
+            print(f"  {point.point_type.name:<22} p1={point.parameters['p1']:10.6f}  "
+                  f"u1={point.state['u1']:10.6f}  u2={point.state['u2']:10.6f}")
     user_specified = next(
         point for point in points_4 if point.point_type == auto.PointType.USER_SPECIFIED_VALUE
     )
     print("  This branch's own final point is one point of the genuine period-4 cycle:")
-    _print_cycle(user_specified.state, user_specified.all_parameters, iterations=4)
+    print_cycle(user_specified.state, user_specified.all_parameters, iterations=4)
 
 
 if __name__ == "__main__":

@@ -67,7 +67,7 @@ import math
 
 from bifpy import auto
 
-_THL = {auto.PERIOD_INDEX: 0.0}  # see this module's own docstring's "A note on THL"
+THL = {auto.PERIOD_INDEX: 0.0}  # see this module's own docstring's "A note on THL"
 
 
 def food_chain(state, parameters):
@@ -129,7 +129,7 @@ def main():
     print("Run 1: continuing the equilibrium in p1...")
     result = auto.run(
         food_chain, starting_point, equilibrium_settings, icu=[1],
-        uzstop={1: [0.0, 0.6]}, thl=_THL,
+        uzstop={1: [0.0, 0.6]}, thl=THL,
     )
     all_points = [point for branch in result.branches for point in branch.points]
     for point in all_points:
@@ -151,7 +151,7 @@ def main():
     periodic_orbit_settings["dsmax"] = 0.5
     orbits = auto.restart(
         food_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
-        restart_point=hopf_2, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, thl=_THL,
+        restart_point=hopf_2, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, thl=THL,
     )
     points = orbits.branches[0].points
     print(f"Computed {len(points)} points:\n")
@@ -171,7 +171,7 @@ def main():
     locus_settings["dsmax"] = 0.1
     locus = auto.restart(
         food_chain, locus_settings, icu=[1, 4], restart_point=hopf_2,
-        uzstop={1: [0.0, 0.6]}, thl=_THL,
+        uzstop={1: [0.0, 0.6]}, thl=THL,
     )
     generalized_hopf_points = []
     branch_points = []
@@ -182,7 +182,7 @@ def main():
             elif point.point_type == auto.PointType.BRANCH_POINT:
                 branch_points.append(point)
 
-    def _distinct(points, tolerance=1e-4):
+    def distinct(points, tolerance=1e-4):
         kept = []
         for point in points:
             if not any(abs(point.parameters[0] - k.parameters[0]) < tolerance for k in kept):
@@ -193,10 +193,10 @@ def main():
           f"module's own docstring's note on MXBF); distinct points found:\n")
     print("Generalized Hopf (Bautin) points, where the bifurcating periodic orbits switch "
           "from stable to unstable:")
-    for point in _distinct(generalized_hopf_points):
+    for point in distinct(generalized_hopf_points):
         print(f"  p1 = {point.parameters[0]:.6f}  p4 = {point.parameters[1]:.6f}")
     print("Points where the Hopf locus meets an ordinary equilibrium branch point:")
-    for point in _distinct(branch_points):
+    for point in distinct(branch_points):
         print(f"  p1 = {point.parameters[0]:.6f}  p4 = {point.parameters[1]:.6f}")
 
 

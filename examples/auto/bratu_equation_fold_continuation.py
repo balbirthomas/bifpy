@@ -10,6 +10,9 @@ equation of motion (func, the same callback every other problem type
 bifpy supports also uses) but also by conditions the solution must
 satisfy at the two ends of its domain (bcnd, new to this problem
 type - see bifpy.auto._worker's own docstring for its calling convention).
+It also uses the real demo's own c.exp parnames/unames AUTO-constants,
+so icu and every parameter/state value below is addressed by name
+("lambda", "u", "v").
 
 The model, Bratu's equation, is a classic nonlinear boundary value
 problem:
@@ -50,7 +53,7 @@ import math
 
 from bifpy import auto
 
-_KNOWN_CRITICAL_LAMBDA = 3.513830719
+KNOWN_CRITICAL_LAMBDA = 3.513830719
 
 
 def bratu_equation(state, parameters):
@@ -83,6 +86,11 @@ def boundary_conditions(state_at_left, state_at_right, parameters):
 
 
 def main():
+    # Matches the real demo's own c.exp: parnames = {1: 'lambda'},
+    # unames = {1: 'u', 2: 'v'}.
+    parnames = {1: "lambda"}
+    unames = {1: "u", 2: "v"}
+
     settings = dict(
         ips=auto.IPS_GENERAL_BVP,  # continuing solutions of a general boundary value problem
         ndim=2,                    # two state variables: u and v = u'
@@ -106,7 +114,8 @@ def main():
     )
 
     result = auto.run(
-        bratu_equation, starting_point, settings, icu=[1], bcnd=boundary_conditions,
+        bratu_equation, starting_point, settings, icu=["lambda"], bcnd=boundary_conditions,
+        parnames=parnames, unames=unames,
     )
 
     points = result.branches[0].points
@@ -114,13 +123,13 @@ def main():
     print()
     print(f"{'lambda':>12}  {'point type':<20}")
     for point in points[::10]:
-        print(f"{point.parameters[0]:12.6f}  {point.point_type.name:<20}")
+        print(f"{point.parameters['lambda']:12.6f}  {point.point_type.name:<20}")
 
     print()
     fold = next(p for p in points if p.point_type.name == "FOLD")
     print(
-        f"Fold found at lambda = {fold.parameters[0]:.9f} "
-        f"(closed-form value: {_KNOWN_CRITICAL_LAMBDA:.9f}) - "
+        f"Fold found at lambda = {fold.parameters['lambda']:.9f} "
+        f"(closed-form value: {KNOWN_CRITICAL_LAMBDA:.9f}) - "
         f"beyond this point, Bratu's equation has no solution at all."
     )
 

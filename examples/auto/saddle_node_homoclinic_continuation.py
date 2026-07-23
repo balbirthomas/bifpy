@@ -63,7 +63,7 @@ import pathlib
 
 from bifpy import auto, results
 
-_MTN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "mtn.dat"
+MTN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "mtn.dat"
 
 
 def equation(state, parameters):
@@ -141,7 +141,7 @@ def main():
     result = auto.run(
         equation, starting_point, settings, icu=icu,
         uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
-        dat=_MTN_DAT_PATH,
+        dat=MTN_DAT_PATH,
     )
 
     branch = result.branches[0]

@@ -6,7 +6,9 @@ way, using bifpy.auto's own mxbf setting.
 This is a direct port of Auto-07p's own "enz" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
 model, parameter names/order, and settings as the real demo's own
-enz.f90/c.enz.
+enz.f90/c.enz, including c.enz's own parnames/unames AUTO-constants
+(so icu, uzr and every parameter/state value below is addressed by
+name - "s0", "mu", "rho", "kappa", "s1", "s2").
 
 The model (Kernevez & Thomas, a classic two-compartment enzyme-kinetics
 example also used throughout the bifurcation-theory literature) is two
@@ -79,6 +81,11 @@ def starting_point(state, parameters, normalized_time):
 
 
 def main():
+    # Matches the real demo's own c.enz: parnames = {1:'s0', 2:'mu',
+    # 3:'rho', 4:'kappa'}, unames = {1:'s1', 2:'s2'}.
+    parnames = {1: "s0", 2: "mu", 3: "rho", 4: "kappa"}
+    unames = {1: "s1", 2: "s2"}
+
     settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing steady states of a system of ODEs
         ndim=2,                    # two state variables: s1, s2
@@ -101,9 +108,10 @@ def main():
     )
 
     result = auto.run(
-        enzyme_cells, starting_point, settings, icu=[1],
-        uzr={2: [1.0, 5.0]},  # label mu = 1 and mu = 5 without stopping there
-        stop=["LP3"],          # stop each traced branch at its own third fold
+        enzyme_cells, starting_point, settings, icu=["s0"],
+        uzr={"mu": [1.0, 5.0]},  # label mu = 1 and mu = 5 without stopping there
+        stop=["LP3"],            # stop each traced branch at its own third fold
+        parnames=parnames, unames=unames,
     )
 
     print(f"Auto-07p found {len(result.branches)} branch(es) in this one run() call:")
@@ -116,8 +124,8 @@ def main():
                 continue
             print(
                 f"  {point.point_number:4d}  {point.point_type.name:<22}  "
-                f"{point.label:4d}  {point.parameters[0]:12.5f}  "
-                f"{point.state[0]:12.5f}  {point.state[1]:12.5f}"
+                f"{point.label:4d}  {point.parameters['s0']:12.5f}  "
+                f"{point.state['s1']:12.5f}  {point.state['s2']:12.5f}"
             )
         print()
 

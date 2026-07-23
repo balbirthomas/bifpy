@@ -56,9 +56,9 @@ import math
 
 from bifpy import auto
 
-_A = 1.0        # fixed value of a for the first, single-parameter run
-_OMEGA = 1.0    # fixed angular frequency - the period is always 2*pi/omega
-_STARTING_MU = 0.5
+A = 1.0        # fixed value of a for the first, single-parameter run
+OMEGA = 1.0    # fixed angular frequency - the period is always 2*pi/omega
+STARTING_MU = 0.5
 
 
 def equation(state, parameters):
@@ -77,17 +77,17 @@ def equation(state, parameters):
 
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point for the first, single-parameter
-    run: the exact circular orbit of radius r at mu = _STARTING_MU
+    run: the exact circular orbit of radius r at mu = STARTING_MU
     (a and omega fixed - see main() for where a becomes the second
     free parameter). r solves r^4 - a*r^2 - mu = 0 at the starting mu;
     normalized_time sweeps 0 to 1 across one period, tracing that
     circle.
     """
-    parameters[0] = _STARTING_MU
-    parameters[1] = _A
-    parameters[2] = _OMEGA
-    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi / _OMEGA
-    r = math.sqrt((_A + math.sqrt(_A ** 2 + 4 * _STARTING_MU)) / 2)
+    parameters[0] = STARTING_MU
+    parameters[1] = A
+    parameters[2] = OMEGA
+    parameters[auto.PERIOD_INDEX - 1] = 2 * math.pi / OMEGA
+    r = math.sqrt((A + math.sqrt(A ** 2 + 4 * STARTING_MU)) / 2)
     state[0] = r * math.cos(2 * math.pi * normalized_time)
     state[1] = r * math.sin(2 * math.pi * normalized_time)
 

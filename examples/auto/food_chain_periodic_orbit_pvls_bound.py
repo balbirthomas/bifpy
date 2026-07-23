@@ -55,7 +55,7 @@ import math
 
 from bifpy import auto
 
-_THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL"
+THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL"
 
 
 def food_chain(state, parameters):
@@ -133,7 +133,7 @@ def main():
     print("Run 1: continuing the equilibrium in p1...")
     result = auto.run(
         food_chain, starting_point, equilibrium_settings, icu=[1],
-        pvls=combined_norm_pvls, uzstop={1: [1.0, 0.0], 9: 1.2}, thl=_THL,
+        pvls=combined_norm_pvls, uzstop={1: [1.0, 0.0], 9: 1.2}, thl=THL,
     )
     all_points = [point for branch in result.branches for point in branch.points]
     for point in all_points:
@@ -157,7 +157,7 @@ def main():
     orbits = auto.restart(
         food_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
         restart_point=hopf_1, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
-        pvls=combined_norm_pvls, thl=_THL,
+        pvls=combined_norm_pvls, thl=THL,
         uzr={1: [0.15, 0.20, 0.25, 0.35, 0.40]},
         uzstop={1: [1.0, 0.0, 0.30], 9: 1.20},
     )

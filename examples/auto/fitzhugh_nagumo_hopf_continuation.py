@@ -14,7 +14,7 @@ Hopf-to-periodic-orbit branch switching (see
 hopf_branch_switching.py) and Hopf locus continuation (see
 brusselator_hopf_locus_continuation.py), the latter run in both
 directions this time (see henon_map_bifurcation_continuation.py's own
-_run_locus_both_directions - not reused verbatim here, since this
+run_locus_both_directions - not reused verbatim here, since this
 model needs no codimension-2 detection along the way, but the same
 "restart once each way from the same point" idea).
 

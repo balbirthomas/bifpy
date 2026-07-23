@@ -67,8 +67,8 @@ import math
 
 from bifpy import auto
 
-_UZR = {2: [-6.0, -3.0, 3.0, 6.0]}
-_UZSTOP = {1: [0.0, 5.5], 2: [-9.0, 9.0]}
+UZR = {2: [-6.0, -3.0, 3.0, 6.0]}
+UZSTOP = {1: [0.0, 5.5], 2: [-9.0, 9.0]}
 
 
 def eigenvalue_problem(state, parameters):
@@ -156,7 +156,7 @@ def main():
             switched = auto.restart(
                 eigenvalue_problem, dict(switch_settings, ds=ds), icu=[1, 2],
                 restart_point=branch_point, bcnd=boundary_conditions, icnd=integral_constraint,
-                isw=-1, uzr=_UZR, uzstop=_UZSTOP,
+                isw=-1, uzr=UZR, uzstop=UZSTOP,
             )
             points = switched.branches[0].points
             print(f"\n  From BP{n} ({direction}): {len(points)} points")

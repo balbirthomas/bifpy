@@ -47,8 +47,8 @@ import cmath
 
 from bifpy import auto
 
-_WAVE_SPEED = 1.0
-_DIFFUSION_COEFFICIENT = 1.0
+WAVE_SPEED = 1.0
+DIFFUSION_COEFFICIENT = 1.0
 
 
 def decay_reaction(state, parameters):
@@ -74,8 +74,8 @@ def starting_point(state, parameters, normalized_time):
     halves are 0 here, matching the trivial equilibrium (u, u') = (0, 0).
     """
     parameters[0] = 0.1
-    parameters[auto.WAVE_SPEED_INDEX - 1] = _WAVE_SPEED
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
+    parameters[auto.WAVE_SPEED_INDEX - 1] = WAVE_SPEED
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = DIFFUSION_COEFFICIENT
     state[0] = 0.0
     state[1] = 0.0
 
@@ -84,8 +84,8 @@ def exact_eigenvalues(r):
     """The wave ODE's own exact eigenvalues at the trivial equilibrium
     (derived in this module's own docstring), for growth/decay rate r.
     """
-    c_over_d = _WAVE_SPEED / _DIFFUSION_COEFFICIENT
-    discriminant = c_over_d ** 2 + 4 * r / _DIFFUSION_COEFFICIENT
+    c_over_d = WAVE_SPEED / DIFFUSION_COEFFICIENT
+    discriminant = c_over_d ** 2 + 4 * r / DIFFUSION_COEFFICIENT
     root = cmath.sqrt(discriminant)
     return (-c_over_d + root) / 2, (-c_over_d - root) / 2
 

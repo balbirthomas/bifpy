@@ -71,7 +71,7 @@ import math
 
 from bifpy import auto
 
-_ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see this module's own docstring
+ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see this module's own docstring
 
 
 def periodically_forced_fitzhugh_nagumo(state, parameters):
@@ -162,7 +162,7 @@ def main():
     settings_2 = dict(settings, nmx=20, ds=-0.5, dsmax=5.0)
     result_2 = auto.restart(
         periodically_forced_fitzhugh_nagumo, settings_2, icu=[5, auto.PERIOD_INDEX],
-        restart_point=r_02, isw=_ISW_ORDINARY_CONTINUATION,
+        restart_point=r_02, isw=ISW_ORDINARY_CONTINUATION,
     )
     points_2 = result_2.branches[0].points
     print(f"Computed {len(points_2)} points as beta decreases from 100 towards 24.6:\n")

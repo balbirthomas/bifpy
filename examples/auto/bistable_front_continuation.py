@@ -53,10 +53,10 @@ import math
 
 from bifpy import auto
 
-_BISTABILITY_PARAMETER = 0.5
-_DIFFUSION_COEFFICIENT = 1.0
-_TRANSITION_WIDTH = math.sqrt(2 * _DIFFUSION_COEFFICIENT)
-_INITIAL_DOMAIN_LENGTH = 10.0
+BISTABILITY_PARAMETER = 0.5
+DIFFUSION_COEFFICIENT = 1.0
+TRANSITION_WIDTH = math.sqrt(2 * DIFFUSION_COEFFICIENT)
+INITIAL_DOMAIN_LENGTH = 10.0
 
 
 def exact_profile(xi):
@@ -65,8 +65,8 @@ def exact_profile(xi):
     front's own centre - used to seed bifpy's starting guess and to
     impose exact boundary conditions at any domain length.
     """
-    u = 1.0 / (1.0 + math.exp(-xi / _TRANSITION_WIDTH))
-    v = (1.0 / _TRANSITION_WIDTH) * u * (1 - u)
+    u = 1.0 / (1.0 + math.exp(-xi / TRANSITION_WIDTH))
+    v = (1.0 / TRANSITION_WIDTH) * u * (1 - u)
     return u, v
 
 
@@ -78,7 +78,7 @@ def bistable_reaction(state, parameters):
     around it internally.
     """
     u = state[0]
-    return [u * (1 - u) * (u - _BISTABILITY_PARAMETER)]
+    return [u * (1 - u) * (u - BISTABILITY_PARAMETER)]
 
 
 def starting_point(state, parameters, normalized_time):
@@ -88,10 +88,10 @@ def starting_point(state, parameters, normalized_time):
     the mesh, the same way periodic_orbit_continuation.py's own
     starting_point is.
     """
-    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _INITIAL_DOMAIN_LENGTH
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
-    x = _INITIAL_DOMAIN_LENGTH * normalized_time
-    state[0], state[1] = exact_profile(x - _INITIAL_DOMAIN_LENGTH / 2)
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = INITIAL_DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = DIFFUSION_COEFFICIENT
+    x = INITIAL_DOMAIN_LENGTH * normalized_time
+    state[0], state[1] = exact_profile(x - INITIAL_DOMAIN_LENGTH / 2)
 
 
 def boundary_conditions(state_at_left, state_at_right, parameters):

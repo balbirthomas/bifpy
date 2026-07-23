@@ -8,7 +8,9 @@ first bifpy example for IPS_MAP, Auto-07p's problem type for fixed
 points of discrete dynamical systems (maps): systems that jump from
 one state directly to the next, u^(k+1) = f(u^(k), p), rather than
 flowing continuously in time the way an equation of motion does (see
-equilibrium_continuation.py for that other case).
+equilibrium_continuation.py for that other case). It also uses the
+real demo's own c.log parnames/unames AUTO-constants, so icu and every
+parameter/state value below is addressed by name ("mu", "x").
 
 The model is the logistic map, a textbook population-growth model
 where a species' population next year is proportional to how much of
@@ -89,6 +91,11 @@ def starting_point(state, parameters, normalized_time):
 
 
 def main():
+    # Matches the real demo's own c.log: parnames = {1:'mu'},
+    # unames = {1:'x'}.
+    parnames = {1: "mu"}
+    unames = {1: "x"}
+
     settings = dict(
         ips=auto.IPS_MAP,          # continuing fixed points of a discrete dynamical system
         ndim=1,                    # one state variable: u
@@ -111,7 +118,10 @@ def main():
         iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
     )
 
-    result = auto.run(logistic_map, starting_point, settings, icu=[1])
+    result = auto.run(
+        logistic_map, starting_point, settings, icu=["mu"],
+        parnames=parnames, unames=unames,
+    )
 
     print(f"Computed {len(result.branches)} branches:")
     print()
@@ -128,8 +138,8 @@ def main():
     for index, point in enumerate(trivial_branch.points):
         if not is_worth_printing(point, stride=10, index=index):
             continue
-        mu = point.parameters[0]
-        u = point.state[0]
+        mu = point.parameters["mu"]
+        u = point.state["x"]
         multiplier = point.map_multipliers[0]
         print(f"{mu:10.6f}  {u:10.6f}  {multiplier.real:+9.4f}{multiplier.imag:+.4f}j  {point.point_type.name:<20}")
 
@@ -158,7 +168,7 @@ def main():
         p for p in nontrivial_branch.points if p.point_type.name == "PERIOD_DOUBLING"
     )
     print(
-        f"Period-doubling bifurcation found at mu = {period_doubling.parameters[0]:.6f} "
+        f"Period-doubling bifurcation found at mu = {period_doubling.parameters['mu']:.6f} "
         f"(exact: 3), multiplier = {period_doubling.map_multipliers[0].real:+.6f} "
         f"(exact: -1) - the first step of the logistic map's route to chaos."
     )

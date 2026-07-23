@@ -39,7 +39,7 @@ import math
 
 from bifpy import auto
 
-_THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
+THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
 
 
 def reaction_chain(state, parameters):
@@ -101,7 +101,7 @@ def main():
     print("Run 1: continuing the equilibrium in d...")
     result = auto.run(
         reaction_chain, starting_point, equilibrium_settings, icu=[1],
-        uzstop={1: 0.4}, thl=_THL,
+        uzstop={1: 0.4}, thl=THL,
     )
     all_points = [point for branch in result.branches for point in branch.points]
     hopf_points = [point for point in all_points if point.point_type == auto.PointType.HOPF_BIFURCATION]
@@ -121,7 +121,7 @@ def main():
         orbits = auto.restart(
             reaction_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
-            uzstop={1: 0.25}, thl=_THL,
+            uzstop={1: 0.25}, thl=THL,
         )
         points = orbits.branches[0].points
         print(f"\n  From HB (label {hopf.label}, d = {hopf.parameters[0]:.6f}): "

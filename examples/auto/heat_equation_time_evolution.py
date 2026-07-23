@@ -45,8 +45,8 @@ import math
 
 from bifpy import auto
 
-_DIFFUSION_COEFFICIENT = 1.0
-_DOMAIN_LENGTH = 2 * math.pi
+DIFFUSION_COEFFICIENT = 1.0
+DOMAIN_LENGTH = 2 * math.pi
 
 
 def no_reaction(state, parameters):
@@ -62,8 +62,8 @@ def exact_cosine_mode(x, t):
     """The periodic case's own exact solution: a decaying cosine
     Fourier mode, already satisfying u(0,t) = u(L,t) for every t.
     """
-    k = 2 * math.pi / _DOMAIN_LENGTH
-    decay = math.exp(-_DIFFUSION_COEFFICIENT * k ** 2 * t)
+    k = 2 * math.pi / DOMAIN_LENGTH
+    decay = math.exp(-DIFFUSION_COEFFICIENT * k ** 2 * t)
     return math.cos(k * x) * decay, -k * math.sin(k * x) * decay
 
 
@@ -75,9 +75,9 @@ def periodic_starting_point(state, parameters, normalized_time):
     """
     parameters[auto.TIME_INDEX - 1] = 0.0
     parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
-    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
-    x = _DOMAIN_LENGTH * normalized_time
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = DIFFUSION_COEFFICIENT
+    x = DOMAIN_LENGTH * normalized_time
     state[0], state[1] = exact_cosine_mode(x, 0.0)
 
 
@@ -85,8 +85,8 @@ def exact_sine_mode(x, t):
     """The user-supplied-boundary-condition case's own exact solution:
     a decaying sine Fourier mode, vanishing at x=0 and x=L for every t.
     """
-    k = math.pi / _DOMAIN_LENGTH
-    decay = math.exp(-_DIFFUSION_COEFFICIENT * k ** 2 * t)
+    k = math.pi / DOMAIN_LENGTH
+    decay = math.exp(-DIFFUSION_COEFFICIENT * k ** 2 * t)
     return math.sin(k * x) * decay, k * math.cos(k * x) * decay
 
 
@@ -96,9 +96,9 @@ def dirichlet_starting_point(state, parameters, normalized_time):
     """
     parameters[auto.TIME_INDEX - 1] = 0.0
     parameters[auto.PARABOLIC_PREVIOUS_TIME_INDEX - 1] = 0.0
-    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = _DOMAIN_LENGTH
-    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = _DIFFUSION_COEFFICIENT
-    x = _DOMAIN_LENGTH * normalized_time
+    parameters[auto.PARABOLIC_DOMAIN_LENGTH_INDEX - 1] = DOMAIN_LENGTH
+    parameters[auto.WAVE_DIFFUSION_COEFFICIENT_INDEX - 1] = DIFFUSION_COEFFICIENT
+    x = DOMAIN_LENGTH * normalized_time
     state[0], state[1] = exact_sine_mode(x, 0.0)
 
 
@@ -109,7 +109,7 @@ def fixed_zero_boundary(state_at_left, state_at_right, parameters):
     return [state_at_left[0], state_at_right[0]]
 
 
-def _settings(ips, nbc):
+def settings(ips, nbc):
     return dict(
         ips=ips,
         ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
@@ -127,7 +127,7 @@ def main():
     print()
     periodic_result = auto.run(
         no_reaction, periodic_starting_point,
-        _settings(auto.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, nbc=0),
+        settings(auto.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, nbc=0),
         icu=[auto.TIME_INDEX],
     )
     print(f"{'t':>10}  {'u (bifpy)':>12}  {'u (exact)':>12}")
@@ -141,7 +141,7 @@ def main():
     print()
     dirichlet_result = auto.run(
         no_reaction, dirichlet_starting_point,
-        _settings(auto.IPS_PARABOLIC_TIME_EVOLUTION, nbc=2),
+        settings(auto.IPS_PARABOLIC_TIME_EVOLUTION, nbc=2),
         icu=[auto.TIME_INDEX], bcnd=fixed_zero_boundary,
     )
     # bifpy reports state at the domain's own midpoint here (confirmed
@@ -150,7 +150,7 @@ def main():
     print(f"{'t':>10}  {'u (bifpy)':>12}  {'u (exact)':>12}")
     for point in dirichlet_result.branches[0].points[::4]:
         t = point.parameters[0]
-        exact_u, _ = exact_sine_mode(_DOMAIN_LENGTH / 2, t)
+        exact_u, _ = exact_sine_mode(DOMAIN_LENGTH / 2, t)
         print(f"{t:10.6f}  {point.state[0]:12.6f}  {exact_u:12.6f}")
 
     print()

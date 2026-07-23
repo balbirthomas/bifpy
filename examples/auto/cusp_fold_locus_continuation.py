@@ -6,7 +6,10 @@ This is bifpy's port of Auto-07p's own "cusp" demo (see
 examples/auto/README.md for the full demo correspondence table) - the
 model, parameter names and ordering, and continuation settings below
 follow that demo's own c.cusp/cusp.f90 exactly, so this example's
-output can be checked directly against Auto-07p's own.
+output can be checked directly against Auto-07p's own. It also uses
+c.cusp's own parnames/unames AUTO-constants, so icu and every
+parameter/state value below is addressed by name ("mu", "lambda",
+"x"), exactly as the real demo's own c.cusp file does.
 
 Given a fold (a point where the solution curve turns back on itself,
 also called a limit point or a saddle-node bifurcation) found while
@@ -71,6 +74,11 @@ def starting_point(state, parameters, normalized_time):
 
 
 def main():
+    # Matches the real demo's own c.cusp: parnames = {1:'lambda', 2:'mu'},
+    # unames = {1:'x'}.
+    parnames = {1: "lambda", 2: "mu"}
+    unames = {1: "x"}
+
     settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # matches the real demo's own IPS=1, even though this model has no real dynamics
         ndim=1,                    # one state variable: x
@@ -92,7 +100,10 @@ def main():
     )
 
     print("Continuing in mu (lambda fixed at 1) to find a fold...")
-    result = auto.run(equation, starting_point, settings, icu=[2])
+    result = auto.run(
+        equation, starting_point, settings, icu=["mu"],
+        parnames=parnames, unames=unames,
+    )
 
     fold = next(
         point
@@ -100,7 +111,7 @@ def main():
         for point in branch.points
         if point.point_type == auto.PointType.FOLD
     )
-    print(f"Found a fold at mu = {fold.parameters[0]:.6f}, x = {fold.state[0]:.6f}\n")
+    print(f"Found a fold at mu = {fold.parameters['mu']:.6f}, x = {fold.state['x']:.6f}\n")
 
     print("Restarting from that fold with lambda also freed, to trace the fold locus...")
     locus_settings = dict(settings)
@@ -108,15 +119,16 @@ def main():
     locus_settings["rl0"] = -100.0   # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 100.0    # (mu, still icu[0] - see below) for this second run
     locus = auto.restart(
-        equation, locus_settings, icu=[2, 1], restart_point=fold,
+        equation, locus_settings, icu=["mu", "lambda"], restart_point=fold,
+        parnames=parnames, unames=unames,
     )
 
     points = locus.branches[0].points
     print(f"Computed {len(points)} points along the fold locus:\n")
     print(f"{'mu':>12}  {'lambda':>12}  {'x':>12}")
     for point in points[::10]:
-        mu, lam = point.parameters[0], point.parameters[1]
-        print(f"{mu:12.6f}  {lam:12.6f}  {point.state[0]:12.6f}")
+        mu, lam = point.parameters["mu"], point.parameters["lambda"]
+        print(f"{mu:12.6f}  {lam:12.6f}  {point.state['x']:12.6f}")
 
 
 if __name__ == "__main__":

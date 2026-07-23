@@ -37,7 +37,7 @@ import math
 
 from bifpy import auto
 
-_STARTING_ANGULAR_FREQUENCY = 1.0
+STARTING_ANGULAR_FREQUENCY = 1.0
 
 
 def equation(state, parameters):
@@ -65,9 +65,9 @@ def starting_point(state, parameters, normalized_time):
     general a cold-started guess only needs to be roughly the right
     shape for Auto-07p's own solver to refine it into the true orbit.
     """
-    parameters[0] = _STARTING_ANGULAR_FREQUENCY
+    parameters[0] = STARTING_ANGULAR_FREQUENCY
     parameters[auto.PERIOD_INDEX - 1] = (
-        2 * math.pi / _STARTING_ANGULAR_FREQUENCY
+        2 * math.pi / STARTING_ANGULAR_FREQUENCY
     )
     state[0] = math.cos(2 * math.pi * normalized_time)
     state[1] = math.sin(2 * math.pi * normalized_time)

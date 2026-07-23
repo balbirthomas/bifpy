@@ -8,8 +8,11 @@ This is a direct port of Auto-07p's own "lrz" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
 model, parameter names/order, and continuation settings as the real
 demo's own lrz.f90/c.lrz, following the same three-run structure as its
-own lrz.auto. Unlike hopf_branch_switching.py (a different, textbook
-model chosen there for a Hopf point with an exact closed-form answer),
+own lrz.auto, and using c.lrz's own parnames/unames AUTO-constants (so
+icu and every parameter/state value below is addressed by name - "rho",
+"beta", "sigma", "x", "y", "z"). Unlike hopf_branch_switching.py (a
+different, textbook model chosen there for a Hopf point with an exact
+closed-form answer),
 this is Auto-07p's own most famous example, the Lorenz equations
 themselves (Lorenz, "Deterministic Nonperiodic Flow", Journal of the
 Atmospheric Sciences, 1963):
@@ -82,8 +85,8 @@ Run this example with:
 
 from bifpy import auto
 
-_SIGMA = 10.0
-_BETA = 8.0 / 3.0
+SIGMA = 10.0
+BETA = 8.0 / 3.0
 
 
 def lorenz_equations(state, parameters):
@@ -107,16 +110,21 @@ def starting_point(state, parameters, normalized_time):
     this example does not use it.
     """
     parameters[0] = 0.0
-    parameters[1] = _BETA
-    parameters[2] = _SIGMA
+    parameters[1] = BETA
+    parameters[2] = SIGMA
     state[0] = state[1] = state[2] = 0.0
 
 
-def _closed_form_hopf_rho():
-    return _SIGMA * (_SIGMA + _BETA + 3) / (_SIGMA - _BETA - 1)
+def closed_form_hopf_rho():
+    return SIGMA * (SIGMA + BETA + 3) / (SIGMA - BETA - 1)
 
 
 def main():
+    # Matches the real demo's own c.lrz: parnames = {1:'rho', 2:'beta',
+    # 3:'sigma'}, unames = {1:'x', 2:'y', 3:'z'}.
+    parnames = {1: "rho", 2: "beta", 3: "sigma"}
+    unames = {1: "x", 2: "y", 3: "z"}
+
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=3,                    # three state variables: x, y, z
@@ -141,7 +149,8 @@ def main():
 
     print("Continuing the trivial equilibrium in rho...")
     result = auto.run(
-        lorenz_equations, starting_point, equilibrium_settings, icu=[1], uzstop={1: 30.0},
+        lorenz_equations, starting_point, equilibrium_settings, icu=["rho"],
+        uzstop={"rho": 30.0}, parnames=parnames, unames=unames,
     )
 
     trivial_branch = result.branches[0]
@@ -151,7 +160,7 @@ def main():
     )
     print(
         f"Trivial branch: branch point (pitchfork) at rho = "
-        f"{branch_point.parameters[0]:.6f} (exact: 1) - Auto-07p's own "
+        f"{branch_point.parameters['rho']:.6f} (exact: 1) - Auto-07p's own "
         f"automatic branch-switching follows both nontrivial wings "
         f"bifurcating from it below.\n"
     )
@@ -163,8 +172,8 @@ def main():
     ]
     print(
         f"Nontrivial branch: {len(hopf_points)} Hopf bifurcations found, "
-        f"both at rho = {hopf_points[0].parameters[0]:.6f} "
-        f"(exact: {_closed_form_hopf_rho():.6f}) - one per symmetric wing:"
+        f"both at rho = {hopf_points[0].parameters['rho']:.6f} "
+        f"(exact: {closed_form_hopf_rho():.6f}) - one per symmetric wing:"
     )
     for index, hopf in enumerate(hopf_points, start=1):
         x, y, z = hopf.state
@@ -176,24 +185,33 @@ def main():
     periodic_orbit_settings["nicu"] = 2  # rho and the period are now both free
     periodic_orbit_settings["nmx"] = 35
     periodic_orbit_settings["ds"] = 0.5
-    icu = [1, auto.PERIOD_INDEX]
+    # "PERIOD" is Auto-07p's own reserved name for the period slot
+    # (see bifpy.auto._capi.PERIOD_INDEX) - it resolves the same way
+    # here as it does in the real demo's own c.lrz.2/c.lrz.3
+    # ICP = ['rho', 'PERIOD'], with no separate registration needed.
+    icu = ["rho", "PERIOD"]
 
     for index, hopf in enumerate(hopf_points, start=1):
         print(f"Branch-switching onto the periodic orbits bifurcating from wing {index}'s own Hopf point...")
         orbits = auto.restart(
             lorenz_equations, periodic_orbit_settings, icu=icu,
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+            parnames=parnames, unames=unames,
         )
         points = orbits.branches[0].points
         print(f"Computed {len(points)} points; rho decreases towards a homoclinic explosion as the period grows:\n")
         print(f"{'rho':>10}  {'max x':>10}  {'max y':>10}  {'max z':>10}  {'period':>12}")
         # point.parameters has one entry per icu (rho, then the
-        # period, matching icu=[1, auto.PERIOD_INDEX] above), while
+        # period, matching icu=['rho', 'PERIOD'] above), while
         # point.state already holds each state variable's own largest
         # value anywhere on the orbit's mesh (Auto-07p's own "MAX U(i)"
-        # columns) - see SolutionPoint.state's own docstring.
+        # columns) - see SolutionPoint.state's own docstring. The
+        # period slot itself has no registered name here (parnames
+        # only names rho/beta/sigma, matching the real demo's own
+        # c.lrz - "PERIOD" is a special *input* resolution fallback,
+        # not an output name), so it is still read by position.
         for point in list(points[::4]) + [points[-1]]:
-            rho, period = point.parameters
+            rho, period = point.parameters["rho"], point.parameters[1]
             max_x, max_y, max_z = point.state
             print(f"{rho:10.6f}  {max_x:10.6f}  {max_y:10.6f}  {max_z:10.6f}  {period:12.6f}")
         print()

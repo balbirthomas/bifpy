@@ -61,8 +61,8 @@ import math
 
 from bifpy import auto
 
-_MU = 1.0
-_HALF_TRUNCATION_LENGTH = 10.0
+MU = 1.0
+HALF_TRUNCATION_LENGTH = 10.0
 
 
 def equation(state, parameters):
@@ -94,7 +94,7 @@ def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting guess for the truncated orbit: the exact
     closed-form solution itself (see exact_orbit above), sampled at
     normalized_time's own point along the truncated interval
-    [-_HALF_TRUNCATION_LENGTH, +_HALF_TRUNCATION_LENGTH] - called once
+    [-HALF_TRUNCATION_LENGTH, +HALF_TRUNCATION_LENGTH] - called once
     per point of the mesh Auto-07p uses to represent the orbit, not
     just once (the same convention periodic_orbit_continuation.py's
     own starting_point uses).
@@ -102,19 +102,19 @@ def starting_point(state, parameters, normalized_time):
     Also sets two things unique to HomCont: parameters[10] (Auto-07p's
     reserved slot for the truncated orbit's own length in time - see
     bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX) to a
-    guess of 2 * _HALF_TRUNCATION_LENGTH, and parameters[11:13]
+    guess of 2 * HALF_TRUNCATION_LENGTH, and parameters[11:13]
     (Auto-07p's reserved slots for the fixed equilibrium's own
     coordinates - see
     bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX) to
     the origin, this model's own saddle equilibrium.
     """
-    parameters[0] = _MU
-    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * _HALF_TRUNCATION_LENGTH
+    parameters[0] = MU
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * HALF_TRUNCATION_LENGTH
     equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0
     parameters[equilibrium_index + 1] = 0.0
-    t = _HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
-    state[0], state[1] = exact_orbit(_MU, t)
+    t = HALF_TRUNCATION_LENGTH * (2 * normalized_time - 1)
+    state[0], state[1] = exact_orbit(MU, t)
 
 
 def main():

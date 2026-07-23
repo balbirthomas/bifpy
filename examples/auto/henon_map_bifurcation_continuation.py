@@ -7,8 +7,11 @@ points where two of those curves meet.
 This is a direct port of Auto-07p's own "hen" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
 model, parameter names/order, and settings as the real demo's own
-hen.f90/c.hen. The one deliberate difference from the real demo's own
-five-run script (hen.auto) is noted where it comes up below.
+hen.f90/c.hen, including c.hen's own parnames/unames AUTO-constants
+(so icu and every parameter/state value below is addressed by name -
+"alpha", "beta", "x", "y"). The one deliberate difference from the
+real demo's own five-run script (hen.auto) is noted where it comes up
+below.
 
 The Hénon map (Hénon, "A two-dimensional mapping with a strange
 attractor", Communications in Mathematical Physics, 1976) is:
@@ -91,7 +94,12 @@ from bifpy import auto
 # Auto-07p's own UZSTOP bounds for this demo (c.hen), reused for every
 # run below - see this module's own docstring for why these, not
 # STOP, are what actually bounds each locus continuation here.
-_UZSTOP = {1: [-2.0, 4.0], 2: [-3.0, 3.0]}
+UZSTOP = {"alpha": [-2.0, 4.0], "beta": [-3.0, 3.0]}
+
+# Matches the real demo's own c.hen: parnames = {1:'alpha', 2:'beta'},
+# unames = {1:'x', 2:'y'}.
+PARNAMES = {1: "alpha", 2: "beta"}
+UNAMES = {1: "x", 2: "y"}
 
 
 def henon_map(state, parameters):
@@ -120,7 +128,7 @@ def starting_point(state, parameters, normalized_time):
     state[1] = 1.0
 
 
-def _base_settings():
+def base_settings():
     """The AUTO-constants common to every run below, matching
     Auto-07p's own c.hen exactly except IRS/ICP/ISW/DS (set
     individually per run in main()) and NICU (bifpy's own stand-in for
@@ -151,7 +159,7 @@ def _base_settings():
     )
 
 
-def _print_special_points(points, parameter_names):
+def print_special_points(points, parameter_names):
     """Prints every non-REGULAR point found along points (a list of
     bifpy.results.SolutionPoint), one line each: its point type and
     its own current parameter values, in the same order as
@@ -170,11 +178,11 @@ def _print_special_points(points, parameter_names):
         print("  (no special points found)")
 
 
-def _first_of_type(points, point_type):
+def first_of_type(points, point_type):
     return next(point for point in points if point.point_type == point_type)
 
 
-def _run_locus_both_directions(func, settings, icu, restart_point, ds):
+def run_locus_both_directions(func, settings, icu, restart_point, ds):
     """Restarts a locus continuation from restart_point in both
     directions (+ds and -ds), the same two-sided coverage Auto-07p's
     own hen.auto gets from run(...) followed by run(DS='-') plus
@@ -186,41 +194,44 @@ def _run_locus_both_directions(func, settings, icu, restart_point, ds):
     """
     forward_settings = dict(settings, ds=ds)
     forward = auto.restart(
-        func, forward_settings, icu=icu, restart_point=restart_point, uzstop=_UZSTOP,
+        func, forward_settings, icu=icu, restart_point=restart_point, uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     backward_settings = dict(settings, ds=-ds)
     backward = auto.restart(
-        func, backward_settings, icu=icu, restart_point=restart_point, uzstop=_UZSTOP,
+        func, backward_settings, icu=icu, restart_point=restart_point, uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     return list(reversed(forward.branches[0].points)) + list(backward.branches[0].points)
 
 
 def main():
-    base = _base_settings()
+    base = base_settings()
 
     # --- Run 1: fixed point solution branch for beta (alpha=2) -----
     print("Run 1: continuing in beta (alpha fixed at 2)...")
     settings_1 = dict(base, nicu=1, ilp=1, ds=0.02, rl0=-3.0, rl1=3.0)
     run_1 = auto.run(
-        henon_map, starting_point, settings_1, icu=[2], uzstop=_UZSTOP,
+        henon_map, starting_point, settings_1, icu=["beta"], uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     points_1 = run_1.branches[0].points
-    _print_special_points(points_1, ["alpha", "beta"])
-    period_doubling_1 = _first_of_type(points_1, auto.PointType.PERIOD_DOUBLING)
-    torus_1 = _first_of_type(points_1, auto.PointType.TORUS)
+    print_special_points(points_1, ["alpha", "beta"])
+    period_doubling_1 = first_of_type(points_1, auto.PointType.PERIOD_DOUBLING)
+    torus_1 = first_of_type(points_1, auto.PointType.TORUS)
     print(
-        f"  -> period-doubling at beta = {period_doubling_1.parameters[0]:.6f} "
+        f"  -> period-doubling at beta = {period_doubling_1.parameters['beta']:.6f} "
         f"(exact: 2*y-1 = 1 there, i.e. y = 1)"
     )
-    print(f"  -> torus (Neimark-Sacker) at beta = {torus_1.parameters[0]:.6f} (exact: 1, since beta = determinant there)\n")
+    print(f"  -> torus (Neimark-Sacker) at beta = {torus_1.parameters['beta']:.6f} (exact: 1, since beta = determinant there)\n")
 
     # --- Run 2: the torus (Neimark-Sacker) locus in two parameters --
     print("Run 2: restarting from the torus point, alpha and beta both free...")
     settings_2 = dict(base, nicu=2, ilp=0, rl0=-2.0, rl1=4.0)
-    torus_locus = _run_locus_both_directions(
-        henon_map, settings_2, icu=[1, 2], restart_point=torus_1, ds=0.01,
+    torus_locus = run_locus_both_directions(
+        henon_map, settings_2, icu=["alpha", "beta"], restart_point=torus_1, ds=0.01,
     )
-    _print_special_points(torus_locus, ["alpha", "beta"])
+    print_special_points(torus_locus, ["alpha", "beta"])
     print(
         "  -> beta stays pinned at 1 throughout - the Neimark-Sacker "
         "locus's own closed form (determinant = beta = 1) confirmed directly.\n"
@@ -229,10 +240,10 @@ def main():
     # --- Run 3: the period-doubling locus in two parameters --------
     print("Run 3: restarting from the period-doubling point, alpha and beta both free...")
     settings_3 = dict(base, nicu=2, ilp=0, rl0=-2.0, rl1=4.0)
-    pd_locus = _run_locus_both_directions(
-        henon_map, settings_3, icu=[1, 2], restart_point=period_doubling_1, ds=0.01,
+    pd_locus = run_locus_both_directions(
+        henon_map, settings_3, icu=["alpha", "beta"], restart_point=period_doubling_1, ds=0.01,
     )
-    _print_special_points(pd_locus, ["alpha", "beta"])
+    print_special_points(pd_locus, ["alpha", "beta"])
     print(
         "  -> the RESONANCE_1_2 point above is the exact same (alpha, beta) "
         "as run 2's own - a 1:2 strong resonance is, by definition, where "
@@ -243,13 +254,14 @@ def main():
     print("Run 4: a fresh cold start, continuing in alpha instead (beta fixed at 0)...")
     settings_4 = dict(base, nicu=1, ilp=1, ds=-0.02, rl0=-2.0, rl1=4.0)
     run_4 = auto.run(
-        henon_map, starting_point, settings_4, icu=[1], uzstop=_UZSTOP,
+        henon_map, starting_point, settings_4, icu=["alpha"], uzstop=UZSTOP,
+        parnames=PARNAMES, unames=UNAMES,
     )
     points_4 = run_4.branches[0].points
-    _print_special_points(points_4, ["alpha", "beta"])
-    fold_4 = _first_of_type(points_4, auto.PointType.FOLD)
+    print_special_points(points_4, ["alpha", "beta"])
+    fold_4 = first_of_type(points_4, auto.PointType.FOLD)
     print(
-        f"  -> fold at alpha = {fold_4.parameters[0]:.6f} (exact: -1/4, "
+        f"  -> fold at alpha = {fold_4.parameters['alpha']:.6f} (exact: -1/4, "
         f"since beta=0 makes the fixed-point equation y^2+y-alpha=0, whose "
         f"discriminant 1+4*alpha vanishes there)\n"
     )
@@ -257,10 +269,10 @@ def main():
     # --- Run 5: the fold locus in two parameters --------------------
     print("Run 5: restarting from the fold point, alpha and beta both free...")
     settings_5 = dict(base, nicu=2, ilp=0, rl0=-2.0, rl1=4.0)
-    fold_locus = _run_locus_both_directions(
-        henon_map, settings_5, icu=[1, 2], restart_point=fold_4, ds=0.01,
+    fold_locus = run_locus_both_directions(
+        henon_map, settings_5, icu=["alpha", "beta"], restart_point=fold_4, ds=0.01,
     )
-    _print_special_points(fold_locus, ["alpha", "beta"])
+    print_special_points(fold_locus, ["alpha", "beta"])
     print(
         "  -> the RESONANCE_1_1 point above is the exact same (alpha, beta) "
         "as run 2's own torus locus reaches going the other way - a 1:1 "
