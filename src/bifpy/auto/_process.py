@@ -534,6 +534,22 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     may also be a str name already registered via parnames below - see
     bifpy.auto._worker.run's own docstring for how names resolve.
 
+    For settings["ips"] == bifpy.auto._capi.IPS_PERIODIC_ORBIT (or any
+    other mesh-based problem type with its own period-like reserved
+    slot - a general BVP with Floquet multipliers, or the wave-train/
+    time-evolution parabolic-PDE sub-modes), including
+    bifpy.auto._capi.PERIOD_INDEX in icu is what makes the period
+    itself a free, varying unknown during this continuation - the
+    usual case, needed any time the orbit's own period is not already
+    fixed by the problem (almost every periodic-orbit run). Leaving it
+    out of icu is not an error and does not fall back to some other
+    default: Auto-07p simply holds the period fixed, exactly as it was
+    at the run's own starting point, and continues only the other
+    entries named in icu - genuinely useful in its own right (for
+    example, tracing an "isola," a closed loop of periodic orbits at
+    one fixed period, in two other model parameters instead - Auto-07p's
+    own "tfc" demo does exactly this in its own Run 5).
+
     parnames/unames are Auto-07p's own parnames/unames AUTO-constants -
     see bifpy.auto._worker.run's own docstring for their convention
     ({index: name} dicts, 1-based, matching PAR(*)/U(*) numbering
@@ -902,7 +918,11 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     entry in icu than restart_point's own run used; a periodic-orbit
     locus needs the model's own period parameter
     (bifpy.auto._capi.PERIOD_INDEX) included explicitly
-    as a third entry, not left to be added automatically).
+    as a third entry, not left to be added automatically) - see
+    run's own docstring for what leaving
+    bifpy.auto._capi.PERIOD_INDEX out of icu altogether does for a
+    periodic-orbit restart (the period stays fixed, rather than
+    becoming free) - the same rule applies here as there.
 
     restart_point must be a labeled bifpy.results.SolutionPoint (see
     its is_labeled property) from a previous algebraic, equilibrium or

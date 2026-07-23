@@ -187,7 +187,10 @@ MAP_ITERATION_COUNT_INDEX = 11
 # periodic-orbit model's stpnt callback must set
 # parameters[PERIOD_INDEX - 1] to its guessed period, and icu must
 # include PERIOD_INDEX for the period to vary during continuation,
-# which it does in almost every periodic-orbit run.
+# which it does in almost every periodic-orbit run - see
+# bifpy.auto._process.run's own docstring for what leaving it out of
+# icu instead does (holds the period fixed, not an error and not some
+# other default).
 PERIOD_INDEX = 11
 
 # Auto-07p's reserved parameter index for the current integration time
