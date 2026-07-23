@@ -604,7 +604,12 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     it is left in place instead, and its path is available afterwards
     as the returned result's own output_directory field (bifpy does
     not delete it later either - once kept, it is the caller's own to
-    clean up). If the run fails, that directory is always left in
+    clean up). This cleanup happens even if parsing that output fails
+    (any exception raised while building the returned ContinuationResult,
+    not just Auto-07p's own success/failure) - unless keep_output is
+    true, in which case the directory is left in place there too, for
+    the same debugging reasons a kept successful run's output is. If
+    the run fails, that directory is always left in
     place regardless of keep_output, since it (and the run's captured
     output) is useful evidence for figuring out what went wrong; its
     path is included in the AutoError raised.
@@ -658,68 +663,85 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
             output_directory=output_dir,
         )
 
-    result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
-    if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
-        # IPS_PARABOLIC_WAVE_TRAIN reuses periodic.f90's own
-        # BCPS/ICPS/STPNPS/FNCSPS verbatim (auto/src/parabolic.f90's own
-        # IPS=12 dispatch calls into them directly) - its "period"
-        # genuinely is the wave train's own spatial wavelength, not a
-        # time-domain period, but a wave train
-        # really is periodic (it repeats), unlike HomCont's own
-        # homoclinic_orbit - so PeriodicOrbit is reused as-is here,
-        # not given its own separate type.
-        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_periodic_orbits(result, orbits_by_label, metadata_by_label)
-    elif settings["ips"] == _capi.IPS_HOMCONT:
-        # HomCont's fort.8 uses the exact same format periodic orbits'
-        # does (both written by auto/src/bvp.f90's WRTBV8) - only the
-        # attach target differs (homoclinic_orbit, not periodic_orbit
-        # - see bifpy.results.HomoclinicOrbit's own docstring for why).
-        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, metadata_by_label)
-    elif settings["ips"] in (
-        _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
-        _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
-        _capi.IPS_PARABOLIC_TIME_EVOLUTION,
-    ):
-        # Same WRTBV8-based fort.8 format again (AUTOBVP, and
-        # AUTOPE's own IPS=14/16/17 sub-modes, are all part of the
-        # same shared BVP-family machinery - fort.8 itself is always
-        # written by bvp.f90's own STPLBV/WRTBV8, regardless of which
-        # test-function dispatcher a problem type uses (auto/src/
-        # parabolic.f90's own FNCSPE, used for IPS=14/16, is confirmed
-        # by reading it directly to be nothing but FNCSBV plus one
-        # extra line saving the previous time step - it does not touch
-        # fort.8 writing at all; IPS=17 uses FNCSBV directly, no
-        # wrapper) - attached as BoundaryValueSolution, not
-        # PeriodicOrbit, since none of these are periodic in any
-        # universal sense (see that type's own docstring for why, the
-        # same reasoning HomoclinicOrbit already has over reusing
-        # PeriodicOrbit) - unlike HomoclinicOrbit, its own tangent data
-        # is kept, needed for bifpy.auto._process.restart.
-        solutions_by_label, metadata_by_label = _parsing.parse_fort8_boundary_value_solutions(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
-    elif settings["ips"] in (
-        _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES,
-    ):
-        # IPS_PARABOLIC_WAVES continues spatially-homogeneous solutions
-        # of the model's own associated travelling-wave ODE via the
-        # exact same AUTOAE-family machinery IPS_EQUILIBRIUM does
-        # (auto/src/parabolic.f90's FNCSWS just calls equilibrium.f90's
-        # own FNCSEQF, passing FNWS in place of FUNI) - so its fort.8
-        # data is in the identical algebraic-data format.
-        tangents_by_label, metadata_by_label = _parsing.parse_fort8_algebraic_data(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
-    result = _attach_fort9_data(result, output_dir, settings)
-    result = _apply_names(result, _read_resolved_icu(output_dir), parnames, unames)
+    try:
+        result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
+        if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
+            # IPS_PARABOLIC_WAVE_TRAIN reuses periodic.f90's own
+            # BCPS/ICPS/STPNPS/FNCSPS verbatim (auto/src/parabolic.f90's own
+            # IPS=12 dispatch calls into them directly) - its "period"
+            # genuinely is the wave train's own spatial wavelength, not a
+            # time-domain period, but a wave train
+            # really is periodic (it repeats), unlike HomCont's own
+            # homoclinic_orbit - so PeriodicOrbit is reused as-is here,
+            # not given its own separate type.
+            orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_periodic_orbits(result, orbits_by_label, metadata_by_label)
+        elif settings["ips"] == _capi.IPS_HOMCONT:
+            # HomCont's fort.8 uses the exact same format periodic orbits'
+            # does (both written by auto/src/bvp.f90's WRTBV8) - only the
+            # attach target differs (homoclinic_orbit, not periodic_orbit
+            # - see bifpy.results.HomoclinicOrbit's own docstring for why).
+            orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, metadata_by_label)
+        elif settings["ips"] in (
+            _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+            _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+            _capi.IPS_PARABOLIC_TIME_EVOLUTION,
+        ):
+            # Same WRTBV8-based fort.8 format again (AUTOBVP, and
+            # AUTOPE's own IPS=14/16/17 sub-modes, are all part of the
+            # same shared BVP-family machinery - fort.8 itself is always
+            # written by bvp.f90's own STPLBV/WRTBV8, regardless of which
+            # test-function dispatcher a problem type uses (auto/src/
+            # parabolic.f90's own FNCSPE, used for IPS=14/16, is confirmed
+            # by reading it directly to be nothing but FNCSBV plus one
+            # extra line saving the previous time step - it does not touch
+            # fort.8 writing at all; IPS=17 uses FNCSBV directly, no
+            # wrapper) - attached as BoundaryValueSolution, not
+            # PeriodicOrbit, since none of these are periodic in any
+            # universal sense (see that type's own docstring for why, the
+            # same reasoning HomoclinicOrbit already has over reusing
+            # PeriodicOrbit) - unlike HomoclinicOrbit, its own tangent data
+            # is kept, needed for bifpy.auto._process.restart.
+            solutions_by_label, metadata_by_label = _parsing.parse_fort8_boundary_value_solutions(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
+        elif settings["ips"] in (
+            _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES,
+        ):
+            # IPS_PARABOLIC_WAVES continues spatially-homogeneous solutions
+            # of the model's own associated travelling-wave ODE via the
+            # exact same AUTOAE-family machinery IPS_EQUILIBRIUM does
+            # (auto/src/parabolic.f90's FNCSWS just calls equilibrium.f90's
+            # own FNCSEQF, passing FNWS in place of FUNI) - so its fort.8
+            # data is in the identical algebraic-data format.
+            tangents_by_label, metadata_by_label = _parsing.parse_fort8_algebraic_data(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
+        result = _attach_fort9_data(result, output_dir, settings)
+        result = _apply_names(result, _read_resolved_icu(output_dir), parnames, unames)
+    except Exception:
+        # Auto-07p itself already succeeded by this point (see the
+        # exitcode check above, which owns its own, deliberately
+        # different cleanup policy) - this only guards the parsing/
+        # naming steps that follow, which are bifpy's own responsibility
+        # and can in principle raise for a reason unrelated to Auto-07p
+        # (a parsing bug, a malformed output file). Without this, such
+        # an exception would propagate straight past the cleanup below,
+        # permanently leaking output_dir - exactly the failure mode
+        # this is here to prevent, not a hypothetical one (found by
+        # observing hundreds of leaked /tmp/bifpy-* directories from
+        # past runs). keep_output's own request to preserve the
+        # directory is still honored even on this path.
+        if not keep_output:
+            shutil.rmtree(output_dir, ignore_errors=True)
+        raise
 
     if keep_output:
         result = dataclasses.replace(result, output_directory=output_dir)
@@ -1057,71 +1079,79 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
             output_directory=output_dir,
         )
 
-    result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
-    if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
-        # See run's own identical branch - IPS_PARABOLIC_WAVE_TRAIN
-        # reuses periodic.f90's own machinery verbatim (same reasoning
-        # as there), including its own fold-of-wave-train locus
-        # continuation (auto/src/parabolic.f90's AUTOPE, CASE(12),
-        # ITP==5 - the same ITP==5/restart-then-restart-again "two-
-        # call" pattern general BVP's own fold-locus needs).
-        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_periodic_orbits(result, orbits_by_label, metadata_by_label)
-    elif settings["ips"] in (
-        _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
-        _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
-        _capi.IPS_PARABOLIC_TIME_EVOLUTION,
-    ):
-        # See run's own identical branch - same format,
-        # same reasoning, needed again here for a restarted locus
-        # continuation (for example, continuing a fold-of-BVP curve in
-        # two parameters - see
-        # tests/test_general_bvp_restart.py) or a plain
-        # branch extension (IPS_PARABOLIC_STATIONARY_STATE and its two
-        # siblings never support a locus continuation at all - only
-        # extending the same run further, ISW=1).
-        solutions_by_label, metadata_by_label = _parsing.parse_fort8_boundary_value_solutions(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
-    elif settings["ips"] == _capi.IPS_HOMCONT:
-        # See run's own identical branch - same format,
-        # same reasoning, needed again here for a restarted HomCont run
-        # (continuing the same orbit family further, ISW=1 - HomCont's
-        # own idiomatic restart shape, unlike the ISW=2 locus-
-        # continuation restart every other problem type above uses).
-        orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, metadata_by_label)
-    elif settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS:
-        # fort.8 is in the same WRTBV8-based format IPS_PERIODIC_ORBIT's
-        # own is (AUTOOP dispatches into the same shared AUTOBV driver),
-        # but its own state is AP%NDIM=
-        # 2*model_ndim (primal state followed by the adjoint/costate
-        # system AUTOOP builds internally - see
-        # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring) -
-        # attached as OptimalityOrbit, not BoundaryValueSolution or
-        # PeriodicOrbit, precisely so that doubled, mixed primal+
-        # adjoint vector is never silently presented as if it were the
-        # model's own state (see OptimalityOrbit's own docstring). This
-        # is also what makes restarting from a point this problem type
-        # produces possible at all - in particular, Auto-07p's own
-        # branch-switching onto the family with nonzero adjoint
-        # variables (the manual's own "ops" demo Run 4).
-        orbits_by_label, metadata_by_label = _parsing.parse_fort8_optimality_orbits(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_optimality_orbits(result, orbits_by_label, metadata_by_label)
-    else:
-        tangents_by_label, metadata_by_label = _parsing.parse_fort8_algebraic_data(
-            pathlib.Path(output_dir) / "fort.8"
-        )
-        result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
-    result = _attach_fort9_data(result, output_dir, settings)
-    result = _apply_names(result, _read_resolved_icu(output_dir), parnames, unames)
+    try:
+        result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
+        if settings["ips"] in (_capi.IPS_PERIODIC_ORBIT, _capi.IPS_PARABOLIC_WAVE_TRAIN):
+            # See run's own identical branch - IPS_PARABOLIC_WAVE_TRAIN
+            # reuses periodic.f90's own machinery verbatim (same reasoning
+            # as there), including its own fold-of-wave-train locus
+            # continuation (auto/src/parabolic.f90's AUTOPE, CASE(12),
+            # ITP==5 - the same ITP==5/restart-then-restart-again "two-
+            # call" pattern general BVP's own fold-locus needs).
+            orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_periodic_orbits(result, orbits_by_label, metadata_by_label)
+        elif settings["ips"] in (
+            _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+            _capi.IPS_PARABOLIC_STATIONARY_STATE, _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
+            _capi.IPS_PARABOLIC_TIME_EVOLUTION,
+        ):
+            # See run's own identical branch - same format,
+            # same reasoning, needed again here for a restarted locus
+            # continuation (for example, continuing a fold-of-BVP curve in
+            # two parameters - see
+            # tests/test_general_bvp_restart.py) or a plain
+            # branch extension (IPS_PARABOLIC_STATIONARY_STATE and its two
+            # siblings never support a locus continuation at all - only
+            # extending the same run further, ISW=1).
+            solutions_by_label, metadata_by_label = _parsing.parse_fort8_boundary_value_solutions(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
+        elif settings["ips"] == _capi.IPS_HOMCONT:
+            # See run's own identical branch - same format,
+            # same reasoning, needed again here for a restarted HomCont run
+            # (continuing the same orbit family further, ISW=1 - HomCont's
+            # own idiomatic restart shape, unlike the ISW=2 locus-
+            # continuation restart every other problem type above uses).
+            orbits_by_label, metadata_by_label = _parsing.parse_fort8_periodic_orbits(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_homoclinic_orbits(result, orbits_by_label, metadata_by_label)
+        elif settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS:
+            # fort.8 is in the same WRTBV8-based format IPS_PERIODIC_ORBIT's
+            # own is (AUTOOP dispatches into the same shared AUTOBV driver),
+            # but its own state is AP%NDIM=
+            # 2*model_ndim (primal state followed by the adjoint/costate
+            # system AUTOOP builds internally - see
+            # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own docstring) -
+            # attached as OptimalityOrbit, not BoundaryValueSolution or
+            # PeriodicOrbit, precisely so that doubled, mixed primal+
+            # adjoint vector is never silently presented as if it were the
+            # model's own state (see OptimalityOrbit's own docstring). This
+            # is also what makes restarting from a point this problem type
+            # produces possible at all - in particular, Auto-07p's own
+            # branch-switching onto the family with nonzero adjoint
+            # variables (the manual's own "ops" demo Run 4).
+            orbits_by_label, metadata_by_label = _parsing.parse_fort8_optimality_orbits(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_optimality_orbits(result, orbits_by_label, metadata_by_label)
+        else:
+            tangents_by_label, metadata_by_label = _parsing.parse_fort8_algebraic_data(
+                pathlib.Path(output_dir) / "fort.8"
+            )
+            result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
+        result = _attach_fort9_data(result, output_dir, settings)
+        result = _apply_names(result, _read_resolved_icu(output_dir), parnames, unames)
+    except Exception:
+        # See run's own identical guard for why - Auto-07p itself
+        # already succeeded by this point; only the parsing/naming
+        # steps that follow are being protected here.
+        if not keep_output:
+            shutil.rmtree(output_dir, ignore_errors=True)
+        raise
 
     if keep_output:
         result = dataclasses.replace(result, output_directory=output_dir)
