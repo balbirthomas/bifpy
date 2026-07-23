@@ -368,6 +368,37 @@ scientific Python ecosystem.
   ctypes callback executes many Fortran stack frames deep, very
   densely. Safe: both functions only ever run inside a short-lived
   subprocess dedicated to one Auto-07p run. Don't remove this.
+- **Never build a numpy view (or any other ctypes derived-type
+  instance) from a ctypes callback's own pointer argument via
+  `ctypes.cast(pointer, derived_type).contents`** - this is exactly
+  what `np.ctypeslib.as_array(pointer, shape=...)` does internally
+  when given a `ctypes.POINTER` instance. Dereferencing a pointer
+  *received as a callback argument* this way sets up a ctypes-internal
+  keep-alive reference cycle between the new derived object and the
+  source pointer, on every single call. With `gc.disable()` above
+  active for the whole subprocess, that cycle is never reclaimed until
+  the subprocess exits - invisible for a demo needing thousands to low
+  millions of calls (a few tens of MB at most), but a real, confirmed
+  ~1KB-per-call leak that exhausted memory and swap for
+  `examples/auto/plant_bursting_nerve_cell_continuation.py`'s own
+  ~100 million calls (`ntst=150`, thousands of continuation steps,
+  finite-differenced Jacobians). Every `FUNC_C`/`STPNT_C`/`PVLS_C`/
+  `BCND_C`/`ICND_C`/`FOPT_C` pointer argument (`bifpy.auto._capi`) is
+  declared `ctypes.c_void_p` specifically so ctypes hands the
+  trampoline a plain `int` address rather than a `POINTER` instance;
+  `bifpy.auto._worker`'s own `_as_array`/`_as_fortran_matrix` build the
+  numpy view from that raw address via `ctypes.Array.from_address`
+  instead - the same zero-copy, writes-visible-to-Fortran semantics,
+  with nothing for a cycle to form around. Any new trampoline, or any
+  other code that touches a callback's own pointer argument, must
+  follow this same pattern - never reintroduce
+  `np.ctypeslib.as_array(pointer, shape=...)` (or an equivalent
+  `ctypes.cast(...).contents`) on a pointer that came from inside a
+  callback. This is specific to pointers *received* as callback
+  arguments: casting a raw address to build an *outgoing* call
+  argument (for example `bifpy.auto._worker.PvlsExtras.getp`'s own
+  `ctypes.cast(address, ctypes.POINTER(ctypes.c_double))` before
+  calling `getp_c`) does not create this cycle and is fine.
 
 ## Git Commits
 
