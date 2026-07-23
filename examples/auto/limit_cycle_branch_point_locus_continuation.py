@@ -218,7 +218,7 @@ def main():
             [("p1", 0), ("p2", 1), ("p3", 2), ("period", 3)]
 
         print(f"\nRun {isw}: continuing the branch point's own locus (ISW={isw}, {label})...")
-        settings_locus = dict(base(icu), isp=1, nmx=20, ds=1e-4, dsmax=0.1)
+        settings_locus = dict(base, isp=1, nmx=20, ds=1e-4, dsmax=0.1)
         starting_data = auto.restart(
             limit_cycle_normal_form, settings_locus, icu=icu, jac=make_jac(icu),
             restart_point=branch_point, isw=isw, uzstop={1: 0.0},
