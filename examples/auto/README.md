@@ -64,6 +64,8 @@ incrementally.
 | `chuas_circuit_hopf_continuation.py` | `chu` | Direct port - same model (Chua's circuit, using the real demo's own smoothed arctan-based resistor characteristic), parameters, and settings as the real demo's own two-run script: a single `run()` call with `MXBF=-2` automatically chains through three branches (crossing a branch point into a whole one-parameter family of further equilibria, then another branch point out of it, then a genuine Hopf bifurcation), then branch-switches onto the bifurcating periodic-orbit family. Matches the real demo digit-for-digit throughout, including every branch/label number |
 | `hopf_to_homoclinic_orbit_continuation.py` | `phs` | Direct port - same model, parameters, and settings as the real demo's own two-run script: a Hopf bifurcation whose own bifurcating periodic orbits are continued all the way towards an exact homoclinic orbit (max u1 -> 1, max u2 -> 1/sqrt(3) in closed form, not just numerically). Matches the real demo to 5-6 significant figures throughout, with the same near-homoclinic final-point sensitivity already documented for `ab`'s own docstring |
 | `vertical_hopf_to_homoclinic_continuation.py` | `vhb` | Direct port - same model, parameters, and settings as the real demo's own two-run script: nearly identical to `phs` (same second equation, same closed-form homoclinic limits), but a genuinely different, "vertical" Hopf bifurcation (the real demo's own name for it) at the same p=0. Matches the real demo to 5-6 significant figures throughout |
+| `fish_harvest_hopf_continuation.py` | `pp2` | Direct port - same model (a harvested fish-shark predator-prey system), parameters, and settings as the real demo's own two-run script: a single `run()` call automatically chains through three branches (matching `MXBF=10`'s own both-directions convention), the last of which crosses a Hopf bifurcation, branch-switched onto its own bifurcating periodic-orbit family. The second example in this directory (after `pp3`) to use `pvls`'s own `extras.getp`, here `GETP('BV0', 1, U)` - a periodic orbit's own state at normalized time 0. Matches the real demo digit-for-digit throughout |
+| `forced_fitzhugh_nagumo_coupling_continuation.py` | `ffn` | Direct port - same model, parameters, and settings as the real demo's own three-run script: combines `fhn`'s own classic FitzHugh-Nagumo cubic nonlinearity with `frc`'s own non-autonomous-to-autonomous forcing trick, but starting cold directly as a periodic orbit (no separate equilibrium/Hopf phase first, unlike `frc`). A homotopy in the forcing amplitude, then two further restarts continuing different parameters from two different points of that first run. Matches the real demo digit-for-digit throughout |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -82,9 +84,10 @@ all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
 above), `enz`/`chu` (ported above - both exercise `MXBF`'s
 negative-sign convention, "trace each bifurcating branch in one
 direction only", which is fully supported), `ops`, `pcl`, `pla`,
-`plp`, `pp2`, `pp3` (its own second/third runs need `pvls=` to expose
-the full orbit mesh, not yet supported - see the Pending Tasks list in
-`docs/TODO.md`), `sib`, `tfc`, `tor`, `wav`, `ffn`,
+`plp`, `pp2` (ported above), `pp3` (its own second/third runs need
+`pvls=` to expose the full orbit mesh, not yet supported - see the
+Pending Tasks list in `docs/TODO.md`), `sib`, `tfc`, `tor`, `wav`,
+`ffn` (ported above),
 `lcbp`, `pen`, `log` (ported above), `exp` (ported
 above), `ivp` (ported above), `lrz` (ported above), `hen` (ported
 above), `fhn` (ported above), `frc` (ported above), `ppp` (ported
