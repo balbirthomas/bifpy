@@ -446,6 +446,19 @@ contains
        call autostop()
     end if
 
+    ! Mirrors upstream Auto-07p's own FINDLB_OR_STOP (auto/src/main.f90:
+    ! "AP%NPAR=MAX(NPARR,AP%NPAR)", run immediately after its own FINDLB
+    ! call, same place as here) - the restart label's own point may have
+    ! been computed by a run that needed more parameter slots than this
+    ! call's own settings%npar declares (for example, extra branch-
+    ! switching bookkeeping data Auto-07p itself writes past a caller-
+    ! declared NPAR), and widening here, before PAR is ever allocated by
+    ! the autoXXX driver dispatched to below, is what avoids a spurious
+    ! "NPAR should be at least" stop (auto/src/interfaces.f90's PVLSI)
+    ! once that extra data is written. Safe to do after init1 above -
+    ! init1 does not allocate anything npar-sized itself.
+    ap%npar = max(ap%npar, npar_found)
+
     call allocate_icp(ap, settings%nicu, icu, icp)
 
     select case (settings%ips)

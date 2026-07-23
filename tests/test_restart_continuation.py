@@ -79,6 +79,7 @@ crashes.
 """
 
 import math
+import pathlib
 
 import pytest
 
@@ -455,6 +456,113 @@ def test_restart_switches_from_hopf_point_to_periodic_orbits():
             for state in point.periodic_orbit.state:
                 x, y = state[0], state[1]
                 assert math.isclose(x ** 2 + y ** 2, p, abs_tol=1e-3)
+
+
+_PEN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "pen.dat"
+
+
+def _coupled_pendula_func(state, parameters):
+    ph1, ph2, ps1, ps2 = state[0], state[1], state[2], state[3]
+    gamma, eps, ri = parameters[0], parameters[1], parameters[2]
+    return [
+        ps1,
+        ps2,
+        -eps * ps1 - math.sin(ph1) + ri + gamma * (ph2 - ph1),
+        -eps * ps2 - math.sin(ph2) + ri + gamma * (ph1 - ph2),
+    ]
+
+
+def _coupled_pendula_stpnt(state, parameters, normalized_time):
+    parameters[0] = 0.175
+    parameters[1] = 0.1
+    parameters[2] = 0.4
+    parameters[auto.PERIOD_INDEX - 1] = 1.5738797205
+
+
+def _coupled_pendula_settings():
+    return dict(
+        ips=auto.IPS_PERIODIC_ORBIT,
+        ndim=4, npar=11, nmx=200,
+        ncol=4, iad=3, ilp=0, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
+        rl0=-1e300, rl1=1e300, a0=-1e300, a1=1e300,
+        epsl=1e-7, epsu=1e-7, epss=1e-4,
+    )
+
+
+def test_restart_widens_npar_to_match_the_restart_points_own_original_npar():
+    """Regression test for a real bug found while porting Auto-07p's own
+    "pen" demo (examples/auto/coupled_pendula_period_doubling_locus.py):
+    Auto-07p's own real front end (auto/src/main.f90's own
+    FINDLB_OR_STOP, "AP%NPAR=MAX(NPARR,AP%NPAR)") widens NPAR to match
+    whatever a restart point's own originating run actually used
+    internally, once FINDLB reads that value back from the restart
+    record - bifpy_capi.f90's own bifpy_restart discarded that same
+    value (findlb's own npar_found argument) instead of applying it,
+    which silently worked for most restarts (nothing ever needed the
+    extra room) until one that genuinely does: branch-switching
+    (ISW=-1) from a BRANCH_POINT found on a periodic orbit, which needs
+    one more PAR slot than this model's own npar=11 declares for some
+    of Auto-07p's own internal branch-switching bookkeeping - before
+    the fix, this raised AutoError with Auto-07p's own real "NPAR
+    should be at least 12" stop (auto/src/interfaces.f90's PVLSI),
+    even though every AUTO-constant here matches the real demo's own
+    c.pen.3 exactly (including its own NPAR=11) - confirming this was a
+    bifpy-side gap, not a wrong setting.
+
+    The model (two identical, symmetrically-coupled pendula/Josephson
+    junctions - see coupled_pendula_period_doubling_locus.py's own
+    docstring) and its own bundled starting data (pen.dat, the real
+    demo's own numerically-shot large-amplitude rotation) are exactly
+    Auto-07p's own "pen" demo; RI is continued as PAR(3), with the
+    period always free alongside it via auto.PERIOD_INDEX.
+    """
+    settings = _coupled_pendula_settings()
+    settings_1 = dict(settings, nicu=2, ntst=15, isp=2, dsmin=0.01, dsmax=0.1, ds=-0.1)
+    result_1 = auto.run(
+        _coupled_pendula_func, _coupled_pendula_stpnt, settings_1,
+        icu=[3, auto.PERIOD_INDEX], uzstop={auto.PERIOD_INDEX: 30.0},
+        thl={auto.PERIOD_INDEX: 0.0}, dat=_PEN_DAT_PATH,
+    )
+    period_doubling = next(
+        point for point in result_1.branches[0].points
+        if point.point_type == auto.PointType.PERIOD_DOUBLING
+    )
+    assert math.isclose(period_doubling.parameters[0], 0.179163, rel_tol=1e-5)
+
+    settings_2 = dict(settings, nicu=2, ntst=30, isp=2, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    result_2 = auto.restart(
+        _coupled_pendula_func, settings_2, icu=[3, auto.PERIOD_INDEX],
+        restart_point=period_doubling, isw=-1,
+        uzstop={auto.PERIOD_INDEX: 30.0}, thl={auto.PERIOD_INDEX: 0.0},
+    )
+    branch_point = next(
+        point for point in result_2.branches[0].points
+        if point.point_type == auto.PointType.BRANCH_POINT
+    )
+
+    # This restart is the one that raised AutoError ("NPAR should be at
+    # least 12") before the fix - settings_3's own npar=11 matches the
+    # real demo's own c.pen.3 exactly, not widened by hand here.
+    settings_3 = dict(settings, nicu=2, ntst=30, isp=1, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    assert settings_3["npar"] == 11
+    result_3 = auto.restart(
+        _coupled_pendula_func, settings_3, icu=[3, auto.PERIOD_INDEX],
+        restart_point=branch_point, isw=-1,
+        uzstop={auto.PERIOD_INDEX: 30.0}, thl={auto.PERIOD_INDEX: 0.0},
+    )
+
+    labeled = [p for p in result_3.branches[0].points if p.point_type.name != "REGULAR"]
+    assert len(labeled) == 1
+    end_point = labeled[0]
+    assert end_point.point_type == auto.PointType.USER_SPECIFIED_VALUE
+    # Cross-checked against the real installed Auto-07p running
+    # pen.auto unmodified - one of its own two symmetric secondary
+    # branches (see coupled_pendula_period_doubling_locus.py's own
+    # docstring for why bifpy's own branch-switch can land on either
+    # one, both being exactly equally valid).
+    assert math.isclose(end_point.parameters[0], 0.159953, rel_tol=1e-5) or \
+        math.isclose(end_point.parameters[0], 0.228614, rel_tol=1e-5)
+    assert math.isclose(end_point.parameters[1], 30.0, rel_tol=1e-4)
 
 
 def test_restart_rejects_unsupported_ips():
