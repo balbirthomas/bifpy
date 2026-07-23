@@ -1,0 +1,231 @@
+"""Continuing the equilibria of a three-transistor electronic
+oscillator to a Hopf bifurcation, branch-switching onto its own
+bifurcating periodic orbits and then again onto a secondary periodic-
+orbit family, finding a torus bifurcation along the way, and finally
+continuing that torus bifurcation directly as its own locus (in two,
+then three, free parameters) - with bifpy's Auto Python API
+(bifpy.auto).
+
+This is a direct port of Auto-07p's own "tor" demo (see
+examples/auto/README.md for the full demo correspondence table) - same
+model, parameter names/order, and continuation settings as the real
+demo's own tor.f90/c.tor, following the real demo's own tor.auto six-
+run structure, including its own analytic Jacobian (JAC=1, make_jac
+below). Auto-07p's own INITPS (auto/src/periodic.f90) reorders the
+underlying ICP array for a torus-extended system regardless of what a
+caller's own icu declares (inserting Auto-07p's own reserved PAR(12),
+the torus's own second monitored angle, in the middle of it) - this
+does not affect make_jac here, or any analytic-derivative callback
+throughout this directory: bifpy's own trampoline always scatters a
+callback's own return value by real parameter index, using the
+caller's own icu directly, regardless of how Auto-07p's own internal
+ICP array gets reordered or extended around it (see
+limit_cycle_branch_point_locus_continuation.py's own docstring for the
+one place this distinction actually matters - a callback that
+mishandles it, not bifpy itself).
+
+The model (Freire, Rodriguez-Luis, Gamero and Ponce, "A case study for
+homoclinic chaos in an autonomous electronic circuit", Physica D, 1993)
+is:
+
+    x' = (-(be+rn)*x + be*y - a3*x^3 + b3*(y-x)^3) / r
+    y' = be*x - (be+ga)*y - z - b3*(y-x)^3
+    z' = y
+
+rn (PAR(1)) is the free parameter continued below; be, ga, r, a3, b3
+stay fixed. Continuing in rn from the origin (an equilibrium for every
+rn) crosses a Hopf bifurcation, then - after branch-switching onto its
+own bifurcating periodic-orbit family and again onto a secondary one
+bifurcating from a branch point there - a torus bifurcation (a
+periodic orbit's own multiplier pair crossing the unit circle as a
+complex-conjugate pair, the same phenomenon
+henon_map_bifurcation_continuation.py's own docstring already
+describes for a map's fixed point, here for a periodic orbit instead).
+Continuing that torus bifurcation directly as a locus (Auto-07p's own
+ISW=2, the same ISW_SPECIAL_POINT_LOCUS mechanism already used
+throughout this directory for a fold/Hopf/branch-point locus) - first
+in two parameters (rn and be, with the period always free alongside
+them), then in three (rn, be and ga) - uses the same two-stage restart
+idiom bautin_fold_of_orbits_continuation.py's own docstring already
+establishes (a short "generating starting data" restart, then the real
+locus continuation from that seed) - unlike
+branch_point_locus_continuation.py's (apbp) own BP-locus mechanism,
+torus-locus continuation has no separate "generic" ISW=3 variant:
+Auto-07p's own INITPS builds the identical extended system either way,
+regardless of how many real model parameters end up free within it.
+
+Every value below has been cross-checked against the real installed
+Auto-07p (the auto-07p Debian package) running tor.auto unmodified.
+
+Run this example with:
+
+    source .venv/bin/activate
+    python examples/auto/torus_bifurcation_electronic_oscillator.py
+"""
+
+from bifpy import auto
+
+THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
+
+
+def electronic_oscillator(state, parameters):
+    """The oscillator's right-hand side, evaluated at the given state
+    (containing x, y, z) and parameters (containing rn, be, ga, r, a3,
+    b3, in that order - matching Auto-07p's own tor demo).
+    """
+    x, y, z = state[0], state[1], state[2]
+    rn, be, ga, r, a3, b3 = parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5]
+    return [
+        (-(be + rn) * x + be * y - a3 * x ** 3 + b3 * (y - x) ** 3) / r,
+        be * x - (be + ga) * y - z - b3 * (y - x) ** 3,
+        y,
+    ]
+
+
+def make_jac(icu):
+    """Builds the func/jac pair's own analytic-derivative half for the
+    given icu, matching tor.f90's own DFDU/DFDP exactly. One column
+    per icu entry, always, in the same order as icu itself - including
+    an explicit all-zero column for auto.PERIOD_INDEX, which this
+    model's own equations do not depend on (see this module's own
+    docstring, and branch_point_locus_continuation.py's/
+    limit_cycle_branch_point_locus_continuation.py's own make_jac for
+    the same convention).
+    """
+    def jac(state, parameters):
+        x, y = state[0], state[1]
+        rn, be, ga, r, a3, b3 = parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5]
+        f1 = (-(be + rn) * x + be * y - a3 * x ** 3 + b3 * (y - x) ** 3) / r
+        d_equations_d_state = [
+            [(-(be + rn) - 3 * a3 * x ** 2 - 3 * b3 * (y - x) ** 2) / r, (be + 3 * b3 * (y - x) ** 2) / r, 0.0],
+            [be + 3 * b3 * (y - x) ** 2, -(be + ga) - 3 * b3 * (y - x) ** 2, -1.0],
+            [0.0, 1.0, 0.0],
+        ]
+        column_by_index = {
+            1: (-x / r, 0.0, 0.0),
+            2: ((-x + y) / r, x - y, 0.0),
+            3: (0.0, -y, 0.0),
+            4: (-f1 / r, 0.0, 0.0),
+            5: (x ** 3 / r, 0.0, 0.0),
+            6: ((y - x) ** 3 / r, -(y - x) ** 3, 0.0),
+        }
+        zero = (0.0, 0.0, 0.0)
+        d_equations_d_icu = [
+            [column_by_index.get(index, zero)[row] for index in icu]
+            for row in range(3)
+        ]
+        return d_equations_d_state, d_equations_d_icu
+    return jac
+
+
+def starting_point(state, parameters, normalized_time):
+    """Sets bifpy's starting point: the origin (x=y=z=0) at
+    rn=-0.9, be=0.5, ga=-0.6, r=0.6, a3=0.328578, b3=0.933578 - exactly
+    Auto-07p's own tor demo's own STPNT. normalized_time is not
+    meaningful for an equilibrium - this example does not use it.
+    """
+    parameters[0] = -0.9
+    parameters[1] = 0.5
+    parameters[2] = -0.6
+    parameters[3] = 0.6
+    parameters[4] = 0.328578
+    parameters[5] = 0.933578
+    state[0] = 0.0
+    state[1] = 0.0
+    state[2] = 0.0
+
+
+def print_points(points, columns):
+    for point in points:
+        if point.point_type.name == "REGULAR":
+            continue
+        max_x, max_y, max_z = point.state
+        parameter_values = "  ".join(f"{name}={point.parameters[index]:10.6f}" for name, index in columns)
+        print(f"  {point.point_type.name:<18}  label={point.label:<3}  {parameter_values}  "
+              f"max(x,y,z) = ({max_x:.6f}, {max_y:.6f}, {max_z:.6f})")
+
+
+def main():
+    base = dict(
+        npar=6,                    # the model has six parameters: rn, be, ga, r, a3, b3
+        ncol=4, iad=3,             # 4 collocation points per mesh interval, re-adapted every 3 steps
+        iads=1,                    # let Auto-07p adapt its step size automatically
+        itmx=8, nwtn=3,            # Auto-07p's own Newton-iteration tuning constants
+        jac=1,                     # use the analytic Jacobian above (make_jac) - matches the real demo's own JAC=1
+        rl0=-1e300, rl1=1e300,     # no bound beyond uzstop below
+        a0=-1e300, a1=1e300,       # no bound on the solution measure
+        epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
+        iid=2,                     # write regular diagnostic output to fort.9
+        iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
+    )
+    rn_column = [("rn", 0)]
+
+    print("Run 1: continuing the equilibrium in rn...")
+    settings_1 = dict(base, ips=auto.IPS_EQUILIBRIUM, ndim=3, ntst=25,
+                       ilp=1, isp=2, isw=1, mxbf=10, itnw=5, nmx=125,
+                       ds=0.001, dsmin=0.00001, dsmax=0.01)
+    result_1 = auto.run(
+        electronic_oscillator, starting_point, settings_1, icu=[1],
+        jac=make_jac([1]), uzstop={1: [-0.9, -0.4]}, thl=THL,
+    )
+    all_points_1 = [p for branch in result_1.branches for p in branch.points]
+    print_points(all_points_1, rn_column)
+    hopf = next(p for p in all_points_1 if p.point_type == auto.PointType.HOPF_BIFURCATION)
+    print(f"  -> Hopf bifurcation at rn = {hopf.parameters[0]:.6f}\n")
+
+    print("Run 2: branch-switching onto the periodic orbits bifurcating from that Hopf point...")
+    settings_2 = dict(settings_1, ips=auto.IPS_PERIODIC_ORBIT, ndim=3)
+    result_2 = auto.restart(
+        electronic_oscillator, settings_2, icu=[1, auto.PERIOD_INDEX],
+        jac=make_jac([1, auto.PERIOD_INDEX]),
+        restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, thl=THL,
+    )
+    print_points(result_2.branches[0].points, rn_column)
+    branch_point = next(p for p in result_2.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT)
+    print()
+
+    print("Run 3: branch-switching (ISW=-1) onto a secondary periodic-orbit family...")
+    settings_3 = dict(settings_2, nmx=90)
+    result_3 = auto.restart(
+        electronic_oscillator, settings_3, icu=[1, auto.PERIOD_INDEX],
+        jac=make_jac([1, auto.PERIOD_INDEX]),
+        restart_point=branch_point, isw=-1, thl=THL,
+    )
+    print_points(result_3.branches[0].points, rn_column)
+    torus = next(p for p in result_3.branches[0].points if p.point_type == auto.PointType.TORUS)
+    print(f"  -> torus bifurcation at rn = {torus.parameters[0]:.6f}\n")
+
+    print("Run 4: starting the torus bifurcation's own locus (ISW=2, rn and be free)...")
+    settings_4 = dict(settings_2, ilp=0, isp=0, nmx=100, ds=0.05, dsmax=0.1)
+    starting_data = auto.restart(
+        electronic_oscillator, settings_4, icu=[1, 2, auto.PERIOD_INDEX],
+        jac=make_jac([1, 2, auto.PERIOD_INDEX]),
+        restart_point=torus, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=THL,
+    )
+    rn_be_columns = [("rn", 0), ("be", 1)]
+    print_points(starting_data.branches[0].points, rn_be_columns)
+    seed = starting_data.branches[0].points[-1]
+
+    print("\nRun 5: continuing that same locus further...")
+    settings_5 = dict(settings_4, itnw=7)
+    locus_2param = auto.restart(
+        electronic_oscillator, settings_5, icu=[1, 2, auto.PERIOD_INDEX],
+        jac=make_jac([1, 2, auto.PERIOD_INDEX]),
+        restart_point=seed, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=THL,
+    )
+    print_points(locus_2param.branches[0].points, rn_be_columns)
+
+    print("\nRun 6: continuing the same locus again, now with a third parameter (ga) also free...")
+    settings_6 = dict(settings_5)
+    locus_3param = auto.restart(
+        electronic_oscillator, settings_6, icu=[1, 2, 3, auto.PERIOD_INDEX],
+        jac=make_jac([1, 2, 3, auto.PERIOD_INDEX]),
+        restart_point=seed, isw=auto.ISW_SPECIAL_POINT_LOCUS,
+        uzstop={auto.PERIOD_INDEX: 3000.0}, thl=THL,
+    )
+    rn_be_ga_columns = [("rn", 0), ("be", 1), ("ga", 2)]
+    print_points(locus_3param.branches[0].points, rn_be_ga_columns)
+
+
+if __name__ == "__main__":
+    main()
