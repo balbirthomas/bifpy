@@ -66,6 +66,8 @@ incrementally.
 | `vertical_hopf_to_homoclinic_continuation.py` | `vhb` | Direct port - same model, parameters, and settings as the real demo's own two-run script: nearly identical to `phs` (same second equation, same closed-form homoclinic limits), but a genuinely different, "vertical" Hopf bifurcation (the real demo's own name for it) at the same p=0. Matches the real demo to 5-6 significant figures throughout |
 | `fish_harvest_hopf_continuation.py` | `pp2` | Direct port - same model (a harvested fish-shark predator-prey system), parameters, and settings as the real demo's own two-run script: a single `run()` call automatically chains through three branches (matching `MXBF=10`'s own both-directions convention), the last of which crosses a Hopf bifurcation, branch-switched onto its own bifurcating periodic-orbit family. The second example in this directory (after `pp3`) to use `pvls`'s own `extras.getp`, here `GETP('BV0', 1, U)` - a periodic orbit's own state at normalized time 0. Matches the real demo digit-for-digit throughout |
 | `forced_fitzhugh_nagumo_coupling_continuation.py` | `ffn` | Direct port - same model, parameters, and settings as the real demo's own three-run script: combines `fhn`'s own classic FitzHugh-Nagumo cubic nonlinearity with `frc`'s own non-autonomous-to-autonomous forcing trick, but starting cold directly as a periodic orbit (no separate equilibrium/Hopf phase first, unlike `frc`). A homotopy in the forcing amplitude, then two further restarts continuing different parameters from two different points of that first run. Matches the real demo digit-for-digit throughout |
+| `branch_point_locus_continuation.py` | `apbp` | Direct port - same model (Auto-07p's own "AP BP normal form"), parameters, and settings as the real demo's own four-run script: the first example in this directory to restart from a `BRANCH_POINT` with `ISW=2`/`ISW=3` ("branch point continuation", the manual's own BPCONT section) rather than a `FOLD`/`HOPF_BIFURCATION`. Needed no bifpy changes - both values thread straight through to Auto-07p's own real engine like every other `isw=` value. Matches the real demo digit-for-digit throughout |
+| `coupled_pendula_period_doubling_locus.py` | `pen` | Direct port - same model (two identical, symmetrically-coupled pendula), parameters, and settings as the real demo's own six-run script: a large-amplitude rotation (from the real demo's own bundled `pen.dat`) crosses a period-doubling bifurcation, branch-switched onto an out-of-phase family and two further secondary branches beyond that, then the original period-doubling point is continued directly as its own two-parameter locus. Exposed and fixed a real bifpy bug along the way (see below) - matches the real demo digit-for-digit throughout, except for one narrow, non-bug behavioural difference in which of two symmetric secondary branches runs 3/4 land on - see the module's own docstring |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -80,7 +82,7 @@ problem-type research first.
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
 integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
 all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
-`abcb`, `apbp`, `brc`, `brf`, `cusp` (ported
+`abcb`, `apbp` (ported above), `brc`, `brf`, `cusp` (ported
 above), `enz`/`chu` (ported above - both exercise `MXBF`'s
 negative-sign convention, "trace each bifurcating branch in one
 direction only", which is fully supported), `ops`, `pcl`, `pla`,
@@ -88,7 +90,7 @@ direction only", which is fully supported), `ops`, `pcl`, `pla`,
 `pvls=` to expose the full orbit mesh, not yet supported - see the
 Pending Tasks list in `docs/TODO.md`), `sib`, `tfc`, `tor`, `wav`,
 `ffn` (ported above),
-`lcbp`, `pen`, `log` (ported above), `exp` (ported
+`lcbp`, `pen` (ported above), `log` (ported above), `exp` (ported
 above), `ivp` (ported above), `lrz` (ported above), `hen` (ported
 above), `fhn` (ported above), `frc` (ported above), `ppp` (ported
 above), `abc` (ported above)

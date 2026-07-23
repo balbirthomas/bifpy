@@ -1,0 +1,207 @@
+"""Continuing coupled pendula's in-phase rotations to a period-doubling
+bifurcation, branch-switching onto the out-of-phase family it
+bifurcates into and two further secondary branches beyond that, then
+continuing the original period-doubling bifurcation itself as a two-
+parameter locus - with bifpy's Auto Python API (bifpy.auto).
+
+This is a direct port of Auto-07p's own "pen" demo (see
+examples/auto/README.md for the full demo correspondence table) - same
+model, parameter names/order, and continuation settings as the real
+demo's own pen.f90/c.pen.1-6, following the real demo's own pen.auto
+six-run structure, and using the same bundled numerical starting data
+(pen.dat) the real demo itself ships (the same run's own dat=
+mechanism saddle_node_homoclinic_continuation.py (mtn) and
+lorenz_period_doubling_cascade.py (lor) already establish).
+
+The model is two identical pendula (or, equivalently, two coupled
+Josephson junctions in rotation), each driven by a constant torque RI
+and coupled to the other with strength GAMMA:
+
+    ph1' = ps1
+    ph2' = ps2
+    ps1' = -EPS*ps1 - sin(ph1) + RI + GAMMA*(ph2 - ph1)
+    ps2' = -EPS*ps2 - sin(ph2) + RI + GAMMA*(ph1 - ph2)
+
+RI (PAR(3)) is continued in runs 1-4 below (with the period, PAR(11),
+always free alongside it - the same two-parameter periodic-orbit
+convention lorenz_equations_hopf_continuation.py's own restart already
+establishes); EPS (PAR(2)) joins them in runs 5-6.
+
+Run 1 starts already on a large-amplitude in-phase rotation (read in
+from pen.dat) and finds a period-doubling bifurcation as RI decreases.
+Run 2 branch-switches (ISW=-1) onto the out-of-phase family this
+bifurcates into - itself crossing two further branch points. Runs 3
+and 4 branch-switch onto each of those in turn, without further
+bifurcation detection (matching the real demo's own comments almost
+verbatim - ISP=1 does not detect branch points for periodic orbits,
+only Floquet multipliers, the same convention
+hopf_to_homoclinic_orbit_continuation.py's own docstring already
+establishes for ISP=1's meaning there). Runs 5 and 6 instead return to
+run 1's own period-doubling point and continue it directly as a two-
+parameter locus (ISW=auto.ISW_SPECIAL_POINT_LOCUS, the same technique
+cusp_fold_locus_continuation.py's own fold locus and
+henon_map_bifurcation_continuation.py's own torus/fold/period-doubling
+loci already establish - the first example in this directory to use it
+for a period-doubling locus of a periodic orbit of a system of ODEs,
+rather than of a map).
+
+Every value below has been cross-checked against the real installed
+Auto-07p (the auto-07p Debian package) running pen.auto unmodified -
+matching digit for digit throughout, except for one genuine, narrow
+behavioural difference worth knowing about: runs 3 and 4 each restart
+from one of run 2's own two branch points and branch-switch onto a
+secondary family. The model has an exact ph1<->ph2 symmetry (swapping
+which pendulum is "first" leaves the equations unchanged), so at each
+branch point there are two equally-valid secondary branches, mirror
+images of each other under that swap - and which one bifpy's own
+branch-switch lands on can come out swapped relative to which one the
+real demo's own accumulated CLI session happens to land on (confirmed
+directly: this example's own run 3 matches the real demo's own run 4
+numerically, under exactly a ph1<->ph2, ph3<->ph4 relabeling, and vice
+versa - not a missing or incorrect solution, just the other of two
+symmetric choices). This is Auto-07p's own real branch-switching
+algorithm both times - bifpy's own restart never carries forward the
+same in-memory numerical state a continuous CLI session does between
+its own successive calls, which is what leaves this particular choice
+unpinned at a genuinely doubly-symmetric point like this one.
+
+Run this example with:
+
+    source .venv/bin/activate
+    python examples/auto/coupled_pendula_period_doubling_locus.py
+"""
+
+import math
+import pathlib
+
+from bifpy import auto
+
+PEN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "pen.dat"
+
+THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters whenever the period is a free parameter
+
+
+def coupled_pendula(state, parameters):
+    """The coupled pendula's right-hand side, evaluated at the given
+    state (containing ph1, ph2, ps1, ps2) and parameters (containing
+    GAMMA, EPS, RI, in that order - matching Auto-07p's own pen demo).
+    """
+    ph1, ph2, ps1, ps2 = state[0], state[1], state[2], state[3]
+    gamma, eps, ri = parameters[0], parameters[1], parameters[2]
+    return [
+        ps1,
+        ps2,
+        -eps * ps1 - math.sin(ph1) + ri + gamma * (ph2 - ph1),
+        -eps * ps2 - math.sin(ph2) + ri + gamma * (ph1 - ph2),
+    ]
+
+
+def starting_point(state, parameters, normalized_time):
+    """Sets bifpy's starting parameter values: GAMMA=0.175, EPS=0.1,
+    RI=0.4 - exactly Auto-07p's own pen demo's own STPNT. Also sets
+    parameters[auto.PERIOD_INDEX - 1] to 1.5738797205, the actual
+    period matching pen.dat's own scaled time variable. Leaves state
+    untouched: pen.dat supplies the whole starting orbit's own shape
+    instead, via run's own dat= parameter (see main() below) - the same
+    convention saddle_node_homoclinic_continuation.py's own
+    starting_point already establishes.
+    """
+    parameters[0] = 0.175
+    parameters[1] = 0.1
+    parameters[2] = 0.4
+    parameters[auto.PERIOD_INDEX - 1] = 1.5738797205
+
+
+def print_points(points, columns):
+    """Prints every non-REGULAR point found along points, one line
+    each - its own point type, label, state maxima, and parameter
+    values (columns gives each printed parameter's own name and
+    position in point.parameters, in print order - runs 1-4 continue
+    (RI, period), while runs 5-6 continue (EPS, RI, period), so this
+    cannot be a fixed pair of columns across every run below).
+    """
+    for point in points:
+        if point.point_type.name == "REGULAR":
+            continue
+        max_ph1, max_ph2, max_ps1, max_ps2 = point.state
+        parameter_values = "  ".join(f"{name}={point.parameters[index]:8.5f}" for name, index in columns)
+        print(f"  {point.point_type.name:<15}  label={point.label:<3}  {parameter_values}  "
+              f"max(ph1,ph2,ps1,ps2)=({max_ph1:7.4f}, {max_ph2:7.4f}, {max_ps1:7.4f}, {max_ps2:7.4f})")
+
+
+def main():
+    base = dict(
+        ips=auto.IPS_PERIODIC_ORBIT,
+        ndim=4,                    # four state variables: ph1, ph2, ps1, ps2
+        npar=11,                   # the model has three own parameters, plus Auto-07p's own reserved PAR(11) for the period
+        ncol=4, iad=3,             # 4 collocation points per mesh interval, re-adapted every 3 steps
+        ilp=0,                     # folds are not exercised by this example
+        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
+        iads=1,                    # let Auto-07p adapt its step size automatically
+        itmx=8, itnw=7, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
+        jac=0,                     # let Auto-07p compute the equations' Jacobian itself
+        rl0=-1e300, rl1=1e300,     # no bound beyond uzstop below
+        a0=-1e300, a1=1e300,       # no bound on the solution measure
+        epsl=1e-7, epsu=1e-7, epss=1e-4,  # convergence tolerances
+        iid=2,                     # write regular diagnostic output to fort.9
+        iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
+    )
+
+    print("Run 1: a large-amplitude in-phase rotation starting from pen.dat's own numerical data...")
+    settings_1 = dict(base, nicu=2, ntst=15, isp=2, nmx=200, dsmin=0.01, dsmax=0.1, ds=-0.1)
+    result_1 = auto.run(
+        coupled_pendula, starting_point, settings_1, icu=[3, auto.PERIOD_INDEX],
+        uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, dat=PEN_DAT_PATH,
+    )
+    ri_period_columns = [("RI", 0), ("period", 1)]
+    eps_ri_period_columns = [("EPS", 0), ("RI", 1), ("period", 2)]
+
+    print_points(result_1.branches[0].points, ri_period_columns)
+    pd_1 = next(p for p in result_1.branches[0].points if p.point_type == auto.PointType.PERIOD_DOUBLING)
+    print(f"  -> period-doubling found at RI = {pd_1.parameters[0]:.6f}\n")
+
+    print("Run 2: branch-switching (ISW=-1) onto the out-of-phase family...")
+    settings_2 = dict(base, nicu=2, ntst=30, isp=2, nmx=200, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    result_2 = auto.restart(
+        coupled_pendula, settings_2, icu=[3, auto.PERIOD_INDEX], restart_point=pd_1,
+        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+    )
+    print_points(result_2.branches[0].points, ri_period_columns)
+    branch_points = [p for p in result_2.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT]
+    bp_1, bp_2 = branch_points[0], branch_points[1]
+    print()
+
+    settings_34 = dict(base, nicu=2, ntst=30, isp=1, nmx=200, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    print("Run 3: branch-switching (ISW=-1) onto a secondary branch from the first branch point...")
+    result_3 = auto.restart(
+        coupled_pendula, settings_34, icu=[3, auto.PERIOD_INDEX], restart_point=bp_1,
+        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+    )
+    print_points(result_3.branches[0].points, ri_period_columns)
+
+    print("\nRun 4: branch-switching (ISW=-1) onto a secondary branch from the second branch point...")
+    result_4 = auto.restart(
+        coupled_pendula, settings_34, icu=[3, auto.PERIOD_INDEX], restart_point=bp_2,
+        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+    )
+    print_points(result_4.branches[0].points, ri_period_columns)
+
+    print("\nRun 5: returning to run 1's own period-doubling point, starting its own two-parameter locus...")
+    settings_56 = dict(base, nicu=3, ntst=15, isp=1, nmx=50, dsmin=0.01, dsmax=0.5, ds=0.1)
+    result_5 = auto.restart(
+        coupled_pendula, settings_56, icu=[2, 3, auto.PERIOD_INDEX], restart_point=pd_1,
+        isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+    )
+    print_points(result_5.branches[0].points, eps_ri_period_columns)
+    seed = result_5.branches[0].points[-1]
+
+    print("\nRun 6: continuing that same locus further, restarting from run 5's own endpoint...")
+    result_6 = auto.restart(
+        coupled_pendula, settings_56, icu=[2, 3, auto.PERIOD_INDEX], restart_point=seed,
+        isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+    )
+    print_points(result_6.branches[0].points, eps_ri_period_columns)
+
+
+if __name__ == "__main__":
+    main()
