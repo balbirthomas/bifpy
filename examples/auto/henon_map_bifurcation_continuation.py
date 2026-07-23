@@ -115,6 +115,31 @@ def henon_map(state, parameters):
     return [y, alpha - beta * x - y ** 2]
 
 
+def make_jac(icu):
+    """Builds the henon_map/jac pair's own analytic-derivative half for
+    the given icu, matching hen.f90's own DFDU/DFDP exactly - matches
+    the real demo's own JAC=1. icu here must be the resolved, 1-based
+    numeric form (1 for alpha, 2 for beta) - not the same names=
+    strings run/restart's own icu= argument below accepts, since
+    parnames resolution only ever happens on Auto-07p's own side of
+    the boundary, not before this function is called.
+    """
+    def jac(state, parameters):
+        x, y = state[0], state[1]
+        beta = parameters[1]
+        d_equations_d_state = [
+            [0.0, 1.0],
+            [-beta, -2.0 * y],
+        ]
+        column_by_index = {1: (0.0, 1.0), 2: (0.0, -x)}
+        d_equations_d_icu = [
+            [column_by_index[index][row] for index in icu]
+            for row in range(2)
+        ]
+        return d_equations_d_state, d_equations_d_icu
+    return jac
+
+
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the fixed point x = y = 1, exact
     at alpha = 2, beta = 0 (matching Auto-07p's own hen demo's own
@@ -150,7 +175,7 @@ def base_settings():
         mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
-        jac=0,                     # let Auto-07p compute the map's Jacobian itself
+        jac=1,                     # use the analytic Jacobian above (make_jac) - matches the real demo's own JAC=1
         dsmin=0.0005, dsmax=0.1,   # allowed range for the (adapted) step size
         a0=-1e300, a1=1e300,       # no bound on the solution measure
         epsl=1e-6, epsu=1e-6, epss=1e-4,  # convergence tolerances
@@ -195,12 +220,12 @@ def run_locus_both_directions(func, settings, icu, restart_point, ds):
     forward_settings = dict(settings, ds=ds)
     forward = auto.restart(
         func, forward_settings, icu=icu, restart_point=restart_point, uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([1, 2]), parnames=PARNAMES, unames=UNAMES,
     )
     backward_settings = dict(settings, ds=-ds)
     backward = auto.restart(
         func, backward_settings, icu=icu, restart_point=restart_point, uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([1, 2]), parnames=PARNAMES, unames=UNAMES,
     )
     return list(reversed(forward.branches[0].points)) + list(backward.branches[0].points)
 
@@ -213,7 +238,7 @@ def main():
     settings_1 = dict(base, ilp=1, ds=0.02, rl0=-3.0, rl1=3.0)
     run_1 = auto.run(
         henon_map, starting_point, settings_1, icu=["beta"], uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([2]), parnames=PARNAMES, unames=UNAMES,
     )
     points_1 = run_1.branches[0].points
     print_special_points(points_1, ["alpha", "beta"])
@@ -255,7 +280,7 @@ def main():
     settings_4 = dict(base, ilp=1, ds=-0.02, rl0=-2.0, rl1=4.0)
     run_4 = auto.run(
         henon_map, starting_point, settings_4, icu=["alpha"], uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([1]), parnames=PARNAMES, unames=UNAMES,
     )
     points_4 = run_4.branches[0].points
     print_special_points(points_4, ["alpha", "beta"])

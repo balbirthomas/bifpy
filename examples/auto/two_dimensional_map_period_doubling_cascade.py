@@ -6,12 +6,16 @@ parameters - with bifpy's Auto Python API (bifpy.auto).
 
 This is a direct port of Auto-07p's own "dd2" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
-model, parameter names/order, and continuation settings as the real
-demo's own dd2.f90/c.dd2/c.dd2.2, except jac=0 (this example's own
-func does not supply an analytic Jacobian). It also uses c.dd2's own
-parnames/unames AUTO-constants (p1/p2 and u1/u2 - p3 has no registered
-name, matching the real demo's own c.dd2 exactly), so icu and every
-named parameter/state value below is addressed by name.
+model, parameter names/order, continuation settings, and JAC=1 analytic
+Jacobian (make_jac below) as the real demo's own dd2.f90/c.dd2/c.dd2.2.
+It also uses c.dd2's own parnames/unames AUTO-constants (p1/p2 and
+u1/u2 - p3 has no registered name, matching the real demo's own c.dd2
+exactly), so icu and every named parameter/state value below is
+addressed by name. dd2.f90's own DFDP only ever supplies derivatives
+for PAR(1)/PAR(2) (p3 is never one of icu's own entries in any run
+below either, so this is complete, not an omission - see
+bifpy.auto._worker's own module docstring for why a derivative
+callback only ever needs to cover icu's own entries).
 
 Unlike logistic_map_period_doubling.py (where Auto-07p's own automatic
 branch-switching machinery finds the period-doubling route to chaos
@@ -84,6 +88,33 @@ def coupled_map(state, parameters):
     ]
 
 
+def make_jac(icu):
+    """Builds the coupled_map/jac pair's own analytic-derivative half
+    for the given icu (resolved, 1-based indices - 1 for p1, 2 for
+    p2), matching dd2.f90's own DFDU/DFDP exactly - matches the real
+    demo's own JAC=1. icu here is never p3 (index 3) in any run below
+    - see this module's own docstring for why that is complete, not an
+    omission.
+    """
+    def jac(state, parameters):
+        u1, u2 = state[0], state[1]
+        p1, p2, p3 = parameters[0], parameters[1], parameters[2]
+        d_equations_d_state = [
+            [p1 * (1 - 2 * u1) - p2 * u2, -p2 * u1],
+            [p2 * u2, 1.0 - p3 + p2 * u1],
+        ]
+        column_by_index = {
+            1: (u1 * (1 - u1), 0.0),
+            2: (-u1 * u2, u1 * u2),
+        }
+        d_equations_d_icu = [
+            [column_by_index[index][row] for index in icu]
+            for row in range(2)
+        ]
+        return d_equations_d_state, d_equations_d_icu
+    return jac
+
+
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the origin, at p1 = 0 (p2, p3
     fixed at their classic values) - exactly Auto-07p's own dd2 demo's
@@ -116,7 +147,7 @@ def base_settings():
         mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
-        jac=0,                     # let Auto-07p compute the map's Jacobian itself
+        jac=1,                     # use the analytic Jacobian above (make_jac) - matches the real demo's own JAC=1
         ds=0.02,                   # initial step size along the branch
         dsmin=0.01, dsmax=0.1,     # allowed range for the (adapted) step size
         rl0=-1e300, rl1=1e300,     # no bound beyond uzstop
@@ -149,7 +180,7 @@ def main():
     settings_1 = dict(base)
     run_1 = auto.run(
         coupled_map, starting_point, settings_1, icu=["p1"], uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([1]), parnames=PARNAMES, unames=UNAMES,
     )
     all_points_1 = [point for branch in run_1.branches for point in branch.points]
     for point in all_points_1:
@@ -167,7 +198,7 @@ def main():
     settings_2 = dict(base)
     locus = auto.restart(
         coupled_map, settings_2, icu=["p1", "p2"], restart_point=period_doubling_1, uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([1, 2]), parnames=PARNAMES, unames=UNAMES,
     )
     points_2 = locus.branches[0].points
     print(f"  Computed {len(points_2)} points; p1 stays pinned at 3 throughout "
@@ -182,7 +213,7 @@ def main():
     settings_3 = dict(base)
     period_2 = auto.restart(
         coupled_map, settings_3, icu=["p1"], restart_point=period_doubling_1, isw=-1, uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([1]), parnames=PARNAMES, unames=UNAMES,
     )
     points_3 = period_2.branches[0].points
     for point in points_3:
@@ -203,7 +234,7 @@ def main():
     settings_4 = dict(base)
     period_4 = auto.restart(
         coupled_map, settings_4, icu=["p1"], restart_point=period_doubling_2, isw=-1, uzstop=UZSTOP,
-        parnames=PARNAMES, unames=UNAMES,
+        jac=make_jac([1]), parnames=PARNAMES, unames=UNAMES,
     )
     points_4 = period_4.branches[0].points
     for point in points_4:

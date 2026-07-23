@@ -76,6 +76,24 @@ def logistic_map(state, parameters):
     return [mu * u * (1 - u)]
 
 
+def jac(state, parameters):
+    """The logistic_map/jac pair's own analytic-derivative half,
+    matching log.f90's own DFDU/DFDP exactly - matches the real demo's
+    own JAC=1. A plain function, not an icu-parameterized factory the
+    way most other examples' own jac-building code is (see, for
+    example, torus_bifurcation_electronic_oscillator.py's own
+    make_jac(icu)): this model has exactly one parameter, mu, which is
+    also icu's only possible entry, so d_equations_d_icu always has
+    exactly one column, unconditionally - there is no run-specific icu
+    shape for a factory to close over.
+    """
+    u = state[0]
+    mu = parameters[0]
+    d_equations_d_state = [[mu * (1 - 2 * u)]]
+    d_equations_d_icu = [[u * (1 - u)]]
+    return d_equations_d_state, d_equations_d_icu
+
+
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the trivial fixed point u = 0, at
     mu = 0.5 (well below the mu = 1 threshold where it loses
@@ -107,7 +125,7 @@ def main():
         mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
-        jac=0,                     # let Auto-07p compute the map's Jacobian itself
+        jac=1,                     # use the analytic Jacobian above (make_jac) - matches the real demo's own JAC=1
         ds=0.02,                   # initial step size along the branch
         dsmin=0.001, dsmax=0.05,   # allowed range for the (adapted) step size
         rl0=-1e300, rl1=4.0,       # stop once mu exceeds 4 (well past the first period-doubling)
@@ -119,7 +137,7 @@ def main():
 
     result = auto.run(
         logistic_map, starting_point, settings, icu=["mu"],
-        parnames=parnames, unames=unames,
+        jac=jac, parnames=parnames, unames=unames,
     )
 
     print(f"Computed {len(result.branches)} branches:")

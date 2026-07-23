@@ -48,10 +48,9 @@ example only ever opens it for reading (run's own dat=
 handling copies its bytes into a fresh temporary directory; the
 original is never touched).
 
-Note: the real demo's own c.mtn.1 sets JAC=1 (an analytic Jacobian) -
-this example uses jac=0 instead, for simplicity. The real installed
-Auto-07p's own JAC=1 run and this example's own jac=0 run agree to all
-but the last couple of significant figures.
+Matches the real demo's own c.mtn.1 JAC=1 (an analytic Jacobian,
+make_jac below, transcribed from mtn.f90's own DFDU/DFDP) rather than
+falling back to Auto-07p's own finite-differenced default.
 
 Run this example with:
 
@@ -80,6 +79,43 @@ def equation(state, parameters):
         0.5 * q1 * (1.0 - q1 / k) - q2 * psiz + d * k,
         0.6 * psiz * q2 - 0.15 * q2 - psif,
     ]
+
+
+def make_jac(icu):
+    """Builds the equation/jac pair's own analytic-derivative half for
+    the given icu, matching mtn.f90's own DFDU/DFDP exactly - matches
+    the real demo's own JAC=1. mtn.f90's own DFDP only ever supplies
+    derivatives for PAR(1)-PAR(4) (k, gf, d, hz); icu's own remaining
+    two entries (PAR(35)/PAR(36), the psi_15/psi_16 test-function
+    values ipsi activates - see this module's own docstring) get an
+    all-zero column here, the same way every other example's own
+    make_jac defaults an icu entry the real demo's own DFDP has no
+    column for.
+    """
+    def jac(state, parameters):
+        q1, q2 = state[0], state[1]
+        k, gf, d, hz = parameters[0], parameters[1], parameters[2], parameters[3]
+        dem = q2 ** 2 + hz ** 2
+        psiz = 0.4 * q1 / (0.6 + q1)
+        psizu1 = 0.4 * ((1.0 / (0.6 + q1)) - (q1 / (0.6 + q1) ** 2))
+        psifu2 = 2.0 * gf * ((q2 / dem) - (q2 ** 3 / dem ** 2))
+        d_equations_d_state = [
+            [0.5 - q1 / k - q2 * psizu1, -psiz],
+            [0.6 * psizu1 * q2, 0.6 * psiz - 0.15 - psifu2],
+        ]
+        column_by_index = {
+            1: (0.5 * (q1 / k) ** 2 + d, 0.0),
+            2: (0.0, -q2 ** 2 / dem),
+            3: (k, 0.0),
+            4: (0.0, 2.0 * hz * gf * q2 ** 2 / dem ** 2),
+        }
+        zero = (0.0, 0.0)
+        d_equations_d_icu = [
+            [column_by_index.get(index, zero)[row] for index in icu]
+            for row in range(2)
+        ]
+        return d_equations_d_state, d_equations_d_icu
+    return jac
 
 
 def starting_point(state, parameters, normalized_time):
@@ -117,7 +153,7 @@ def main():
         mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=10, itnw=7, nwtn=3,   # Auto-07p's own Newton-iteration tuning constants
-        jac=0,                     # let Auto-07p compute the equations' Jacobian itself (see this module's own docstring)
+        jac=1,                     # use the analytic Jacobian above (make_jac) - matches the real demo's own JAC=1
         ds=0.01,                   # initial step size
         dsmin=0.001, dsmax=0.05,   # allowed range for the (adapted) step size
         rl0=-1e300, rl1=1e300,     # no bound on either free parameter
@@ -139,7 +175,7 @@ def main():
 
     result = auto.run(
         equation, starting_point, settings, icu=icu,
-        uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
+        jac=make_jac(icu), uzr={35: 0.0, 36: 0.0}, ipsi=[15, 16],
         dat=MTN_DAT_PATH,
     )
 
