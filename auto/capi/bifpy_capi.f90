@@ -441,6 +441,20 @@ contains
     ! restart file - see FINDLB's own source.
     irs_found = irs
     call findlb(ap, 3, irs_found, nfpr_found, npar_found, found)
+
+    ! Mirrors upstream Auto-07p's own FINDLB_OR_STOP (auto/src/main.f90:
+    ! "AP%NFPR=NFPR", run unconditionally right after its own FINDLB
+    ! call, same place as here, even before checking FOUND) - some
+    ! problem-type drivers below (AUTOOP in particular) need to know
+    ! the restart point's own real NFPR, not just this call's icu, to
+    ! decide how to restart: AUTOOP's own NFPRPREV<6 check (choosing
+    ! between STPNPO, for a first-ever entry into this problem type,
+    ! and STPNBV, for restarting an existing extended-system point
+    ! with possibly-reconfigured active parameters) reads AP%NFPR
+    ! before AUTOOP's own override runs, so it must already hold the
+    ! restart point's real value here, not the ap%nfpr=1 default
+    ! build_autoparameters set for a cold start.
+    ap%nfpr = nfpr_found
     if (.not. found) then
        write(6, '(A,I0,A)') &
             'bifpy_restart: no point labeled ', irs, ' was found in fort.3.'

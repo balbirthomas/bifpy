@@ -296,8 +296,54 @@ def _as_fortran_matrix(address, nrows, ncols):
     ).reshape((nrows, ncols), order="F")
 
 
+def _icu_derivative_columns(icu, offset=0):
+    """Returns (fortran_columns, source_positions): where a
+    derivative callback's own icu-derivative return value (one column
+    per icu entry, in icu's own order, always - see this module's own
+    docstring) actually belongs in a Fortran derivative buffer, and
+    which of that return value's own columns each one comes from.
+
+    fortran_columns never includes an entry for a *negative* icu
+    entry - Auto-07p's own "activate an internally-generated extra
+    optimality integral" convention (auto/src/optimization.f90's own
+    AUTOOP, "IC=ICU(I); ...IF(IC<0...)"), not a genuine PAR(*)/U(*)
+    index at all, so there is no real Fortran buffer column
+    corresponding to it to write into - unlike a positive entry,
+    (index - 1) is itself already negative for one, which is not an
+    error in Python/numpy: it silently wraps around to index from the
+    *end* of the buffer instead (icu entry -22 computes column -23,
+    reading/writing buf[-23], i.e. buf[buffer_width-23] - an
+    unrelated, real Fortran column, quietly corrupting whatever
+    number already belonged there). Confirmed directly: a genuine
+    bug, not hypothetical, first exposed by
+    optimization_of_periodic_solutions_continuation.py's own Run 5 -
+    the first analytic-derivative callback anywhere in this project
+    to be given a negative icu entry at all.
+
+    offset shifts every returned fortran_columns entry by a constant
+    (needed by _make_bcnd_trampoline/_make_icnd_trampoline, whose own
+    derivative buffers place their icu-derivative columns after a
+    fixed block of state-derivative ones, rather than at column 0)
+    - applied only to genuine, positive-icu-entry columns, never
+    changing which icu entries are skipped.
+
+    source_positions is icu's own entries' positions (0-based) in icu
+    itself, in the same filtered order as fortran_columns - use it to
+    pull the matching columns back out of a per-icu-entry derivative
+    return value before scattering, e.g.
+    matrix[:, fortran_columns] = [[row[p] for p in source_positions] for row in per_row_values].
+    """
+    fortran_columns = []
+    source_positions = []
+    for position, index in enumerate(icu):
+        if index > 0:
+            fortran_columns.append(offset + index - 1)
+            source_positions.append(position)
+    return fortran_columns, source_positions
+
+
 def _make_func_trampoline(func, icu, npar, jac=None):
-    icu_columns = [index - 1 for index in icu]
+    icu_columns, icu_positions = _icu_derivative_columns(icu)
     # max(npar, NPARX), not npar alone: mirrors Auto-07p's own real
     # allocation of the PAR/DFDP-family buffers this pointer refers to
     # exactly (auto/src/ae.f90/bvp.f90's own identical
@@ -343,7 +389,9 @@ def _make_func_trampoline(func, icu, npar, jac=None):
             # examples/auto/torus_bifurcation_electronic_oscillator.py's
             # own module docstring).
             if ijac == 2:
-                _as_fortran_matrix(d_equations_d_parameters_ptr, ndim, buffer_width)[:, icu_columns] = d_equations_d_icu
+                _as_fortran_matrix(d_equations_d_parameters_ptr, ndim, buffer_width)[:, icu_columns] = [
+                    [row[position] for position in icu_positions] for row in d_equations_d_icu
+                ]
 
     return _capi.FUNC_C(trampoline)
 
@@ -478,7 +526,7 @@ def _make_pvls_trampoline(pvls, ips, ntst, ncol, lib):
 
 
 def _make_bcnd_trampoline(bcnd, icu, npar, bcnd_jac=None):
-    icu_columns = [index - 1 for index in icu]
+    icu_columns, icu_positions = _icu_derivative_columns(icu)
     # max(npar, NPARX) - see _make_func_trampoline's own comment on its
     # identical buffer_width for why.
     buffer_width = max(npar, _capi.NPARX)
@@ -505,7 +553,9 @@ def _make_bcnd_trampoline(bcnd, icu, npar, bcnd_jac=None):
                 d_boundary_residuals = _as_fortran_matrix(d_boundary_residuals_ptr, nbc, 2 * ndim + buffer_width)
                 d_boundary_residuals[:, :ndim] = d_state_at_left
                 d_boundary_residuals[:, ndim:2 * ndim] = d_state_at_right
-                d_boundary_residuals[:, [2 * ndim + column for column in icu_columns]] = d_icu
+                d_boundary_residuals[:, [2 * ndim + column for column in icu_columns]] = [
+                    [row[position] for position in icu_positions] for row in d_icu
+                ]
             else:
                 d_boundary_residuals = _as_fortran_matrix(d_boundary_residuals_ptr, nbc, 2 * ndim)
                 d_boundary_residuals[:, :ndim] = d_state_at_left
@@ -515,7 +565,7 @@ def _make_bcnd_trampoline(bcnd, icu, npar, bcnd_jac=None):
 
 
 def _make_icnd_trampoline(icnd, icu, npar, icnd_jac=None):
-    icu_columns = [index - 1 for index in icu]
+    icu_columns, icu_positions = _icu_derivative_columns(icu)
     # max(npar, NPARX) - see _make_func_trampoline's own comment on its
     # identical buffer_width for why.
     buffer_width = max(npar, _capi.NPARX)
@@ -545,7 +595,9 @@ def _make_icnd_trampoline(icnd, icu, npar, icnd_jac=None):
             if ijac == 2:
                 d_integrand_values = _as_fortran_matrix(d_integrand_values_ptr, nint, ndim + buffer_width)
                 d_integrand_values[:, :ndim] = d_state
-                d_integrand_values[:, [ndim + column for column in icu_columns]] = d_icu
+                d_integrand_values[:, [ndim + column for column in icu_columns]] = [
+                    [row[position] for position in icu_positions] for row in d_icu
+                ]
             else:
                 d_integrand_values = _as_fortran_matrix(d_integrand_values_ptr, nint, ndim)
                 d_integrand_values[:, :ndim] = d_state
@@ -554,7 +606,7 @@ def _make_icnd_trampoline(icnd, icu, npar, icnd_jac=None):
 
 
 def _make_fopt_trampoline(fopt, icu, npar, fopt_jac=None):
-    icu_columns = [index - 1 for index in icu]
+    icu_columns, icu_positions = _icu_derivative_columns(icu)
     # max(npar, NPARX) - see _make_func_trampoline's own comment on its
     # identical buffer_width for why.
     buffer_width = max(npar, _capi.NPARX)
@@ -569,7 +621,25 @@ def _make_fopt_trampoline(fopt, icu, npar, fopt_jac=None):
         if ijac != 0:
             d_objective_d_state, d_objective_d_icu = fopt_jac(state, parameters)
             _as_array(d_objective_d_state_ptr, ndim)[:] = d_objective_d_state
-            _as_array(d_objective_d_parameters_ptr, buffer_width)[icu_columns] = d_objective_d_icu
+            # Only when ijac==2, never merely ijac!=0 - see
+            # _make_func_trampoline's own identical comment (Auto-07p's
+            # own FOPI, like FUNI/BCNI/ICNI, only guarantees real
+            # storage behind d_objective_d_parameters_ptr when
+            # ijac==2; auto/src/optimization.f90's own FFPO calls FOPI
+            # with ijac==1 through a genuine one-element DUMDP(1)
+            # placeholder - writing this callback's own icu-derivative
+            # there regardless of ijac was a real, previously-unfixed
+            # instance of the exact same bug class the FUNC_C
+            # trampoline was already fixed for (see
+            # examples/auto/torus_bifurcation_electronic_oscillator.py's
+            # own module docstring) - a genuine SIGSEGV, first exposed
+            # by optimization_of_periodic_solutions_continuation.py's
+            # own Run 3 (the first use of fopt_jac together with
+            # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS).
+            if ijac == 2:
+                _as_array(d_objective_d_parameters_ptr, buffer_width)[icu_columns] = [
+                    d_objective_d_icu[position] for position in icu_positions
+                ]
 
     return _capi.FOPT_C(trampoline)
 
