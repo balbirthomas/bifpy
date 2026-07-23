@@ -187,3 +187,122 @@ def test_nicu_in_settings_raises_before_starting_subprocess():
     with pytest.raises(ValueError, match="nicu"):
         auto.run(_func, _stpnt, settings, icu=[4])
 
+
+# The oscillator model and analytic Jacobian below are a direct port of
+# Auto-07p's own real "tor" demo (demos/tor/tor.f90) - see
+# examples/auto/torus_bifurcation_electronic_oscillator.py's own module
+# docstring for the full model. Only enough of the real demo's own six
+# runs to reach and continue its own torus-bifurcation locus is
+# reproduced here; reference numbers are the real, separately-installed
+# Auto-07p binary's own output running tor.auto unmodified.
+def _oscillator_func(state, parameters):
+    x, y, z = state[0], state[1], state[2]
+    rn, be, ga, r, a3, b3 = parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5]
+    return [
+        (-(be + rn) * x + be * y - a3 * x ** 3 + b3 * (y - x) ** 3) / r,
+        be * x - (be + ga) * y - z - b3 * (y - x) ** 3,
+        y,
+    ]
+
+
+def _make_oscillator_jac(icu):
+    def jac(state, parameters):
+        x, y = state[0], state[1]
+        rn, be, ga, r, a3, b3 = parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5]
+        f1 = (-(be + rn) * x + be * y - a3 * x ** 3 + b3 * (y - x) ** 3) / r
+        d_equations_d_state = [
+            [(-(be + rn) - 3 * a3 * x ** 2 - 3 * b3 * (y - x) ** 2) / r, (be + 3 * b3 * (y - x) ** 2) / r, 0.0],
+            [be + 3 * b3 * (y - x) ** 2, -(be + ga) - 3 * b3 * (y - x) ** 2, -1.0],
+            [0.0, 1.0, 0.0],
+        ]
+        column_by_index = {
+            1: (-x / r, 0.0, 0.0),
+            2: ((-x + y) / r, x - y, 0.0),
+            3: (0.0, -y, 0.0),
+            4: (-f1 / r, 0.0, 0.0),
+            6: ((y - x) ** 3 / r, -(y - x) ** 3, 0.0),
+        }
+        zero = (0.0, 0.0, 0.0)
+        d_equations_d_icu = [
+            [column_by_index.get(index, zero)[row] for index in icu]
+            for row in range(3)
+        ]
+        return d_equations_d_state, d_equations_d_icu
+    return jac
+
+
+def _oscillator_stpnt(state, parameters, normalized_time):
+    parameters[0] = -0.9
+    parameters[1] = 0.5
+    parameters[2] = -0.6
+    parameters[3] = 0.6
+    parameters[4] = 0.328578
+    parameters[5] = 0.933578
+    state[0] = 0.0
+    state[1] = 0.0
+    state[2] = 0.0
+
+
+def test_torus_locus_start_with_ijac_equal_one_does_not_corrupt_the_stack():
+    """periodic.f90's own FNTR (torus-locus continuation) calls Auto-07p's
+    own FUNI with IJAC==1 (state derivatives only) through a one-element
+    placeholder parameter-derivative buffer, while restarting a torus
+    bifurcation as its own two-parameter locus (Auto-07p's own ISW=2) -
+    unlike every jac=1 call another already-ported demo happens to
+    exercise, which are all IJAC==0 or IJAC==2. Writing this callback's
+    own icu-derivative half into that placeholder regardless of ijac was
+    a real, previously-shipped bug: a genuine SIGSEGV inside Auto-07p's
+    own real FUNI, not the silently-swallowed-exception pitfall these
+    callbacks are otherwise prone to (see bifpy.auto._worker's own
+    module docstring). This reproduces exactly that call path (run 4 of
+    examples/auto/torus_bifurcation_electronic_oscillator.py) and checks
+    the result against the real installed Auto-07p's own output.
+    """
+    base = dict(
+        npar=6, ncol=4, iad=3, iads=1, itmx=8, nwtn=3, jac=1,
+        rl0=-1e300, rl1=1e300, a0=-1e300, a1=1e300,
+        epsl=1e-7, epsu=1e-7, epss=1e-5, iid=0, iplt=0,
+    )
+    thl = {auto.PERIOD_INDEX: 0.0}
+
+    settings_1 = dict(base, ips=auto.IPS_EQUILIBRIUM, ndim=3, ntst=25,
+                       ilp=1, isp=2, isw=1, mxbf=10, itnw=5, nmx=125,
+                       ds=0.001, dsmin=0.00001, dsmax=0.01)
+    result_1 = auto.run(
+        _oscillator_func, _oscillator_stpnt, settings_1, icu=[1],
+        jac=_make_oscillator_jac([1]), uzstop={1: [-0.9, -0.4]}, thl=thl,
+    )
+    hopf = next(
+        p for branch in result_1.branches for p in branch.points
+        if p.point_type == auto.PointType.HOPF_BIFURCATION
+    )
+
+    settings_2 = dict(settings_1, ips=auto.IPS_PERIODIC_ORBIT, ndim=3)
+    result_2 = auto.restart(
+        _oscillator_func, settings_2, icu=[1, auto.PERIOD_INDEX],
+        jac=_make_oscillator_jac([1, auto.PERIOD_INDEX]),
+        restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, thl=thl,
+    )
+    branch_point = next(p for p in result_2.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT)
+
+    settings_3 = dict(settings_2, nmx=90)
+    result_3 = auto.restart(
+        _oscillator_func, settings_3, icu=[1, auto.PERIOD_INDEX],
+        jac=_make_oscillator_jac([1, auto.PERIOD_INDEX]),
+        restart_point=branch_point, isw=-1, thl=thl,
+    )
+    torus = next(p for p in result_3.branches[0].points if p.point_type == auto.PointType.TORUS)
+    assert math.isclose(torus.parameters[0], -0.591650, rel_tol=1e-4)
+
+    settings_4 = dict(settings_2, ilp=0, isp=0, nmx=100, ds=0.05, dsmax=0.1)
+    starting_data = auto.restart(
+        _oscillator_func, settings_4, icu=[1, 2, auto.PERIOD_INDEX],
+        jac=_make_oscillator_jac([1, 2, auto.PERIOD_INDEX]),
+        restart_point=torus, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=thl,
+    )
+    seed = starting_data.branches[0].points[-1]
+    # Real Auto-07p's own reference: "EP 24  rn=-5.91650E-01
+    # max(x,y,z)=(2.29871E-01,1.42218E-01,2.22379E-01) be=5.00000E-01".
+    assert math.isclose(seed.parameters[0], -0.591650, rel_tol=1e-4)
+    assert math.isclose(seed.parameters[1], 0.5, rel_tol=1e-4)
+    assert math.isclose(seed.state[0], 0.229871, rel_tol=1e-4)

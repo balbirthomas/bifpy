@@ -212,6 +212,28 @@ themselves whenever the state-derivative part is needed, since
 Auto-07p only skips *parameter* differencing under JAC=-1, not state
 differencing - see the manual's own JAC section, "parameter
 derivatives may be omitted in FUNC".
+
+jac/bcnd_jac/icnd_jac (not fopt_jac - see fopt_jac's own docstring
+above) always return both halves unconditionally, every time bifpy
+calls them - a callback author never needs to look at why bifpy is
+asking. Internally, though, Auto-07p sometimes calls FUNI/BCNI/ICNI
+(auto/src/interfaces.f90) with IJAC==1 rather than 2: state
+derivatives only, with no guarantee the parameter-derivative buffer
+(DFDP/DBC's-and-DINT's-own-parameter-columns) is even real storage -
+periodic.f90's own FNTR (torus continuation) calls FUNI this way
+through a one-element placeholder purely to finite-difference state
+derivatives, and toolboxbv.f90 does the same to ICNI at least once
+(its own non-generic branch-point-locus finite-differencing). This
+module's own trampolines already handle the distinction - the
+icu-derivative half a callback returns is simply discarded whenever
+Auto-07p only asked for IJAC==1 - so a callback itself never needs to
+branch on ijac. Writing that half into the buffer regardless of ijac
+was a real, previously-shipped bug (a genuine SIGSEGV from writing
+past a real one-element buffer, not the silently-swallowed-exception
+pitfall these callbacks are otherwise prone to per this module's own
+docstring above) - see
+examples/auto/torus_bifurcation_electronic_oscillator.py's own module
+docstring for the demo that exposed it.
 """
 
 import ctypes
@@ -246,6 +268,23 @@ def _as_fortran_matrix(pointer, nrows, ncols):
 
 def _make_func_trampoline(func, icu, npar, jac=None):
     icu_columns = [index - 1 for index in icu]
+    # max(npar, NPARX), not npar alone: mirrors Auto-07p's own real
+    # allocation of the PAR/DFDP-family buffers this pointer refers to
+    # exactly (auto/src/ae.f90/bvp.f90's own identical
+    # "ALLOCATE(PAR(MAX(AP%NPAR,NPARX)),...)") - AP%NPAR only ever gets
+    # *raised* from a caller's own settings["npar"] (Auto-07p's own
+    # INIT2/bifpy_capi.f90's own build_autoparameters, for example to
+    # at least 11 for a periodic orbit so PAR(11)'s own reserved period
+    # slot fits), never lowered, and NPARX (auto/include/auto.h's own
+    # PARAMETER (NPARX=36)) is the floor under that regardless.
+    # Reshaping with npar alone is wrong whenever an icu entry's own
+    # real index exceeds it but not NPARX - for example
+    # auto.PERIOD_INDEX (11) together with a model whose own
+    # settings["npar"] is smaller, as several already-ported demos have
+    # (this one included) - producing an IndexError ctypes then
+    # silently swallows (see this module's own module docstring)
+    # instead of a crash or a wrong scatter.
+    buffer_width = max(npar, _capi.NPARX)
 
     def trampoline(ndim, state_ptr, icp_ptr, parameters_ptr, ijac, equations_ptr,
                     d_equations_d_state_ptr, d_equations_d_parameters_ptr):
@@ -257,7 +296,24 @@ def _make_func_trampoline(func, icu, npar, jac=None):
         if ijac != 0:
             d_equations_d_state, d_equations_d_icu = jac(state, parameters)
             _as_fortran_matrix(d_equations_d_state_ptr, ndim, ndim)[:, :] = d_equations_d_state
-            _as_fortran_matrix(d_equations_d_parameters_ptr, ndim, npar)[:, icu_columns] = d_equations_d_icu
+            # Only when ijac==2, never merely ijac!=0 - matches
+            # Auto-07p's own real FUNI exactly ("IF(JAC==1.OR.IJAC/=2)
+            # RETURN" right after calling the user's own FUNC,
+            # auto/src/interfaces.f90): ijac==1 asks for
+            # d_equations_d_state alone, and the caller's own
+            # d_equations_d_parameters_ptr buffer is then not
+            # guaranteed to be real storage at all - periodic.f90's own
+            # FNTR (torus continuation) calls FUNI with ijac==1 through
+            # a one-element DUMDP(1) placeholder purely to finite-
+            # difference state derivatives; writing this callback's own
+            # (ndim, len(icu)) icu-derivative there regardless of ijac
+            # was a real, previously-shipped bug - a genuine SIGSEGV,
+            # not a silently-swallowed exception like this module's own
+            # docstring's other ctypes-callback pitfall (see
+            # examples/auto/torus_bifurcation_electronic_oscillator.py's
+            # own module docstring).
+            if ijac == 2:
+                _as_fortran_matrix(d_equations_d_parameters_ptr, ndim, buffer_width)[:, icu_columns] = d_equations_d_icu
 
     return _capi.FUNC_C(trampoline)
 
@@ -381,6 +437,9 @@ def _make_pvls_trampoline(pvls, ips, ntst, ncol, lib):
 
 def _make_bcnd_trampoline(bcnd, icu, npar, bcnd_jac=None):
     icu_columns = [index - 1 for index in icu]
+    # max(npar, NPARX) - see _make_func_trampoline's own comment on its
+    # identical buffer_width for why.
+    buffer_width = max(npar, _capi.NPARX)
 
     def trampoline(ndim, parameters_ptr, icp_ptr, nbc, state_at_left_ptr,
                     state_at_right_ptr, ijac, boundary_residuals_ptr, d_boundary_residuals_ptr):
@@ -392,16 +451,32 @@ def _make_bcnd_trampoline(bcnd, icu, npar, bcnd_jac=None):
 
         if ijac != 0:
             d_state_at_left, d_state_at_right, d_icu = bcnd_jac(state_at_left, state_at_right, parameters)
-            d_boundary_residuals = _as_fortran_matrix(d_boundary_residuals_ptr, nbc, 2 * ndim + npar)
-            d_boundary_residuals[:, :ndim] = d_state_at_left
-            d_boundary_residuals[:, ndim:2 * ndim] = d_state_at_right
-            d_boundary_residuals[:, [2 * ndim + column for column in icu_columns]] = d_icu
+            # Width depends on ijac itself, not just ndim/buffer_width -
+            # see _make_func_trampoline's own comment on the identical
+            # ijac==1-vs-2 distinction (Auto-07p's own real BCNI,
+            # auto/src/interfaces.f90, mirrors FUNI's "IF(JAC==1.OR.
+            # IJAC/=2)RETURN" exactly) - claiming the full
+            # 2*ndim+buffer_width shape for an ijac==1 call risks
+            # writing past a real, previously-shipped-bug-causing
+            # undersized buffer.
+            if ijac == 2:
+                d_boundary_residuals = _as_fortran_matrix(d_boundary_residuals_ptr, nbc, 2 * ndim + buffer_width)
+                d_boundary_residuals[:, :ndim] = d_state_at_left
+                d_boundary_residuals[:, ndim:2 * ndim] = d_state_at_right
+                d_boundary_residuals[:, [2 * ndim + column for column in icu_columns]] = d_icu
+            else:
+                d_boundary_residuals = _as_fortran_matrix(d_boundary_residuals_ptr, nbc, 2 * ndim)
+                d_boundary_residuals[:, :ndim] = d_state_at_left
+                d_boundary_residuals[:, ndim:2 * ndim] = d_state_at_right
 
     return _capi.BCND_C(trampoline)
 
 
 def _make_icnd_trampoline(icnd, icu, npar, icnd_jac=None):
     icu_columns = [index - 1 for index in icu]
+    # max(npar, NPARX) - see _make_func_trampoline's own comment on its
+    # identical buffer_width for why.
+    buffer_width = max(npar, _capi.NPARX)
 
     def trampoline(ndim, parameters_ptr, icp_ptr, nint, state_ptr, state_at_previous_step_ptr,
                     tangent_ptr, tangent_at_previous_step_ptr, ijac, integrand_values_ptr, d_integrand_values_ptr):
@@ -419,15 +494,28 @@ def _make_icnd_trampoline(icnd, icu, npar, icnd_jac=None):
             d_state, d_icu = icnd_jac(
                 state, state_at_previous_step, tangent, tangent_at_previous_step, parameters,
             )
-            d_integrand_values = _as_fortran_matrix(d_integrand_values_ptr, nint, ndim + npar)
-            d_integrand_values[:, :ndim] = d_state
-            d_integrand_values[:, [ndim + column for column in icu_columns]] = d_icu
+            # Width depends on ijac itself - see _make_bcnd_trampoline's
+            # own identical comment (Auto-07p's own real ICNI mirrors
+            # FUNI/BCNI's "IF(JAC==1.OR.IJAC/=2)RETURN" exactly;
+            # auto/src/toolboxbv.f90 genuinely calls ICNI with ijac==1
+            # at least once, e.g. its own non-generic branch-point-locus
+            # finite-differencing).
+            if ijac == 2:
+                d_integrand_values = _as_fortran_matrix(d_integrand_values_ptr, nint, ndim + buffer_width)
+                d_integrand_values[:, :ndim] = d_state
+                d_integrand_values[:, [ndim + column for column in icu_columns]] = d_icu
+            else:
+                d_integrand_values = _as_fortran_matrix(d_integrand_values_ptr, nint, ndim)
+                d_integrand_values[:, :ndim] = d_state
 
     return _capi.ICND_C(trampoline)
 
 
 def _make_fopt_trampoline(fopt, icu, npar, fopt_jac=None):
     icu_columns = [index - 1 for index in icu]
+    # max(npar, NPARX) - see _make_func_trampoline's own comment on its
+    # identical buffer_width for why.
+    buffer_width = max(npar, _capi.NPARX)
 
     def trampoline(ndim, state_ptr, icp_ptr, parameters_ptr, ijac, objective_ptr,
                     d_objective_d_state_ptr, d_objective_d_parameters_ptr):
@@ -439,7 +527,7 @@ def _make_fopt_trampoline(fopt, icu, npar, fopt_jac=None):
         if ijac != 0:
             d_objective_d_state, d_objective_d_icu = fopt_jac(state, parameters)
             _as_array(d_objective_d_state_ptr, ndim)[:] = d_objective_d_state
-            _as_array(d_objective_d_parameters_ptr, npar)[icu_columns] = d_objective_d_icu
+            _as_array(d_objective_d_parameters_ptr, buffer_width)[icu_columns] = d_objective_d_icu
 
     return _capi.FOPT_C(trampoline)
 
