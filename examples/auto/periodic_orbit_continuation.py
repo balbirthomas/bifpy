@@ -77,7 +77,6 @@ def main():
     settings = dict(
         ips=auto.IPS_PERIODIC_ORBIT,  # continuing a family of periodic orbits
         ndim=2,                    # two state variables: x and y
-        nicu=2,                    # continuing in two parameters: omega and the period
         npar=1,                    # the model has one parameter of its own: omega
         nmx=30,                    # stop after at most 30 computed orbits
         ntst=20, ncol=4, iad=3,    # mesh: 20 intervals, 4 collocation points each, re-adapted every 3 steps

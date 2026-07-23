@@ -93,7 +93,6 @@ def base_settings():
     return dict(
         ips=auto.IPS_PERIODIC_ORBIT,
         ndim=3,                    # three state variables: x, y, z
-        nicu=2,                    # continuing in two parameters throughout: rho and the period
         npar=3,                    # the model has three parameters: rho, beta, sigma
         ncol=4, iad=3,             # 4 collocation points per mesh interval, re-adapted every 3 steps
         ilp=0,                     # folds are not exercised by this example

@@ -70,7 +70,7 @@ def _make_stpnt(equilibrium_guess):
 def _settings(nmx, iequib):
     return dict(
         ips=auto.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ndim=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=nmx,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,

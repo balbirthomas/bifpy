@@ -146,7 +146,7 @@ def main():
 
     # --- Run 1: fixed point solution branches for p1 ----------------
     print("Run 1: continuing in p1 (p2, p3 fixed at their classic values)...")
-    settings_1 = dict(base, nicu=1)
+    settings_1 = dict(base)
     run_1 = auto.run(
         coupled_map, starting_point, settings_1, icu=["p1"], uzstop=UZSTOP,
         parnames=PARNAMES, unames=UNAMES,
@@ -164,7 +164,7 @@ def main():
 
     # --- Run 2: the period-doubling locus in two parameters ---------
     print("Run 2: restarting from the period-doubling point, p1 and p2 both free (locus continuation)...")
-    settings_2 = dict(base, nicu=2)
+    settings_2 = dict(base)
     locus = auto.restart(
         coupled_map, settings_2, icu=["p1", "p2"], restart_point=period_doubling_1, uzstop=UZSTOP,
         parnames=PARNAMES, unames=UNAMES,
@@ -179,7 +179,7 @@ def main():
 
     # --- Run 3: branch-switch onto the period-2 family ---------------
     print("Run 3: branch-switching (ISW=-1) from the period-doubling point onto the period-2 family...")
-    settings_3 = dict(base, nicu=1)
+    settings_3 = dict(base)
     period_2 = auto.restart(
         coupled_map, settings_3, icu=["p1"], restart_point=period_doubling_1, isw=-1, uzstop=UZSTOP,
         parnames=PARNAMES, unames=UNAMES,
@@ -200,7 +200,7 @@ def main():
 
     # --- Run 4: branch-switch again, onto the period-4 family --------
     print("Run 4: branch-switching (ISW=-1) again, from that point onto the period-4 family...")
-    settings_4 = dict(base, nicu=1)
+    settings_4 = dict(base)
     period_4 = auto.restart(
         coupled_map, settings_4, icu=["p1"], restart_point=period_doubling_2, isw=-1, uzstop=UZSTOP,
         parnames=PARNAMES, unames=UNAMES,

@@ -110,7 +110,6 @@ def main():
     settings = dict(
         ips=auto.IPS_PARABOLIC_STATIONARY_STATE,  # continuing a stationary spatial profile
         ndim=1,                    # one state variable: u
-        nicu=1,                    # continuing in one parameter: the domain's own length
         npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,  # must fit the diffusion coefficient's own slot
         nbc=2,                     # two boundary conditions: u at each end of the domain
         nint=0,                    # no integral constraints

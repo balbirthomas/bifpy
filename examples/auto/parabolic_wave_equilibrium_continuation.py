@@ -94,7 +94,6 @@ def main():
     settings = dict(
         ips=auto.IPS_PARABOLIC_WAVES,  # continuing spatially-homogeneous solutions of a parabolic PDE's wave ODE
         ndim=1,                    # one state variable: u
-        nicu=1,                    # continuing in one parameter: r
         npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,  # must fit the diffusion coefficient's own slot
         nbc=0, nint=0,             # unused for this problem type
         nmx=30,                    # stop after at most 30 computed points

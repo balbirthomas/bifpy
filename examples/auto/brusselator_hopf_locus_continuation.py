@@ -81,7 +81,6 @@ def main():
     settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=2,                    # two state variables: x and y
-        nicu=1,                    # continuing in one parameter for now: b
         npar=2,                    # the model has two parameters: a and b
         nmx=100,                   # stop after at most 100 computed points
         ntst=20, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
@@ -111,7 +110,6 @@ def main():
 
     print("Restarting from that point with a also freed, to trace the Hopf locus...")
     locus_settings = dict(settings)
-    locus_settings["nicu"] = 2      # now continuing in two parameters: b and a
     locus_settings["rl0"] = 0.1     # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 5.0     # (b, still icu[0] - see below) for this second run
     locus = auto.restart(

@@ -107,7 +107,7 @@ def _cusp_stpnt(state, parameters, normalized_time):
 def _cusp_settings():
     return dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=2, nmx=100,
+        ndim=1, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,
@@ -174,7 +174,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
 def _bautin_settings():
     return dict(
         ips=auto.IPS_PERIODIC_ORBIT,
-        ndim=2, nicu=2, npar=3, nmx=100,
+        ndim=2, npar=3, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=-0.05, dsmin=0.001, dsmax=0.2,
@@ -263,7 +263,6 @@ def test_metadata_fields_are_self_consistent_across_a_restart():
     assert fold.original_dimension == len(fold.state)
 
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
     locus = auto.restart(
@@ -296,7 +295,7 @@ def _sspg_bcnd(state_at_left, state_at_right, parameters):
 def _sspg_settings(npar=2):
     return dict(
         ips=auto.IPS_GENERAL_BVP,
-        ndim=2, nicu=1, npar=npar, nbc=2, nint=0, nmx=100,
+        ndim=2, npar=npar, nbc=2, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=5, jac=0,
         ds=0.01, dsmin=1e-10, dsmax=0.1,
@@ -326,7 +325,6 @@ def test_generic_branch_point_locus_survives_a_third_restart_stage():
     )
 
     restart_settings = _sspg_settings(npar=_NPAR)
-    restart_settings["nicu"] = 3
     icu2 = [1, 2, _B_INDEX]
 
     # Stage 1: generating starting data for the generic extended

@@ -113,7 +113,6 @@ def main():
     settings = dict(
         ips=auto.IPS_PERIODIC_ORBIT,  # a cold start directly as a periodic orbit (see this module's own docstring)
         ndim=4,                    # four state variables: x, y, sn, cs
-        nicu=2,                    # continuing in two parameters throughout: the free one below, and the period
         npar=11,                   # the model has five own parameters, plus Auto-07p's own reserved PAR(11) for the period
         nmx=20,                    # matches the real demo's own c.ffn.1
         ntst=20, ncol=4, iad=3,    # mesh: 20 intervals, 4 collocation points each, re-adapted every 3 steps

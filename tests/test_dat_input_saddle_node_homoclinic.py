@@ -79,7 +79,7 @@ def _mtn_settings():
     # module's own docstring for why)
     return dict(
         ips=auto.IPS_HOMCONT,
-        ndim=2, nicu=4, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ndim=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=30,
         ntst=100, ncol=4, iad=1,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=10, itnw=7, nwtn=3, jac=0,

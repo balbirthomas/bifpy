@@ -78,7 +78,6 @@ def main():
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=2,                    # two state variables: x and y
-        nicu=1,                    # continuing in one parameter for now: a
         npar=3,                    # the model has three parameters: a, b, c
         nmx=100,                   # stop after at most 100 computed points
         ntst=20, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
@@ -111,7 +110,6 @@ def main():
     print("Branch-switching onto the periodic orbits (spikes) bifurcating from it...")
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2   # a and the period are now both free
     periodic_orbit_settings["nmx"] = 500
     periodic_orbit_settings["ds"] = 0.05
     orbits = auto.restart(
@@ -130,7 +128,6 @@ def main():
     # --- Continue the same Hopf bifurcation as a locus in (a, c) -----
     print("Restarting from the same Hopf point, with a and c free, to trace its own locus...")
     locus_settings = dict(equilibrium_settings)
-    locus_settings["nicu"] = 2  # a and c are now both free
     locus_settings["nmx"] = 200
 
     for ds, direction in [(0.01, "increasing c"), (-0.01, "decreasing c")]:

@@ -37,7 +37,7 @@ def _sqrt_branch_stpnt(state, parameters, normalized_time):
 def _sqrt_branch_settings():
     return dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=1, nmx=100,
+        ndim=1, npar=1, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
         ds=0.2, dsmin=0.001, dsmax=0.5,
@@ -130,7 +130,7 @@ def test_named_thu_reweights_a_fast_state_variable():
 
     settings = dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=2, nicu=1, npar=1, nmx=50,
+        ndim=2, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=1e-6, dsmax=0.5,
@@ -199,7 +199,7 @@ def test_named_icu_resolves_analytic_jacobian_scatter_columns_correctly():
     def settings(jac_flag):
         return dict(
             ips=auto.IPS_EQUILIBRIUM,
-            ndim=2, nicu=1, npar=5, nmx=200,
+            ndim=2, npar=5, nmx=200,
             ntst=20, ncol=4, iad=3,
             ilp=1, isp=1, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=jac_flag,
             ds=0.1, dsmin=0.01, dsmax=3.0,
@@ -244,7 +244,7 @@ def test_named_icu_restart_traces_the_cusp_fold_locus():
     def default_settings():
         return dict(
             ips=auto.IPS_ALGEBRAIC_SYSTEM,
-            ndim=1, nicu=1, npar=2, nmx=100,
+            ndim=1, npar=2, nmx=100,
             ntst=20, ncol=4, iad=3,
             ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
             ds=0.1, dsmin=0.001, dsmax=0.5,
@@ -261,7 +261,7 @@ def test_named_icu_restart_traces_the_cusp_fold_locus():
     fold = next(point for point in result.branches[0].points if point.point_type == auto.PointType.FOLD)
     assert math.isclose(fold.parameters[0], predicted_fold_mu(1.0), rel_tol=1e-6)
 
-    restart_settings = dict(settings, nicu=2, rl0=-100.0, rl1=100.0)
+    restart_settings = dict(settings, rl0=-100.0, rl1=100.0)
     locus = auto.restart(
         func, restart_settings, icu=["mu", "lam"], restart_point=fold, parnames=parnames,
     )
@@ -298,7 +298,7 @@ def test_period_special_case_needs_no_parnames_entry():
     def default_settings():
         return dict(
             ips=auto.IPS_PERIODIC_ORBIT,
-            ndim=2, nicu=2, npar=1, nmx=30,
+            ndim=2, npar=1, nmx=30,
             ntst=ntst, ncol=4, iad=3,
             ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
             ds=0.1, dsmin=0.001, dsmax=0.5,

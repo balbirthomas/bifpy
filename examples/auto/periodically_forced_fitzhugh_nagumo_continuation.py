@@ -123,7 +123,6 @@ def main():
     settings = dict(
         ips=auto.IPS_PERIODIC_ORBIT,  # continuing periodic orbits
         ndim=4,                    # four state variables: v, w, x, y
-        nicu=2,                    # continuing in two parameters for now: r and the period
         npar=6,                    # the model has six parameters: a, b, r, eps, beta, d
         nmx=10,                    # stop after at most 10 computed points
         ntst=20, ncol=4, iad=3,    # mesh discretization settings

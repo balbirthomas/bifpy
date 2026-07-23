@@ -11,9 +11,7 @@ A branch-point locus is not supported here: Auto-07p's own real
 dispatch (auto/src/parabolic.f90's AUTOPE, CASE(11)) never supports
 one for this problem type - its own ITP branches only recognize FOLD
 (ITP==2/7) and Hopf/Neimark-Sacker (ITP==3/8) loci, no branch-point
-case. settings["nicu"] must also match icu's own actual length for
-the restart call, same as every other problem type - easy to get
-wrong, and worth checking first if a restart here fails unexpectedly.
+case.
 
 IPS_PARABOLIC_WAVES dispatches through the same AUTOAE/AUTODS-family
 machinery equilibria and maps use (see
@@ -59,10 +57,10 @@ def _saddle_node_reaction_stpnt(state, parameters, normalized_time):
     state[1] = 0.0
 
 
-def _settings(nmx, nicu):
+def _settings(nmx):
     return dict(
         ips=auto.IPS_PARABOLIC_WAVES,
-        ndim=1, nicu=nicu, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ndim=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=nmx,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -75,7 +73,7 @@ def _settings(nmx, nicu):
 
 def _find_fold():
     result = auto.run(
-        _saddle_node_reaction_func, _saddle_node_reaction_stpnt, _settings(nmx=30, nicu=1),
+        _saddle_node_reaction_func, _saddle_node_reaction_stpnt, _settings(nmx=30),
         icu=[1],
     )
     return next(p for p in result.branches[0].points if p.point_type == auto.PointType.FOLD)
@@ -89,7 +87,7 @@ def test_fold_is_found_at_the_exact_closed_form_value():
 def test_fold_locus_stays_exactly_at_r_equals_zero_as_wave_speed_varies():
     fold = _find_fold()
     locus = auto.restart(
-        _saddle_node_reaction_func, _settings(nmx=20, nicu=2),
+        _saddle_node_reaction_func, _settings(nmx=20),
         icu=[1, auto.WAVE_SPEED_INDEX], restart_point=fold, isw=2,
     )
     points = locus.branches[0].points

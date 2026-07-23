@@ -54,7 +54,7 @@ def _hopf_normal_form_stpnt(state, parameters, normalized_time):
 def _hopf_normal_form_settings(iid):
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=2, nicu=1, npar=1, nmx=20,
+        ndim=2, npar=1, nmx=20,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.3,
@@ -123,7 +123,7 @@ def _circle_stpnt(state, parameters, normalized_time):
 def test_floquet_multipliers_populated_for_every_point():
     settings = dict(
         ips=auto.IPS_PERIODIC_ORBIT,
-        ndim=2, nicu=2, npar=1, nmx=10,
+        ndim=2, npar=1, nmx=10,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,

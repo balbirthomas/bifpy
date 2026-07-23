@@ -83,7 +83,7 @@ def _expected_eigenvalues(r):
 def _settings():
     return dict(
         ips=auto.IPS_PARABOLIC_WAVES,
-        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ndim=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=30,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,

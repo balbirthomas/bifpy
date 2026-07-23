@@ -189,7 +189,7 @@ def main():
     )
 
     print("Run 1: continuing the periodic orbit in p1...")
-    settings_1 = dict(base, nicu=2, isp=2, nmx=50, ds=0.01, dsmax=0.1)
+    settings_1 = dict(base, isp=2, nmx=50, ds=0.01, dsmax=0.1)
     result_1 = auto.run(
         limit_cycle_normal_form, starting_point, settings_1,
         icu=[1, auto.PERIOD_INDEX], jac=make_jac([1, auto.PERIOD_INDEX]),
@@ -221,7 +221,7 @@ def main():
             [("p1", 0), ("p2", 1), ("p3", 2), ("period", 3)]
 
         print(f"\nRun {isw}: continuing the branch point's own locus (ISW={isw}, {label})...")
-        settings_locus = dict(base, nicu=len(icu), isp=1, nmx=20, ds=1e-4, dsmax=0.1)
+        settings_locus = dict(base(icu), isp=1, nmx=20, ds=1e-4, dsmax=0.1)
         starting_data = auto.restart(
             limit_cycle_normal_form, settings_locus, icu=icu, jac=make_jac(icu),
             restart_point=branch_point, isw=isw, uzstop={1: 0.0},

@@ -210,7 +210,7 @@ def main():
 
     # --- Run 1: fixed point solution branch for beta (alpha=2) -----
     print("Run 1: continuing in beta (alpha fixed at 2)...")
-    settings_1 = dict(base, nicu=1, ilp=1, ds=0.02, rl0=-3.0, rl1=3.0)
+    settings_1 = dict(base, ilp=1, ds=0.02, rl0=-3.0, rl1=3.0)
     run_1 = auto.run(
         henon_map, starting_point, settings_1, icu=["beta"], uzstop=UZSTOP,
         parnames=PARNAMES, unames=UNAMES,
@@ -227,7 +227,7 @@ def main():
 
     # --- Run 2: the torus (Neimark-Sacker) locus in two parameters --
     print("Run 2: restarting from the torus point, alpha and beta both free...")
-    settings_2 = dict(base, nicu=2, ilp=0, rl0=-2.0, rl1=4.0)
+    settings_2 = dict(base, ilp=0, rl0=-2.0, rl1=4.0)
     torus_locus = run_locus_both_directions(
         henon_map, settings_2, icu=["alpha", "beta"], restart_point=torus_1, ds=0.01,
     )
@@ -239,7 +239,7 @@ def main():
 
     # --- Run 3: the period-doubling locus in two parameters --------
     print("Run 3: restarting from the period-doubling point, alpha and beta both free...")
-    settings_3 = dict(base, nicu=2, ilp=0, rl0=-2.0, rl1=4.0)
+    settings_3 = dict(base, ilp=0, rl0=-2.0, rl1=4.0)
     pd_locus = run_locus_both_directions(
         henon_map, settings_3, icu=["alpha", "beta"], restart_point=period_doubling_1, ds=0.01,
     )
@@ -252,7 +252,7 @@ def main():
 
     # --- Run 4: fixed point solution branch for alpha (beta=0) ------
     print("Run 4: a fresh cold start, continuing in alpha instead (beta fixed at 0)...")
-    settings_4 = dict(base, nicu=1, ilp=1, ds=-0.02, rl0=-2.0, rl1=4.0)
+    settings_4 = dict(base, ilp=1, ds=-0.02, rl0=-2.0, rl1=4.0)
     run_4 = auto.run(
         henon_map, starting_point, settings_4, icu=["alpha"], uzstop=UZSTOP,
         parnames=PARNAMES, unames=UNAMES,
@@ -268,7 +268,7 @@ def main():
 
     # --- Run 5: the fold locus in two parameters --------------------
     print("Run 5: restarting from the fold point, alpha and beta both free...")
-    settings_5 = dict(base, nicu=2, ilp=0, rl0=-2.0, rl1=4.0)
+    settings_5 = dict(base, ilp=0, rl0=-2.0, rl1=4.0)
     fold_locus = run_locus_both_directions(
         henon_map, settings_5, icu=["alpha", "beta"], restart_point=fold_4, ds=0.01,
     )

@@ -94,7 +94,7 @@ def _bautin_objective(state, parameters):
 def _bautin_periodic_orbit_settings():
     return dict(
         ips=auto.IPS_PERIODIC_ORBIT,
-        ndim=2, nicu=2, npar=3, nmx=100,
+        ndim=2, npar=3, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=-0.05, dsmin=0.001, dsmax=0.2,
@@ -126,7 +126,6 @@ def test_optimization_of_periodic_solutions_locates_the_known_extremum():
     optimization_settings = dict(periodic_orbit_settings)
     optimization_settings["ips"] = auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
     optimization_settings["npar"] = 31
-    optimization_settings["nicu"] = 5
     # the extended (doubled-state) optimality system is substantially
     # more expensive per step than a plain periodic-orbit continuation
     # - nmx is tightened here (the family only needs to be traced far

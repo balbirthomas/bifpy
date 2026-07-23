@@ -79,7 +79,6 @@ def main():
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=3,                    # three state variables: u1, u2, u3
-        nicu=1,                    # continuing in one parameter for now: d
         npar=5,                    # the model has five parameters: d, alpha, beta, b, s
         nmx=130,                   # stop after at most 130 computed points
         ntst=15, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
@@ -113,7 +112,6 @@ def main():
     print("\nRun 2: branch-switching onto the periodic orbits bifurcating from each Hopf point in turn...")
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2
     periodic_orbit_settings["ntst"] = 25
     periodic_orbit_settings["nmx"] = 200
 

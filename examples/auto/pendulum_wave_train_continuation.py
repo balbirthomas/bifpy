@@ -104,7 +104,6 @@ def main():
     settings = dict(
         ips=auto.IPS_PARABOLIC_WAVE_TRAIN,  # continuing a periodic wave train
         ndim=1,                    # one state variable: u
-        nicu=2,                    # continuing in two parameters: the growth rate and the wavelength
         npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,  # must fit the diffusion coefficient's own slot
         nbc=0, nint=0,             # Auto-07p works these out itself for this problem type
         nmx=3,                     # this example only converges the starting wave train

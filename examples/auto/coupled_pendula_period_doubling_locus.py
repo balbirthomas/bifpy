@@ -148,7 +148,7 @@ def main():
     )
 
     print("Run 1: a large-amplitude in-phase rotation starting from pen.dat's own numerical data...")
-    settings_1 = dict(base, nicu=2, ntst=15, isp=2, nmx=200, dsmin=0.01, dsmax=0.1, ds=-0.1)
+    settings_1 = dict(base, ntst=15, isp=2, nmx=200, dsmin=0.01, dsmax=0.1, ds=-0.1)
     result_1 = auto.run(
         coupled_pendula, starting_point, settings_1, icu=[3, auto.PERIOD_INDEX],
         uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, dat=PEN_DAT_PATH,
@@ -161,7 +161,7 @@ def main():
     print(f"  -> period-doubling found at RI = {pd_1.parameters[0]:.6f}\n")
 
     print("Run 2: branch-switching (ISW=-1) onto the out-of-phase family...")
-    settings_2 = dict(base, nicu=2, ntst=30, isp=2, nmx=200, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    settings_2 = dict(base, ntst=30, isp=2, nmx=200, dsmin=0.01, dsmax=0.5, ds=-0.1)
     result_2 = auto.restart(
         coupled_pendula, settings_2, icu=[3, auto.PERIOD_INDEX], restart_point=pd_1,
         isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
@@ -171,7 +171,7 @@ def main():
     bp_1, bp_2 = branch_points[0], branch_points[1]
     print()
 
-    settings_34 = dict(base, nicu=2, ntst=30, isp=1, nmx=200, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    settings_34 = dict(base, ntst=30, isp=1, nmx=200, dsmin=0.01, dsmax=0.5, ds=-0.1)
     print("Run 3: branch-switching (ISW=-1) onto a secondary branch from the first branch point...")
     result_3 = auto.restart(
         coupled_pendula, settings_34, icu=[3, auto.PERIOD_INDEX], restart_point=bp_1,
@@ -187,7 +187,7 @@ def main():
     print_points(result_4.branches[0].points, ri_period_columns)
 
     print("\nRun 5: returning to run 1's own period-doubling point, starting its own two-parameter locus...")
-    settings_56 = dict(base, nicu=3, ntst=15, isp=1, nmx=50, dsmin=0.01, dsmax=0.5, ds=0.1)
+    settings_56 = dict(base, ntst=15, isp=1, nmx=50, dsmin=0.01, dsmax=0.5, ds=0.1)
     result_5 = auto.restart(
         coupled_pendula, settings_56, icu=[2, 3, auto.PERIOD_INDEX], restart_point=pd_1,
         isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,

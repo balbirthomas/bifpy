@@ -41,10 +41,9 @@ restart's own settings["npar"] must be at least as large as the
 restart_point's own all_parameters length (36 here, since IEQUIB=2's
 own UZR reached PAR(36)) - Auto-07p's own restart-file reader requires
 the target run's own NPAR to accommodate every parameter slot the
-original run's restart record actually wrote, the same general
-"widen npar/nicu to fit the extended system" pattern already
-established elsewhere in this project (e.g. IFIXED's own nicu
-widening).
+original run's restart record actually wrote, the same "widen npar to
+fit the extended system" pattern already established elsewhere in
+this project.
 """
 
 import math
@@ -79,7 +78,7 @@ def _mtn_stpnt(state, parameters, normalized_time):
 def _mtn_settings():
     return dict(
         ips=auto.IPS_HOMCONT,
-        ndim=2, nicu=4, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ndim=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=30,
         ntst=100, ncol=4, iad=1,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=10, itnw=7, nwtn=3, jac=0,

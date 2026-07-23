@@ -53,7 +53,7 @@ def _stpnt(state, parameters, normalized_time):
 def _settings(nmx=100):
     return dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=1, nmx=nmx,
+        ndim=1, npar=1, nmx=nmx,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
         ds=0.2, dsmin=0.001, dsmax=0.5,

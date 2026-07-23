@@ -75,7 +75,6 @@ def main():
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=2,                    # two state variables: u1, u2
-        nicu=1,                    # continuing in one parameter: p
         npar=1,                    # the model has one parameter: p
         nmx=50,                    # stop after at most 50 computed points
         ntst=50, ncol=4, iad=3,    # mesh: 50 intervals, 4 collocation points each, re-adapted every 3 steps
@@ -109,7 +108,6 @@ def main():
     print("Run 2: branch-switching onto the bifurcating periodic orbits, towards a homoclinic orbit...")
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2
     periodic_orbit_settings["ntst"] = 110
     periodic_orbit_settings["nmx"] = 100
     periodic_orbit_settings["itnw"] = 7

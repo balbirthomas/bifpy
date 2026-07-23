@@ -158,11 +158,10 @@ def make_icnd_jac(icu):
     return icnd_jac
 
 
-def settings(nicu):
+def settings():
     return dict(
         ips=auto.IPS_GENERAL_BVP,  # continuing solutions of a general two-point boundary value problem
         ndim=2,                    # two state variables: u1, u2
-        nicu=nicu,                 # 1 for the first run (p1 alone), 2 once p2 also becomes free
         npar=3,                    # the model has three parameters: p1, p2, p3
         nbc=1,                     # one (non-separated) boundary condition
         nint=1,                    # one integral constraint
@@ -188,7 +187,7 @@ def main():
     icu1 = [1]
     print("Run 1: continuing in p1 alone to find a fold...")
     result = auto.run(
-        bratu_periodic, starting_point, settings(nicu=1), icu=icu1,
+        bratu_periodic, starting_point, settings(), icu=icu1,
         bcnd=boundary_conditions, icnd=integral_constraint,
         jac=make_jac(icu1), bcnd_jac=make_bcnd_jac(icu1), icnd_jac=make_icnd_jac(icu1),
         uzr={1: [1.0, 3.0]}, thl=THL,
@@ -200,7 +199,7 @@ def main():
     print(f"Found a fold at p1 = {fold.parameters[0]:.6f}\n")
 
     icu2 = [1, 2]
-    settings_2 = settings(nicu=2)
+    settings_2 = settings()
     print("Run 2: restarting from the fold with p2 also freed (generating starting data)...")
     generated = auto.restart(
         bratu_periodic, settings_2, icu=icu2, restart_point=fold,

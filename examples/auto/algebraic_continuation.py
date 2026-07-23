@@ -62,7 +62,6 @@ def main():
     settings = dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,  # continuing solutions of an algebraic equation
         ndim=1,                    # one state variable: u
-        nicu=1,                    # continuing in one parameter: p
         npar=1,                    # the model has one parameter: p
         nmx=100,                   # stop after at most 100 computed points
         ntst=20, ncol=4, iad=3,    # unused for an algebraic system; Auto-07p's own defaults

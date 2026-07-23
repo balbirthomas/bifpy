@@ -44,7 +44,7 @@ def test_thu_reweights_a_fast_state_variable():
 
     settings = dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=2, nicu=1, npar=1, nmx=50,
+        ndim=2, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=1e-6, dsmax=0.5,
@@ -89,7 +89,7 @@ def test_thl_reweights_a_large_magnitude_parameter():
 
     settings = dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=1, nmx=50,
+        ndim=1, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=1e-6, dsmax=0.5,

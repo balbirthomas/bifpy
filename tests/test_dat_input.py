@@ -92,7 +92,7 @@ def _saddle_homoclinic_stpnt_parameters_only(state, parameters, normalized_time)
 def _saddle_homoclinic_settings(ntst=80):
     return dict(
         ips=auto.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ndim=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=1,
         ntst=ntst, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,

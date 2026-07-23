@@ -94,7 +94,6 @@ def main():
     settings = dict(
         ips=auto.IPS_GENERAL_BVP,  # continuing solutions of a general boundary value problem
         ndim=2,                    # two state variables: u and v = u'
-        nicu=1,                    # continuing in one parameter: lambda
         npar=1,                    # the model has one parameter: lambda
         nbc=2,                     # two boundary conditions: u(0) = 0 and u(1) = 0
         nint=0,                    # no integral constraints

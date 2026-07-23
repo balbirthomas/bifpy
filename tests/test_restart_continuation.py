@@ -101,7 +101,7 @@ def _stpnt(state, parameters, normalized_time):
 def _default_settings():
     return dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=2, nmx=100,
+        ndim=1, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,
@@ -129,7 +129,6 @@ def test_restart_traces_the_cusp_fold_locus():
     assert fold.all_parameters == (fold.parameters[0], 1.0)
 
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
     locus = auto.restart(
@@ -192,7 +191,7 @@ def _brusselator_stpnt(state, parameters, normalized_time):
 def _brusselator_settings():
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=2, nicu=1, npar=2, nmx=100,
+        ndim=2, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.3,
@@ -230,7 +229,6 @@ def test_restart_traces_the_brusselator_hopf_locus():
     assert math.isclose(reported_period, predicted_period, rel_tol=1e-5)
 
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["rl0"] = 0.1
     restart_settings["rl1"] = 5.0
     # icu's first entry is still b (icu[0] must be the parameter the
@@ -286,7 +284,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
 def _bautin_settings():
     return dict(
         ips=auto.IPS_PERIODIC_ORBIT,
-        ndim=2, nicu=2, npar=3, nmx=100,
+        ndim=2, npar=3, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=-0.05, dsmin=0.001, dsmax=0.2,
@@ -317,7 +315,6 @@ def test_restart_traces_the_bautin_fold_of_orbits_locus():
     assert fold.all_parameters is not None
 
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 3
     restart_settings["rl0"] = -100.0
     restart_settings["rl1"] = 100.0
     icu2 = [1, 2, auto.PERIOD_INDEX]
@@ -386,7 +383,7 @@ def _hopf_normal_form_stpnt(state, parameters, normalized_time):
 def _hopf_normal_form_equilibrium_settings():
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=2, nicu=1, npar=1, nmx=50,
+        ndim=2, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.3,
@@ -416,7 +413,6 @@ def test_restart_switches_from_hopf_point_to_periodic_orbits():
 
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2
     periodic_orbit_settings["rl0"] = -1.0
     periodic_orbit_settings["rl1"] = 1.0
     icu = [1, auto.PERIOD_INDEX]
@@ -517,7 +513,7 @@ def test_restart_widens_npar_to_match_the_restart_points_own_original_npar():
     period always free alongside it via auto.PERIOD_INDEX.
     """
     settings = _coupled_pendula_settings()
-    settings_1 = dict(settings, nicu=2, ntst=15, isp=2, dsmin=0.01, dsmax=0.1, ds=-0.1)
+    settings_1 = dict(settings, ntst=15, isp=2, dsmin=0.01, dsmax=0.1, ds=-0.1)
     result_1 = auto.run(
         _coupled_pendula_func, _coupled_pendula_stpnt, settings_1,
         icu=[3, auto.PERIOD_INDEX], uzstop={auto.PERIOD_INDEX: 30.0},
@@ -529,7 +525,7 @@ def test_restart_widens_npar_to_match_the_restart_points_own_original_npar():
     )
     assert math.isclose(period_doubling.parameters[0], 0.179163, rel_tol=1e-5)
 
-    settings_2 = dict(settings, nicu=2, ntst=30, isp=2, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    settings_2 = dict(settings, ntst=30, isp=2, dsmin=0.01, dsmax=0.5, ds=-0.1)
     result_2 = auto.restart(
         _coupled_pendula_func, settings_2, icu=[3, auto.PERIOD_INDEX],
         restart_point=period_doubling, isw=-1,
@@ -543,7 +539,7 @@ def test_restart_widens_npar_to_match_the_restart_points_own_original_npar():
     # This restart is the one that raised AutoError ("NPAR should be at
     # least 12") before the fix - settings_3's own npar=11 matches the
     # real demo's own c.pen.3 exactly, not widened by hand here.
-    settings_3 = dict(settings, nicu=2, ntst=30, isp=1, dsmin=0.01, dsmax=0.5, ds=-0.1)
+    settings_3 = dict(settings, ntst=30, isp=1, dsmin=0.01, dsmax=0.5, ds=-0.1)
     assert settings_3["npar"] == 11
     result_3 = auto.restart(
         _coupled_pendula_func, settings_3, icu=[3, auto.PERIOD_INDEX],

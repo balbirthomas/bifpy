@@ -75,7 +75,7 @@ def _fold_flip_stpnt(state, parameters, normalized_time):
 def _map_settings(ndim, npar):
     return dict(
         ips=auto.IPS_MAP,
-        ndim=ndim, nicu=1, npar=npar, nmx=200,
+        ndim=ndim, npar=npar, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.0001, dsmax=0.02,
@@ -95,7 +95,6 @@ def test_fold_flip_point():
     # not depend on lam at all, since the two state components are
     # decoupled).
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = -0.01
     locus = auto.restart(_fold_flip_func, restart_settings, icu=[2, 3], restart_point=fold)
     branch = locus.branches[0]
@@ -139,7 +138,6 @@ def test_fold_torus_point():
     # fold_flip's own - see this module's own docstring: each locus's
     # own direction is chosen individually per model in this file).
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
     locus = auto.restart(_fold_torus_func, restart_settings, icu=[2, 3], restart_point=fold)
     branch = locus.branches[0]
@@ -178,7 +176,6 @@ def test_flip_torus_point():
     # continuing the flip locus with a positive ds moves s towards 1
     # (lam stays pinned at -1).
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
     locus = auto.restart(_flip_torus_func, restart_settings, icu=[1, 2], restart_point=pd)
     branch = locus.branches[0]
@@ -220,7 +217,6 @@ def test_torus_torus_point():
     # continuing the first block's torus locus with a positive ds
     # moves s2 towards 1 (s1 stays pinned near 1).
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.01
     locus = auto.restart(_torus_torus_func, restart_settings, icu=[1, 2], restart_point=torus)
     branch = locus.branches[0]
@@ -263,7 +259,6 @@ def test_strong_resonance_points():
     found = {}
     for ds in (0.01, -0.01):
         restart_settings = dict(settings)
-        restart_settings["nicu"] = 2
         restart_settings["ds"] = ds
         restart_settings["nmx"] = 400
         locus = auto.restart(_resonance_func, restart_settings, icu=[1, 2], restart_point=torus)

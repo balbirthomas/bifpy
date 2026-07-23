@@ -121,7 +121,7 @@ module bifpy_capi
   type, bind(c) :: bifpy_settings
      integer(c_int) :: ips       ! which kind of problem this is - one of the IPS_* parameters above
      integer(c_int) :: ndim      ! number of state variables
-     integer(c_int) :: nicu      ! number of entries in icu (below)
+     integer(c_int) :: nicu      ! number of entries in icu (below) - always len(icu) itself, set by bifpy's own Python layer (bifpy.auto._worker), never a caller-facing value; mirrors upstream main.f90's own "AP%NICP=SIZE(ICU)" exactly - real Auto-07p has no user-settable NICP AUTO-constant either
      integer(c_int) :: npar      ! number of problem parameters
      integer(c_int) :: nbc       ! number of boundary conditions (periodic orbits and general BVPs only; 0 otherwise)
      integer(c_int) :: nint      ! number of integral constraints (periodic orbits and general BVPs only; 0 otherwise)

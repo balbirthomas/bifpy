@@ -152,7 +152,7 @@ def main():
 
     # --- Run 1: sweep b, picking out four seed values via UZR --------
     print("Run 1: continuing the equilibrium in b (d, beta fixed)...")
-    settings_1 = dict(base, ndim=2, nicu=1, ntst=50, nmx=200, dsmax=0.2)
+    settings_1 = dict(base, ndim=2, ntst=50, nmx=200, dsmax=0.2)
     run_1 = auto.run(
         ab_reaction, starting_point, settings_1, icu=[2],
         uzr={2: SEED_B_VALUES}, uzstop={2: 18.0}, thl=THL,
@@ -168,7 +168,7 @@ def main():
 
     # --- Run 2: from each seed, continue in d, collecting every Hopf -
     print("Run 2: continuing the equilibrium in d from each seed in turn...")
-    settings_2 = dict(base, ndim=2, nicu=1, ntst=50, nmx=400, dsmax=0.05)
+    settings_2 = dict(base, ndim=2, ntst=50, nmx=400, dsmax=0.05)
     hopf_points = []
     for seed in seeds:
         run_2 = auto.restart(
@@ -183,7 +183,7 @@ def main():
 
     # --- Run 3: branch-switch onto the periodic orbits at every Hopf -
     print("Run 3: branch-switching onto the periodic orbits bifurcating from each Hopf point...")
-    settings_3 = dict(base, ndim=2, nicu=2, ntst=70, nmx=500, dsmax=0.5,
+    settings_3 = dict(base, ndim=2, ntst=70, nmx=500, dsmax=0.5,
                        ips=auto.IPS_PERIODIC_ORBIT, ilp=0, ds=0.01)
     for hopf in hopf_points:
         orbits = auto.restart(

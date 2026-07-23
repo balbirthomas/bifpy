@@ -121,7 +121,6 @@ def main():
     settings = dict(
         ips=auto.IPS_HOMCONT,      # continuing a homoclinic orbit
         ndim=2,                    # two state variables: q1 and q2
-        nicu=2,                    # continuing in two parameters: mu and the truncated orbit's own length
         npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,  # must fit the equilibrium's own 2 coordinates
         nbc=0, nint=0,             # Auto-07p works these out itself for a HomCont run - see setup_and_call_autoho
         nmx=1,                     # this example only converges one orbit, not a family

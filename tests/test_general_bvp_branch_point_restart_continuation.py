@@ -100,7 +100,7 @@ def _sspg_bcnd(state_at_left, state_at_right, parameters):
 def _sspg_settings(npar=2):
     return dict(
         ips=auto.IPS_GENERAL_BVP,
-        ndim=2, nicu=1, npar=npar, nbc=2, nint=0, nmx=100,
+        ndim=2, npar=npar, nbc=2, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=5, jac=0,
         ds=0.01, dsmin=1e-10, dsmax=0.1,
@@ -136,7 +136,6 @@ def test_restart_traces_the_branch_point_locus():
     )
 
     restart_settings = _sspg_settings(npar=40)
-    restart_settings["nicu"] = 2
     icu2 = [1, 2]
 
     # first call: only generates starting data for the locus (a short

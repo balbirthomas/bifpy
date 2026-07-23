@@ -108,7 +108,6 @@ def main():
     settings = dict(
         ips=auto.IPS_HOMCONT,      # continuing a homoclinic orbit
         ndim=2,                    # two state variables: q1 and q2
-        nicu=4,                    # continuing in four parameters: k, gf, and the two test functions
         npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,  # must fit the equilibrium's own 2 coordinates
         nbc=0, nint=0,             # Auto-07p works these out itself for a HomCont run
         nmx=30,                    # matches the real demo's own c.mtn.1

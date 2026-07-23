@@ -112,7 +112,7 @@ def fixed_zero_boundary(state_at_left, state_at_right, parameters):
 def settings(ips, nbc):
     return dict(
         ips=ips,
-        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ndim=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=nbc, nint=0, nmx=20,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,

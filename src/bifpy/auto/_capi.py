@@ -486,7 +486,7 @@ class BifpySettings(ctypes.Structure):
     _fields_ = [
         ("ips", ctypes.c_int),
         ("ndim", ctypes.c_int),
-        ("nicu", ctypes.c_int),
+        ("nicu", ctypes.c_int),  # always set from len(icu) by bifpy.auto._worker's own run/restart, never by a caller - see bifpy.auto._process._check_no_nicu
         ("npar", ctypes.c_int),
         ("nbc", ctypes.c_int),
         ("nint", ctypes.c_int),

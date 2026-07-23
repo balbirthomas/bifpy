@@ -71,7 +71,7 @@ def _fold_stpnt(state, parameters, normalized_time):
 def _fold_settings():
     return dict(
         ips=auto.IPS_MAP,
-        ndim=1, nicu=1, npar=2, nmx=200,
+        ndim=1, npar=2, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.0001, dsmax=0.02,
@@ -105,7 +105,6 @@ def test_restart_traces_the_map_fold_locus():
     assert fold.all_parameters is not None
 
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     icu2 = [2, 1]  # c (the original run's own parameter) first, then mu
     locus = auto.restart(
         _fold_func, restart_settings, icu=icu2, restart_point=fold,
@@ -155,7 +154,7 @@ def _torus_stpnt(state, parameters, normalized_time):
 def _torus_settings():
     return dict(
         ips=auto.IPS_MAP,
-        ndim=2, nicu=1, npar=2, nmx=200,
+        ndim=2, npar=2, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=0, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.0001, dsmax=0.02,
@@ -188,7 +187,6 @@ def test_restart_traces_the_map_torus_locus():
     assert torus.all_parameters is not None
 
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     icu2 = [1, 2]
     locus = auto.restart(
         _torus_func, restart_settings, icu=icu2, restart_point=torus,

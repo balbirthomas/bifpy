@@ -77,7 +77,6 @@ def main():
     settings = dict(
         ips=auto.IPS_OPTIMIZATION,  # continuing the extrema of an objective function
         ndim=1,                    # one state variable: x1
-        nicu=2,                    # continuing in two parameters: the objective's own value and p
         npar=auto.OBJECTIVE_FUNCTION_INDEX,  # must be at least 10 - see that constant's own docstring
         nbc=0, nint=0,             # unused for this problem type
         nmx=100,                   # stop after at most 100 computed points

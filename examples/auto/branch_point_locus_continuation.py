@@ -114,7 +114,6 @@ def main():
     settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # matches the real demo's own IPS=1, even though this model has no real dynamics (see cusp_fold_locus_continuation.py's own docstring for the same convention)
         ndim=1,                    # one state variable: u1
-        nicu=1,                    # continuing in one parameter for now: p1 (nicu grows in later runs)
         npar=3,                    # the model has three parameters: p1, p2, p3
         nmx=50,                    # stop after at most 50 computed points (per branch)
         ntst=0, ncol=0, iad=0,     # unused for this model - matches the real demo's own c.apbp exactly
@@ -146,7 +145,7 @@ def main():
     print(f"\nBranch point found at p1 = p2 = u1 = {branch_point.state[0]:.6f}\n")
 
     print("Run 2: continuing the branch point's own locus (ISW=2, non-generic, p1 and p2 free)...")
-    locus_settings = dict(settings, nicu=2)
+    locus_settings = dict(settings)
     for direction, ds in (("forward", 0.01), ("backward", -0.01)):
         locus_settings["ds"] = ds
         locus = auto.restart(
@@ -157,7 +156,7 @@ def main():
         print_points(locus.branches[0].points)
 
     print("\nRun 3: continuing the same locus again (ISW=3, generic, p1, p2 and p3 all free)...")
-    generic_settings = dict(settings, nicu=3)
+    generic_settings = dict(settings)
     for direction, ds in (("forward", 0.01), ("backward", -0.01)):
         generic_settings["ds"] = ds
         locus = auto.restart(

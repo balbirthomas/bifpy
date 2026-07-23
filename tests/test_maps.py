@@ -59,7 +59,7 @@ def _logistic_map_stpnt(state, parameters, normalized_time):
 def _logistic_map_settings(iid=2):
     return dict(
         ips=auto.IPS_MAP,
-        ndim=1, nicu=1, npar=1, nmx=200,
+        ndim=1, npar=1, nmx=200,
         ntst=10, ncol=4, iad=3,
         ilp=0, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.02, dsmin=0.001, dsmax=0.05,

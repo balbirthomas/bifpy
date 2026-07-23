@@ -77,7 +77,7 @@ def _sine_reaction_stpnt(state, parameters, normalized_time):
 def _settings():
     return dict(
         ips=auto.IPS_PARABOLIC_WAVE_TRAIN,
-        ndim=1, nicu=2, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ndim=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=3,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,

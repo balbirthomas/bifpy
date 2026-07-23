@@ -111,7 +111,6 @@ def main():
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=3,                    # three state variables: u1, u2, u3
-        nicu=1,                    # continuing in one parameter for now: p1
         npar=9,                    # the model has six own parameters, plus PAR(9) for the pvls-computed norm
         nmx=200,                   # stop after at most 200 computed points
         ntst=20, ncol=4, iad=3,    # matching the real demo's own c.pp3
@@ -149,7 +148,6 @@ def main():
     print("Run 2: branch-switching onto the periodic orbits bifurcating from HB1...")
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2
     periodic_orbit_settings["ilp"] = 0
     periodic_orbit_settings["nmx"] = 50
     periodic_orbit_settings["ds"] = 0.1

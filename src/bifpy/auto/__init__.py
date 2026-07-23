@@ -47,7 +47,7 @@ Example: continuing the algebraic equation f(u, p) = u**2 - p = 0 in p,
 
     settings = dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=1, nmx=100,
+        ndim=1, npar=1, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,

@@ -102,7 +102,7 @@ def _cusp_stpnt(state, parameters, normalized_time):
 def _cusp_settings():
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=1, nicu=1, npar=2, nmx=100,
+        ndim=1, npar=2, nmx=100,
         ntst=5, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.005, dsmax=0.1,
@@ -121,7 +121,6 @@ def test_cusp_point():
     # 0, where the two folds (mu = +/- predicted) meet - see this
     # module's own docstring.
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = -0.01
     locus = auto.restart(_cusp_func, restart_settings, icu=[1, 2], restart_point=fold)
     branch = locus.branches[0]
@@ -153,7 +152,7 @@ def _bautin_stpnt(state, parameters, normalized_time):
 def _bautin_settings():
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=2, nicu=1, npar=2, nmx=100,
+        ndim=2, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.05, dsmin=0.001, dsmax=0.2,
@@ -171,7 +170,6 @@ def test_generalized_hopf_point():
     # continuing the Hopf locus with a negative ds moves a towards 0,
     # where the criticality of the Hopf bifurcation flips.
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = -0.05
     restart_settings["dsmax"] = 0.05
     restart_settings["dsmin"] = 0.0005
@@ -207,7 +205,7 @@ def _fold_hopf_stpnt(state, parameters, normalized_time):
 def _fold_hopf_settings():
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=3, nicu=1, npar=2, nmx=100,
+        ndim=3, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.05, dsmin=0.001, dsmax=0.2,
@@ -225,7 +223,6 @@ def test_zero_hopf_point():
     # continuing the fold locus with a positive ds moves mu towards 0,
     # where the (x, y) pair's own Hopf condition also becomes true.
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.05
     restart_settings["dsmax"] = 0.05
     restart_settings["dsmin"] = 0.0005
@@ -262,7 +259,7 @@ def _bt_stpnt(state, parameters, normalized_time):
 def _bt_settings():
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=2, nicu=1, npar=2, nmx=100,
+        ndim=2, npar=2, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.0001, dsmax=0.05,
@@ -285,7 +282,6 @@ def test_bogdanov_takens_point():
     # along the way here - only the actual BOGDANOV_TAKENS point
     # matters below.
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     restart_settings["ds"] = 0.02
     restart_settings["dsmax"] = 0.02
     restart_settings["dsmin"] = 0.0002

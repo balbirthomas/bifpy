@@ -97,7 +97,7 @@ def _kpr_settings():
     """
     return dict(
         ips=auto.IPS_HOMCONT,
-        ndim=_NDIM, nicu=2, npar=15,
+        ndim=_NDIM, npar=15,
         nbc=0, nint=0, nmx=35,
         ntst=15, ncol=4, iad=1,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=10, itnw=7, nwtn=3, jac=0,

@@ -39,7 +39,7 @@ def _stpnt(state, parameters, normalized_time):
 def _default_settings():
     return dict(
         ips=_capi.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=1, nmx=50,
+        ndim=1, npar=1, nmx=50,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,

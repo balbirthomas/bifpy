@@ -81,7 +81,7 @@ def _circle_bvp_icnd(state, state_at_previous_step, tangent, tangent_at_previous
 def _circle_bvp_settings():
     return dict(
         ips=auto.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
-        ndim=2, nicu=2, npar=auto.PERIOD_INDEX, nbc=2, nint=1, nmx=30,
+        ndim=2, npar=auto.PERIOD_INDEX, nbc=2, nint=1, nmx=30,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.05, dsmin=0.001, dsmax=0.2,

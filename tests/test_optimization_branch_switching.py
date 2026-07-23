@@ -97,7 +97,7 @@ def _ops_stpnt_equilibrium(state, parameters, normalized_time):
 def _equilibrium_settings():
     return dict(
         ips=auto.IPS_EQUILIBRIUM,
-        ndim=3, nicu=1, npar=4, nbc=0, nint=0, nmx=25,
+        ndim=3, npar=4, nbc=0, nint=0, nmx=25,
         ntst=15, ncol=4, iad=3,
         ilp=1, isp=1, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.001, dsmax=0.5,
@@ -110,7 +110,7 @@ def _equilibrium_settings():
 def _periodic_settings():
     return dict(
         ips=auto.IPS_PERIODIC_ORBIT,
-        ndim=3, nicu=2, npar=4, nbc=0, nint=0, nmx=150,
+        ndim=3, npar=4, nbc=0, nint=0, nmx=150,
         ntst=15, ncol=4, iad=3,
         ilp=1, isp=1, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.001, dsmax=0.5,
@@ -129,7 +129,7 @@ def _fopt(state, parameters):
 def _optimization_settings():
     return dict(
         ips=auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
-        ndim=3, nicu=7, npar=31, nbc=0, nint=0, nmx=25,
+        ndim=3, npar=31, nbc=0, nint=0, nmx=25,
         ntst=15, ncol=4, iad=3,
         ilp=0, isp=2, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
         ds=-0.05, dsmin=0.001, dsmax=0.5,

@@ -75,7 +75,6 @@ def main():
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=2,                    # two state variables: x and y
-        nicu=1,                    # continuing in one parameter: p
         npar=1,                    # the model has one parameter: p
         nmx=50,                    # stop after at most 50 computed points
         ntst=20, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
@@ -106,7 +105,6 @@ def main():
     print("Branch-switching onto the periodic orbits bifurcating from it...")
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2  # p and the period are now both free
     icu = [1, auto.PERIOD_INDEX]
     orbits = auto.restart(
         equation, periodic_orbit_settings, icu=icu,

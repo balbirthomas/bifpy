@@ -107,7 +107,6 @@ def main():
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=3,                    # three state variables: u1, u2, u3
-        nicu=1,                    # continuing in one parameter for now: p1
         npar=6,                    # the model has six parameters: p1 through p6
         nmx=200,                   # stop after at most 200 computed points
         ntst=10, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
@@ -144,7 +143,6 @@ def main():
     print("Run 2: branch-switching onto the periodic orbits bifurcating from HB2...")
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2
     periodic_orbit_settings["ilp"] = 0
     periodic_orbit_settings["nmx"] = 15
     periodic_orbit_settings["ds"] = 0.1
@@ -164,7 +162,6 @@ def main():
     # --- Run 3: continue HB2 as a locus in (p1, p4) ------------------
     print("\nRun 3: restarting from HB2, continuing it as a locus in (p1, p4)...")
     locus_settings = dict(equilibrium_settings)
-    locus_settings["nicu"] = 2
     locus_settings["ilp"] = 0
     locus_settings["nmx"] = 100
     locus_settings["rl1"] = 0.58

@@ -96,7 +96,6 @@ def main():
     settings = dict(
         ips=auto.IPS_PERIODIC_ORBIT,  # continuing periodic orbits
         ndim=2,                    # two state variables: x and y
-        nicu=2,                    # continuing in two parameters for now: mu and the period
         npar=3,                    # the model has three parameters: mu, a and omega
         nmx=100,                   # stop after at most 100 computed points
         ntst=20, ncol=4, iad=3,    # mesh discretization settings
@@ -126,7 +125,6 @@ def main():
     print(f"Found a fold of periodic orbits at mu = {fold.parameters[0]:.6f}\n")
 
     locus_settings = dict(settings)
-    locus_settings["nicu"] = 3        # now continuing in three: mu, a and the period
     locus_settings["rl0"] = -100.0    # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 100.0     # (mu, still icu[0]) for these restart runs
     icu2 = [1, 2, auto.PERIOD_INDEX]

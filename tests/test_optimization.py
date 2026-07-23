@@ -54,7 +54,7 @@ def _sphere_constraint_fopt(state, parameters):
 def _sphere_constraint_settings():
     return dict(
         ips=auto.IPS_OPTIMIZATION,
-        ndim=1, nicu=2, npar=auto.OBJECTIVE_FUNCTION_INDEX,
+        ndim=1, npar=auto.OBJECTIVE_FUNCTION_INDEX,
         nbc=0, nint=0, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=1, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,

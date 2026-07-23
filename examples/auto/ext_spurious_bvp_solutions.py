@@ -94,7 +94,6 @@ def main():
     settings = dict(
         ips=auto.IPS_GENERAL_BVP,  # continuing solutions of a general two-point boundary value problem
         ndim=2,                    # two state variables: u1, u2
-        nicu=1,                    # continuing in one parameter: p1
         npar=1,                    # the model has one parameter: p1
         nbc=2,                     # two boundary conditions: u1(0)=0, u1(1)=0
         nint=0,                    # no integral constraints

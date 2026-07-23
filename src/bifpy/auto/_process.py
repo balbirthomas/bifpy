@@ -318,6 +318,28 @@ def _check_name_entries(icu=None, uzr=None, uzstop=None, thl=None, thu=None, par
             check_one(name, where)
 
 
+def _check_no_nicu(settings):
+    """Raises ValueError if settings contains "nicu". Real Auto-07p has
+    no user-settable NICP AUTO-constant at all - its own real driver
+    always derives it from the continuation-parameter list itself
+    (auto/src/main.f90's own "AP%NICP=SIZE(ICU)") - so bifpy.auto does
+    the same: run/restart always derive settings["nicu"] from len(icu)
+    themselves (bifpy.auto._worker's own run/restart), never from this
+    dict. A caller-supplied nicu that disagreed with icu's own length
+    used to reach Fortran as-is, silently corrupting Auto-07p's own
+    internal ICP array construction for an extended system (e.g. a
+    torus-locus continuation) - a real, previously-shipped bug (see
+    examples/auto/torus_bifurcation_electronic_oscillator.py's own
+    module docstring), not a hypothetical one.
+    """
+    if "nicu" in settings:
+        raise ValueError(
+            'settings must not include "nicu" - bifpy.auto always derives it from '
+            "len(icu) itself, matching Auto-07p's own real AP%NICP=SIZE(ICU) "
+            "(auto/src/main.f90). Remove it from settings."
+        )
+
+
 def _check_stop_entries(stop):
     """Raises ValueError if stop (Auto-07p's own STOP AUTO-constant -
     see the manual's "Diagram Limits" chapter, "STOP" section) contains
@@ -634,10 +656,12 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     if settings["jac"] is 1 or -1 while jac/bcnd_jac/icnd_jac/fopt_jac
     are missing wherever Auto-07p would actually need them (see above),
     if stop contains an entry Auto-07p's own STOP format cannot
-    represent (see above), or if icu/uzr/uzstop/thl/thu/parnames/unames
+    represent (see above), if icu/uzr/uzstop/thl/thu/parnames/unames
     contains a str entry that cannot possibly be a valid Auto-07p name
     (see bifpy.auto._worker's own module docstring section on the
-    parnames/unames feature).
+    parnames/unames feature), or if settings contains "nicu" (see
+    _check_no_nicu's own docstring - always derived from len(icu)
+    instead, matching Auto-07p's own real behavior).
     Raises AutoError if the run does not complete successfully.
     """
     if settings["ips"] not in _SUPPORTED_IPS_VALUES:
@@ -662,6 +686,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     )
     _check_stop_entries(stop)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
+    _check_no_nicu(settings)
 
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
@@ -1037,9 +1062,10 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     -1 while jac/bcnd_jac/icnd_jac/fopt_jac are missing wherever
     Auto-07p would actually need them (see above), if stop contains
     an entry Auto-07p's own STOP format cannot represent (see run's
-    own docstring), or if icu/uzr/uzstop/thl/thu/parnames/unames
+    own docstring), if icu/uzr/uzstop/thl/thu/parnames/unames
     contains a str entry that cannot possibly be a valid Auto-07p name
-    (see run's own docstring).
+    (see run's own docstring), or if settings contains "nicu" (see
+    run's own docstring).
     Raises AutoError if the run does not complete successfully -
     including if restart_point's label cannot be found in the restart
     file this function writes, which should not normally happen, since
@@ -1069,6 +1095,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     )
     _check_stop_entries(stop)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
+    _check_no_nicu(settings)
     if source_ips is None:
         source_ips = settings["ips"]
 

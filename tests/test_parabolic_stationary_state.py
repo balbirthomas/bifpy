@@ -81,7 +81,7 @@ def _bistable_reaction_bcnd(state_at_left, state_at_right, parameters):
 def _settings():
     return dict(
         ips=auto.IPS_PARABOLIC_STATIONARY_STATE,
-        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ndim=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=2, nint=0, nmx=10,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,

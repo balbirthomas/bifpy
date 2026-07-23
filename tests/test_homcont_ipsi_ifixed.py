@@ -83,7 +83,7 @@ def _twisted_stpnt(state, parameters, normalized_time):
 def _twisted_settings():
     return dict(
         ips=auto.IPS_HOMCONT,
-        ndim=2, nicu=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
+        ndim=2, npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,
         nbc=0, nint=0, nmx=1,
         ntst=20, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
@@ -123,7 +123,6 @@ def test_ipsi_monitoring_does_not_perturb_the_converged_orbit():
 
 def test_ifixed_adds_a_genuine_boundary_condition():
     settings = _twisted_settings()
-    settings["nicu"] = 3
     result = auto.run(
         _saddle_homoclinic_func, _twisted_stpnt, settings,
         icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX, 15], ifixed=[9],

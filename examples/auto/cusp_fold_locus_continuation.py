@@ -82,7 +82,6 @@ def main():
     settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # matches the real demo's own IPS=1, even though this model has no real dynamics
         ndim=1,                    # one state variable: x
-        nicu=1,                    # continuing in one parameter for now: mu
         npar=2,                    # the model has two parameters: lambda and mu
         nmx=200,                   # stop after at most 200 computed points
         ntst=5, ncol=4, iad=3,     # unused for this model; Auto-07p's own demo defaults
@@ -115,7 +114,6 @@ def main():
 
     print("Restarting from that fold with lambda also freed, to trace the fold locus...")
     locus_settings = dict(settings)
-    locus_settings["nicu"] = 2       # now continuing in two parameters: mu and lambda
     locus_settings["rl0"] = -100.0   # bounds on the *principal* continuation parameter
     locus_settings["rl1"] = 100.0    # (mu, still icu[0] - see below) for this second run
     locus = auto.restart(

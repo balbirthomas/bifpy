@@ -89,7 +89,6 @@ def main():
     settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing steady states of a system of ODEs
         ndim=2,                    # two state variables: s1, s2
-        nicu=1,                    # continuing in one parameter: s0
         npar=4,                    # the model has four parameters: s0, mu, rho, kappa
         nmx=250,                   # stop after at most 250 computed points (per branch)
         ntst=15, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own settings for this demo

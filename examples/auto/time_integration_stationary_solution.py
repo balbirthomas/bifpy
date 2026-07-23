@@ -73,7 +73,6 @@ def main():
     settings = dict(
         ips=auto.IPS_TIME_INTEGRATION,  # marching the model forward in time via implicit Euler
         ndim=2,                    # two state variables: u and v
-        nicu=1,                    # continuing in exactly one parameter: time itself
         npar=auto.TIME_INDEX,  # must be at least 14 - see TIME_INDEX's own docstring
         nmx=500,                   # stop after at most 500 time steps
         ntst=1, ncol=4, iad=3,     # unused for time integration; Auto-07p's own defaults

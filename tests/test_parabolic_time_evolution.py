@@ -73,7 +73,7 @@ def _cosine_mode_stpnt(state, parameters, normalized_time):
 def _periodic_settings():
     return dict(
         ips=auto.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC,
-        ndim=1, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
+        ndim=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX,
         nbc=0, nint=0, nmx=20,
         ntst=30, ncol=4, iad=3,
         ilp=0, isp=0, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,

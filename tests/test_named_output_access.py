@@ -36,7 +36,7 @@ def _sqrt_branch_stpnt(state, parameters, normalized_time):
 def _sqrt_branch_settings():
     return dict(
         ips=auto.IPS_ALGEBRAIC_SYSTEM,
-        ndim=1, nicu=1, npar=1, nmx=100,
+        ndim=1, npar=1, nmx=100,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=7, nwtn=3, jac=0,
         ds=0.2, dsmin=0.001, dsmax=0.5,
@@ -194,7 +194,7 @@ def test_periodic_orbit_mesh_state_and_tangent_are_named():
 
     settings = dict(
         ips=auto.IPS_PERIODIC_ORBIT,
-        ndim=2, nicu=2, npar=1, nmx=30,
+        ndim=2, npar=1, nmx=30,
         ntst=20, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=0.5,
@@ -335,7 +335,7 @@ def test_restart_output_is_named_using_restarts_own_parnames():
     def default_settings():
         return dict(
             ips=auto.IPS_ALGEBRAIC_SYSTEM,
-            ndim=1, nicu=1, npar=2, nmx=100,
+            ndim=1, npar=2, nmx=100,
             ntst=20, ncol=4, iad=3,
             ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
             ds=0.1, dsmin=0.001, dsmax=0.5,
@@ -348,7 +348,7 @@ def test_restart_output_is_named_using_restarts_own_parnames():
     result = auto.run(func, stpnt, settings, icu=["mu"], parnames=parnames)
     fold = next(point for point in result.branches[0].points if point.point_type == auto.PointType.FOLD)
 
-    restart_settings = dict(settings, nicu=2, rl0=-100.0, rl1=100.0)
+    restart_settings = dict(settings, rl0=-100.0, rl1=100.0)
     locus = auto.restart(
         func, restart_settings, icu=["mu", "lam"], restart_point=fold, parnames=parnames,
     )

@@ -128,7 +128,6 @@ def main():
     equilibrium_settings = dict(
         ips=auto.IPS_EQUILIBRIUM,  # continuing equilibria of a system of ODEs
         ndim=3,                    # three state variables: x, y, z
-        nicu=1,                    # continuing in one parameter: rho
         npar=3,                    # the model has three parameters: rho, beta, sigma
         nmx=50,                    # stop after at most 50 computed points
         ntst=35, ncol=4, iad=3,    # unused for an equilibrium; Auto-07p's own defaults
@@ -182,7 +181,6 @@ def main():
 
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
-    periodic_orbit_settings["nicu"] = 2  # rho and the period are now both free
     periodic_orbit_settings["nmx"] = 35
     periodic_orbit_settings["ds"] = 0.5
     # "PERIOD" is Auto-07p's own reserved name for the period slot

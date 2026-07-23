@@ -99,7 +99,6 @@ def main():
     settings = dict(
         ips=auto.IPS_MAP,          # continuing fixed points of a discrete dynamical system
         ndim=1,                    # one state variable: u
-        nicu=1,                    # continuing in one parameter: mu
         npar=1,                    # the model has one parameter: mu
         nmx=200,                   # stop after at most 200 computed points (per branch)
         ntst=10, ncol=4, iad=3,    # unused for a map; Auto-07p's own defaults

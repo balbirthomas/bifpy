@@ -88,7 +88,7 @@ def _wav_stpnt(state, parameters, normalized_time):
 def _reduced_pde_settings():
     return dict(
         ips=auto.IPS_PARABOLIC_WAVES,
-        ndim=2, nicu=1, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nmx=500,
+        ndim=2, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nmx=500,
         ntst=25, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.5, dsmin=0.1, dsmax=5.0,
@@ -101,7 +101,7 @@ def _reduced_pde_settings():
 def _wave_train_settings(nmx, ilp):
     return dict(
         ips=auto.IPS_PARABOLIC_WAVE_TRAIN,
-        ndim=2, nicu=2, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nbc=0, nint=0, nmx=nmx,
+        ndim=2, npar=auto.WAVE_DIFFUSION_COEFFICIENT_INDEX + 1, nbc=0, nint=0, nmx=nmx,
         ntst=25, ncol=4, iad=3,
         ilp=ilp, isp=0, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.1, dsmin=0.001, dsmax=1.0,
@@ -148,7 +148,6 @@ def test_restart_traces_the_wave_train_fold_locus():
     fold = _find_wave_train_fold()
 
     locus_settings = _wave_train_settings(nmx=60, ilp=0)
-    locus_settings["nicu"] = 3
     icu2 = [3, auto.WAVE_SPEED_INDEX, auto.WAVE_TRAIN_WAVELENGTH_INDEX]
 
     # Stage 1: Auto-07p's own extended-system setup for a fresh restart

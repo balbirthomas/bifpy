@@ -93,7 +93,7 @@ def _bratu_bcnd(state_at_left, state_at_right, parameters):
 def _bratu_settings():
     return dict(
         ips=auto.IPS_GENERAL_BVP,
-        ndim=2, nicu=1, npar=2, nbc=2, nint=0, nmx=100,
+        ndim=2, npar=2, nbc=2, nint=0, nmx=100,
         ntst=10, ncol=4, iad=3,
         ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
         ds=0.01, dsmin=0.001, dsmax=0.2,
@@ -121,7 +121,6 @@ def test_restart_traces_the_bratu_fold_of_bvp_locus():
     assert fold.all_parameters is not None
 
     restart_settings = dict(settings)
-    restart_settings["nicu"] = 2
     icu2 = [1, 2]
 
     # first call: only generates starting data for the locus (a short
