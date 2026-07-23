@@ -221,13 +221,13 @@ def test_pvls_extras_getp_rejects_an_unrecognized_code():
     (printed, not propagated), so there is no way to observe this
     validation failing loudly through auto.run() at all - the only way
     to test it is to call it directly. Constructing PvlsExtras with
-    lib=None, state_ptr=None is safe here specifically because the
+    lib=None, state_address=None is safe here specifically because the
     validation this test targets always runs before either is ever
     touched.
     """
     from bifpy.auto._worker import PvlsExtras
 
-    extras = PvlsExtras(lib=None, state_ptr=None)
+    extras = PvlsExtras(lib=None, state_address=None)
     with pytest.raises(ValueError, match="not one of Auto-07p's own recognized GETP codes"):
         extras.getp("XYZ", 1)
     with pytest.raises(ValueError, match="not one of Auto-07p's own recognized GETP codes"):
