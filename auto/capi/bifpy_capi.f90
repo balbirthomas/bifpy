@@ -126,6 +126,7 @@ module bifpy_capi
      integer(c_int) :: nbc       ! number of boundary conditions (periodic orbits and general BVPs only; 0 otherwise)
      integer(c_int) :: nint      ! number of integral constraints (periodic orbits and general BVPs only; 0 otherwise)
      integer(c_int) :: nmx       ! max number of continuation steps
+     integer(c_int) :: npr       ! save the current solution every npr steps, in addition to special/labeled points - 0 disables this entirely (manual, "Description of AUTO-Constants" chapter, "Output Control" section, NPR)
      integer(c_int) :: ntst      ! number of mesh intervals (periodic orbits and general BVPs only)
      integer(c_int) :: ncol      ! collocation points per mesh interval, 2-7 (periodic orbits and general BVPs only)
      integer(c_int) :: iad       ! mesh adaption frequency, 0: fixed mesh (periodic orbits and general BVPs only)
@@ -656,7 +657,7 @@ contains
     ap%nint = settings%nint
     ap%nmx = settings%nmx
     ap%nuzr = 0
-    ap%npr = 0
+    ap%npr = settings%npr
     ap%mxbf = settings%mxbf
     ap%iis = 3
     ap%iid = settings%iid

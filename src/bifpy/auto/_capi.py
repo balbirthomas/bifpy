@@ -494,6 +494,7 @@ class BifpySettings(ctypes.Structure):
         ("nbc", ctypes.c_int),
         ("nint", ctypes.c_int),
         ("nmx", ctypes.c_int),
+        ("npr", ctypes.c_int),
         ("ntst", ctypes.c_int),
         ("ncol", ctypes.c_int),
         ("iad", ctypes.c_int),
