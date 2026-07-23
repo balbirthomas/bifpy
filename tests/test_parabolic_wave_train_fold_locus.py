@@ -177,14 +177,15 @@ def test_restart_traces_the_wave_train_fold_locus():
     branch = locus.branches[0]
     assert len(branch.points) >= 8
 
-    # point.parameters has 5 entries, not 3, despite icu2 only naming
-    # three - Auto-07p's own AUTOBV-family fold-of-orbits continuation
-    # auto-appends its own internal parameters (NPARI, set by INITPS -
-    # the same pattern test_restart.py's own Bautin
-    # fold-of-orbits test documents) *between* the named ones here:
-    # (PAR(3), auto-appended, auto-appended, wave_speed, wavelength).
-    assert all(len(point.parameters) == 5 for point in branch.points)
-    wave_speeds = [point.parameters[3] for point in branch.points]
+    # point.parameters has exactly 3 entries, one per icu2 -
+    # IPS_PARABOLIC_WAVE_TRAIN doubles the state internally (the
+    # wave-ODE's own (u, du/dxi) pair, same as IPS_PARABOLIC_WAVES -
+    # see bifpy.auto._worker's own module docstring), but that
+    # doubling is confined to state (truncated back to the model's own
+    # true dimension in SolutionPoint.state) and never spills into
+    # parameters.
+    assert all(len(point.parameters) == 3 for point in branch.points)
+    wave_speeds = [point.parameters[1] for point in branch.points]
     par3_values = [point.parameters[0] for point in branch.points]
 
     # the wave speed genuinely varies (starts at 0.05, the value held

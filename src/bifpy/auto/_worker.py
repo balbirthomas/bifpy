@@ -444,12 +444,69 @@ def _make_fopt_trampoline(fopt, icu, npar, fopt_jac=None):
     return _capi.FOPT_C(trampoline)
 
 
+def _text_entry(value, width=13):
+    """Converts one icu/uzr/uzstop/thl/thu index entry - an int,
+    matching Auto-07p's own PAR(*)/U(*) numbering, or a str name
+    already registered via parnames/unames (or Auto-07p's own special
+    "PERIOD" fallback - see NAMEIDX, auto/src/support.f90) - into a
+    left-justified, space-padded (not NUL-padded - matching Fortran's
+    own blank-padded CHARACTER comparison/assignment semantics NAMEIDX
+    relies on) fixed-width bytes object: the shape bifpy_capi.f90's own
+    char13 helper expects (see that module's own docstring section on
+    the parnames/unames feature).
+    """
+    text = value if isinstance(value, str) else str(value)
+    if len(text) > width:
+        raise ValueError(
+            f"{value!r} is longer than {width} characters - Auto-07p's own "
+            f"name tables (auto/src/auto_constants.f90's INDEXSTR) store "
+            f"each entry in a fixed CHARACTER({width}) slot."
+        )
+    return text.ljust(width).encode("ascii")
+
+
+def _pack_text_entries(entries, width=13):
+    """Packs a list of icu-style entries (int or str - see
+    _text_entry) into one flat ctypes.c_char buffer, the shape every
+    (13, count) character(c_char) dummy argument in bifpy_capi.f90
+    expects - column-major, entry i's own `width` bytes at
+    buffer[i*width:(i+1)*width]. Always holds at least one entry's
+    worth of bytes, even when entries is empty - see _flatten_uzr's
+    own docstring for why a genuinely zero-length ctypes array crashes
+    on return from Fortran across this bind(c) boundary.
+    """
+    entries = list(entries)
+    count = max(len(entries), 1)
+    buffer = (ctypes.c_char * (width * count))()
+    for i, entry in enumerate(entries):
+        buffer[i * width:(i + 1) * width] = _text_entry(entry, width)
+    return buffer
+
+
+def _negate_entry(index):
+    """Negates one uzr/uzstop index entry - Auto-07p's own "stop here"
+    convention (a leading "-" - see NAMEIDX, auto/src/support.f90). An
+    int index is negated numerically (formatted to text afterwards by
+    _text_entry, matching this function's pre-existing behavior); a
+    str name has "-" prepended directly (the same convention a real
+    Auto-07p c.* file's own UZSTOP entry uses for a name, e.g.
+    UZSTOP={'-alpha': 6.0}) - do not include a leading "-" in a
+    caller-supplied uzstop key yourself, the same "don't already negate
+    it yourself" assumption this function's int case has always made.
+    """
+    if isinstance(index, str):
+        return index if index.startswith("-") else f"-{index}"
+    return -index
+
+
 def _flatten_uzr(uzr, uzstop=None):
     """Converts a uzr dict, and optionally a uzstop dict (see run()'s
-    own docstring for both conventions), into the flat (count, indices,
-    values) shape bifpy_capi.f90's own bifpy_run/bifpy_restart take -
-    one entry per value, regardless of how many parameters or
-    values-per-parameter the original dict(s) had.
+    own docstring for both conventions), into the flat (count,
+    indices_text, values) shape bifpy_capi.f90's own bifpy_run/
+    bifpy_restart take - one entry per value, regardless of how many
+    parameters or values-per-parameter the original dict(s) had.
+    Each dict's own keys may be an int (Auto-07p's own PAR(*) numbering)
+    or a str name already registered via parnames - see _text_entry.
 
     uzstop's own entries are appended after uzr's own, each with its
     index negated - exactly mirroring how Auto-07p's own INIT3
@@ -479,23 +536,23 @@ def _flatten_uzr(uzr, uzstop=None):
     actually is, so padding here is free of any behavioural effect - it
     exists purely to avoid the zero-length array itself.
     """
-    indices = []
+    entries = []
     values = []
     for index, value_or_values in (uzr or {}).items():
         target_values = value_or_values if isinstance(value_or_values, (list, tuple)) else [value_or_values]
         for value in target_values:
-            indices.append(index)
+            entries.append(index)
             values.append(value)
     for index, value_or_values in (uzstop or {}).items():
         target_values = value_or_values if isinstance(value_or_values, (list, tuple)) else [value_or_values]
         for value in target_values:
-            indices.append(-index)
+            entries.append(_negate_entry(index))
             values.append(value)
 
-    count = len(indices)
-    c_indices = (ctypes.c_int * max(count, 1))(*indices)
+    count = len(entries)
+    c_indices_text = _pack_text_entries(entries)
     c_values = (ctypes.c_double * max(count, 1))(*values)
-    return count, c_indices, c_values
+    return count, c_indices_text, c_values
 
 
 def _flatten_int_list(values):
@@ -513,22 +570,93 @@ def _flatten_int_list(values):
 
 def _flatten_index_value_dict(mapping):
     """Converts a {index: weight} dict (THL's own or THU's own
-    convention - see run()'s own docstring) into the (count, indices,
-    values) shape bifpy_capi.f90's own bifpy_run/bifpy_restart take,
-    padded to at least one element the same way _flatten_uzr's own
-    return is (see its own docstring for why - the same zero-length-
-    array crash applies here). Unlike UZR, THL/THU allow only one
-    weight per index (auto/src/auto_constants.f90's own IVTHL/IVTHU
-    are INDEXVAR, a single scalar VAR - not INDEXMVAR, an array, the
-    way IVUZR's own VAR is) - a plain dict already captures this
-    correctly (no list-of-values case to flatten), unlike _flatten_uzr's
-    own dict-of-lists handling."""
-    indices = list((mapping or {}).keys())
+    convention - see run()'s own docstring) into the (count,
+    indices_text, values) shape bifpy_capi.f90's own bifpy_run/
+    bifpy_restart take, padded to at least one element the same way
+    _flatten_uzr's own return is (see its own docstring for why - the
+    same zero-length-array crash applies here). Unlike UZR, THL/THU
+    allow only one weight per index (auto/src/auto_constants.f90's own
+    IVTHL/IVTHU are INDEXVAR, a single scalar VAR - not INDEXMVAR, an
+    array, the way IVUZR's own VAR is) - a plain dict already captures
+    this correctly (no list-of-values case to flatten), unlike
+    _flatten_uzr's own dict-of-lists handling. Each key may be an int
+    (Auto-07p's own PAR(*)/U(*) numbering) or a str name already
+    registered via parnames/unames - see _text_entry."""
+    entries = list((mapping or {}).keys())
     values = list((mapping or {}).values())
-    count = len(indices)
-    c_indices = (ctypes.c_int * max(count, 1))(*indices)
+    count = len(entries)
+    c_indices_text = _pack_text_entries(entries)
     c_values = (ctypes.c_double * max(count, 1))(*values)
-    return count, c_indices, c_values
+    return count, c_indices_text, c_values
+
+
+def _flatten_names(names):
+    """Converts a parnames/unames dict ({index: name}, 1-based,
+    matching Auto-07p's own PAR(*)/U(*) numbering directly - see run()'s
+    own docstring) into the (count, indices, text) shape
+    bifpy_capi.f90's own populate_ac_parnames/populate_ac_unames take.
+    Padded to at least one element the same way _flatten_uzr's own
+    return is (see its own docstring for why - the same zero-length-
+    array crash applies here)."""
+    items = list((names or {}).items())
+    count = len(items)
+    c_indices = (ctypes.c_int * max(count, 1))(*(index for index, _ in items))
+    c_text = _pack_text_entries((name for _, name in items))
+    return count, c_indices, c_text
+
+
+def _resolve_icu(lib, icu, parnames_count, c_parnames_indices, c_parnames_text):
+    """Resolves icu (a list of int PAR indices and/or str names already
+    registered via parnames) into a plain list of real, 1-based int PAR
+    indices, via libbifpy.so's own bifpy_resolve_icu (auto/capi/bifpy_capi.f90)
+    - a thin bind(c) wrapper around Auto-07p's own real NAMEIDX, reused
+    rather than reimplemented in Python (see that module's own
+    docstring section on the parnames/unames feature).
+
+    Needed *before* run()/restart() build any trampoline (see
+    _make_func_trampoline's own icu_columns) - those need every icu
+    entry's real integer index immediately, to know which column of
+    the (ndim, npar) derivative buffer an analytic-derivative
+    callback's own (ndim, len(icu)) return value scatters into. This
+    is always called, even when icu is already all-int (and even when
+    no analytic-derivative callback is in use at all) - resolving an
+    already-numeric entry through NAMEIDX's own numeric fallback
+    returns the exact same int back unchanged, so this has no
+    behavioural effect in that case beyond the (negligible) cost of
+    one extra call, and keeps icu_columns correct unconditionally
+    rather than only for the names-free case.
+    """
+    c_icu_text = _pack_text_entries(icu)
+    c_resolved = (ctypes.c_int * len(icu))()
+    lib.bifpy_resolve_icu(
+        c_icu_text, ctypes.c_int(len(icu)),
+        ctypes.c_int(parnames_count), c_parnames_indices, c_parnames_text,
+        c_resolved,
+    )
+    return list(c_resolved)
+
+
+RESOLVED_ICU_FILENAME = "bifpy_resolved_icu.txt"
+"""Where run()/restart() write icu's own resolved, real integer PAR
+indices (see _write_resolved_icu) - bifpy.auto._process reads this
+back after the subprocess exits, to build name-based access on the
+returned ContinuationResult (see bifpy.auto._process._apply_names).
+Resolving a name against parnames can only safely happen inside this
+module's own dedicated subprocess (see this module's own docstring for
+why Auto-07p can terminate its whole host process on an unrecoverable
+NAMEIDX failure) - this file is how that already-computed result
+crosses back out to the parent process, the same way every other
+result already does (fort.7/8/9, not a return value or pipe)."""
+
+
+def _write_resolved_icu(resolved_icu):
+    """Writes resolved_icu (see _resolve_icu) to RESOLVED_ICU_FILENAME
+    in the current working directory - already the run's own dedicated
+    output directory by the time run()/restart() call this (see
+    bifpy.auto._process._run_in_subprocess/_run_restart_in_subprocess,
+    both os.chdir(output_dir) before calling into this module)."""
+    with open(RESOLVED_ICU_FILENAME, "w") as handle:
+        handle.write(",".join(str(index) for index in resolved_icu))
 
 
 def _flatten_stop(stop):
@@ -570,7 +698,7 @@ def _flatten_stop(stop):
 
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
         ifixed=None, ipsi=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-        thl=None, thu=None, uzstop=None, stop=None):
+        thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -587,7 +715,23 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     model's own parameters) - see the CONVENTION comment at the top
     of bifpy.auto._capi's reserved-index constants for why, and subtract 1
     from any entry to index parameters/state/all_parameters with it
-    directly.
+    directly. Each entry may also be a str name already registered via
+    parnames below (or Auto-07p's own special "PERIOD" fallback - see
+    NAMEIDX, auto/src/support.f90) in place of an int - resolved via
+    Auto-07p's own real NAMEIDX (auto/capi/bifpy_capi.f90's
+    bifpy_resolve_icu), never a separate bifpy-side implementation.
+
+    parnames/unames are Auto-07p's own parnames/unames AUTO-constants
+    (see the manual's "Parameter Names" section): optional dicts of
+    {index: name}, 1-based, matching Auto-07p's own PAR(*)/U(*)
+    numbering directly (parnames indexes PAR, unames indexes U - the
+    same convention thu's own state_index already uses, below). Once
+    given, that name may be used in place of the matching number
+    anywhere else here that accepts an index - icu, uzr, uzstop, thl,
+    thu - exactly as in a real Auto-07p c.* file. None (the default,
+    for both) means no names are registered, matching Auto-07p's own
+    parnames={}/unames={} defaults - every index must then be a plain
+    int, as before these parameters existed.
 
     bcnd/icnd are only meaningful for a general boundary value problem
     (settings["ips"] == bifpy.auto._capi.IPS_GENERAL_BVP) with
@@ -608,23 +752,31 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     (still the same PointType - Auto-07p reports both cases
     identically; only whether the run actually continues past it
     differs) - the manual's own "preceded
-    by a minus sign" convention. None (the default) means no such
+    by a minus sign" convention. parameter_index may also be a str
+    name already registered via parnames above (see icu's own
+    docstring above for how names resolve) - prepend "-" to the name
+    itself for the same "stop here" effect a negative int gives (e.g.
+    {"-alpha": 6.0}). None (the default) means no such
     points are looked for at all, matching Auto-07p's own UZR={}
     default.
 
     uzstop is Auto-07p's own separate UZSTOP AUTO-constant (see the
     manual's "Description of AUTO-Constants", section "UZSTOP"): the
     same {parameter_index: target_value_or_values} convention as uzr's
-    own, but every entry always stops the run when reached - the
+    own (including str names), but every entry always stops the run
+    when reached - the
     manual's own words, "specifies parameter values in the same way as
     UZR... but the computation will always terminate." Mechanically
     identical to writing the same entries into uzr with a negative
-    parameter_index: auto/src/support.f90's INIT3 builds UZSTOP's
+    parameter_index (or a "-"-prefixed name):
+    auto/src/support.f90's INIT3 builds UZSTOP's
     effect by appending to the exact same internal IUZ/VUZ arrays UZR
     uses, with the index forced negative - uzstop exists as its own
     parameter purely so a real Auto-07p demo's own UZSTOP={...}
-    translates directly, with no sign-convention translation needed.
-    None (the default) means no such
+    translates directly, with no sign-convention translation needed
+    (do not prepend "-" to a name given via uzstop yourself - this
+    function always does that for you, the same way it always negates
+    a plain int). None (the default) means no such
     points are looked for at all, matching Auto-07p's own UZSTOP={}
     default; uzr and uzstop may both be given at once (their entries
     are simply combined, uzstop's own always negated - see
@@ -660,11 +812,15 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     recommended setting for periodic-orbit continuation, to keep a
     periodic orbit's own period from dominating the stepsize metric
     and limiting how large a step can be taken near an orbit of
-    infinite period. thu is {state_index: weight}, 0-indexed like
-    state itself (not 1-based the way thl's own parameter_index is -
-    see the CONVENTION comment atop bifpy.auto._capi's reserved-index
-    constants for why parameter indices are 1-based elsewhere in this
-    module; state indices never have been). None (the default, for
+    infinite period. thu is {state_index: weight}, 1-based, matching
+    Auto-07p's own U(*) numbering directly (auto/src/support.f90's own
+    INIT3 resolves a THU entry via NAMEIDX against unames and uses the
+    result to index THU(1:NDIM) directly - the same 1-based convention
+    unames itself already uses above, not the 0-based convention every
+    other bifpy.results state-indexed field uses). Either dict's own
+    key may also be a str name already registered via parnames/unames
+    respectively above (see icu's own docstring above for how names
+    resolve). None (the default, for
     both) means every weight stays at Auto-07p's own default of 1.0,
     matching Auto-07p's own THL={}/THU={} defaults - unlike the real
     Auto-07p Python CLUI, which silently applies thl={11: 0.0} of its
@@ -727,19 +883,27 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
     lib = _capi.load_library()
 
+    parnames_count, c_parnames_indices, c_parnames_text = _flatten_names(parnames)
+    unames_count, c_unames_indices, c_unames_text = _flatten_names(unames)
+    # Resolved before any trampoline is built - see _resolve_icu's own
+    # docstring for why this must happen this early, and always (not
+    # only when icu actually contains a name).
+    resolved_icu = _resolve_icu(lib, icu, parnames_count, c_parnames_indices, c_parnames_text)
+    _write_resolved_icu(resolved_icu)
+
     # These trampolines must stay alive (referenced by a live Python
     # variable) for as long as Fortran might call them, i.e. for the
     # duration of the lib.bifpy_run() call below - a garbage collected
     # CFUNCTYPE instance leaves a dangling function pointer behind.
-    func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
+    func_cb = _make_func_trampoline(func, resolved_icu, settings["npar"], jac=jac)
     stpnt_cb = _make_stpnt_trampoline(stpnt)
     pvls_cb = _make_pvls_trampoline(
         pvls or (lambda state, parameters, extras: None),
         settings["ips"], settings["ntst"], settings["ncol"], lib,
     )
-    bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
-    icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
-    fopt_cb = _make_fopt_trampoline(fopt, icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
+    bcnd_cb = _make_bcnd_trampoline(bcnd, resolved_icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
+    icnd_cb = _make_icnd_trampoline(icnd, resolved_icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
+    fopt_cb = _make_fopt_trampoline(fopt, resolved_icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
 
     user = _capi.UserFunctionList.in_dll(lib, "user")
     user.func = ctypes.cast(func_cb, ctypes.c_void_p)
@@ -751,23 +915,25 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     user.uses_fortran = 0
 
     c_settings = _capi.BifpySettings(**settings, use_dat=1 if use_dat else 0)
-    c_icu = (ctypes.c_int * len(icu))(*icu)
-    uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr, uzstop)
+    c_icu_text = _pack_text_entries(icu)
+    uzr_count, c_uzr_indices_text, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
-    thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
-    thu_count, c_thu_indices, c_thu_values = _flatten_index_value_dict(thu)
+    thl_count, c_thl_indices_text, c_thl_values = _flatten_index_value_dict(thl)
+    thu_count, c_thu_indices_text, c_thu_values = _flatten_index_value_dict(thu)
     stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
     status = ctypes.c_int()
 
     lib.bifpy_run(
-        ctypes.byref(c_settings), c_icu,
-        ctypes.c_int(uzr_count), c_uzr_indices, c_uzr_values,
+        ctypes.byref(c_settings), c_icu_text,
+        ctypes.c_int(uzr_count), c_uzr_indices_text, c_uzr_values,
         ctypes.c_int(ifixed_count), c_ifixed_values,
         ctypes.c_int(ipsi_count), c_ipsi_values,
-        ctypes.c_int(thl_count), c_thl_indices, c_thl_values,
-        ctypes.c_int(thu_count), c_thu_indices, c_thu_values,
+        ctypes.c_int(thl_count), c_thl_indices_text, c_thl_values,
+        ctypes.c_int(thu_count), c_thu_indices_text, c_thu_values,
         ctypes.c_int(stop_count), c_stop_indices, c_stop_values,
+        ctypes.c_int(parnames_count), c_parnames_indices, c_parnames_text,
+        ctypes.c_int(unames_count), c_unames_indices, c_unames_text,
         ctypes.byref(status),
     )
 
@@ -782,7 +948,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
             uzr=None, ifixed=None, ipsi=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-            thl=None, thu=None, uzstop=None, stop=None):
+            thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -830,6 +996,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     uzr/uzstop/ifixed/ipsi follow the same conventions as run()'s own.
 
+    parnames/unames follow the same convention as run()'s own.
+
     jac/bcnd_jac/icnd_jac/fopt_jac follow the same convention as run()'s
     own.
 
@@ -852,14 +1020,22 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     lib = _capi.load_library()
 
-    func_cb = _make_func_trampoline(func, icu, settings["npar"], jac=jac)
+    parnames_count, c_parnames_indices, c_parnames_text = _flatten_names(parnames)
+    unames_count, c_unames_indices, c_unames_text = _flatten_names(unames)
+    # Resolved before any trampoline is built - see _resolve_icu's own
+    # docstring for why this must happen this early, and always (not
+    # only when icu actually contains a name).
+    resolved_icu = _resolve_icu(lib, icu, parnames_count, c_parnames_indices, c_parnames_text)
+    _write_resolved_icu(resolved_icu)
+
+    func_cb = _make_func_trampoline(func, resolved_icu, settings["npar"], jac=jac)
     pvls_cb = _make_pvls_trampoline(
         pvls or (lambda state, parameters, extras: None),
         settings["ips"], settings["ntst"], settings["ncol"], lib,
     )
-    bcnd_cb = _make_bcnd_trampoline(bcnd, icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
-    icnd_cb = _make_icnd_trampoline(icnd, icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
-    fopt_cb = _make_fopt_trampoline(fopt, icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
+    bcnd_cb = _make_bcnd_trampoline(bcnd, resolved_icu, settings["npar"], bcnd_jac=bcnd_jac) if bcnd is not None else None
+    icnd_cb = _make_icnd_trampoline(icnd, resolved_icu, settings["npar"], icnd_jac=icnd_jac) if icnd is not None else None
+    fopt_cb = _make_fopt_trampoline(fopt, resolved_icu, settings["npar"], fopt_jac=fopt_jac) if fopt is not None else None
 
     stpnt_cb = _make_stpnt_trampoline(stpnt) if stpnt is not None else None
 
@@ -876,24 +1052,26 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     user.uses_fortran = 0
 
     c_settings = _capi.BifpySettings(**settings)
-    c_icu = (ctypes.c_int * len(icu))(*icu)
-    uzr_count, c_uzr_indices, c_uzr_values = _flatten_uzr(uzr, uzstop)
+    c_icu_text = _pack_text_entries(icu)
+    uzr_count, c_uzr_indices_text, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
-    thl_count, c_thl_indices, c_thl_values = _flatten_index_value_dict(thl)
-    thu_count, c_thu_indices, c_thu_values = _flatten_index_value_dict(thu)
+    thl_count, c_thl_indices_text, c_thl_values = _flatten_index_value_dict(thl)
+    thu_count, c_thu_indices_text, c_thu_values = _flatten_index_value_dict(thu)
     stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
     status = ctypes.c_int()
 
     lib.bifpy_restart(
-        ctypes.byref(c_settings), c_icu,
+        ctypes.byref(c_settings), c_icu_text,
         ctypes.c_int(irs), ctypes.c_int(isw),
-        ctypes.c_int(uzr_count), c_uzr_indices, c_uzr_values,
+        ctypes.c_int(uzr_count), c_uzr_indices_text, c_uzr_values,
         ctypes.c_int(ifixed_count), c_ifixed_values,
         ctypes.c_int(ipsi_count), c_ipsi_values,
-        ctypes.c_int(thl_count), c_thl_indices, c_thl_values,
-        ctypes.c_int(thu_count), c_thu_indices, c_thu_values,
+        ctypes.c_int(thl_count), c_thl_indices_text, c_thl_values,
+        ctypes.c_int(thu_count), c_thu_indices_text, c_thu_values,
         ctypes.c_int(stop_count), c_stop_indices, c_stop_values,
+        ctypes.c_int(parnames_count), c_parnames_indices, c_parnames_text,
+        ctypes.c_int(unames_count), c_unames_indices, c_unames_text,
         ctypes.byref(status),
     )
 

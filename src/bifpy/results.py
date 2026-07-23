@@ -739,6 +739,162 @@ class BoundaryValueSolution:
     produces today, since it always does."""
 
 
+class NamedValues(tuple):
+    """A tuple of numbers that can also be indexed by name, mirroring
+    real Auto-07p's own name-based access to PAR(*)/U(*) once a c.*
+    file's own parnames/unames AUTO-constant has named a slot (see the
+    manual's "Parameter Names" section, and the parnames=/unames=
+    arguments to bifpy.auto.run/restart). Every field this
+    module documents as "a 0-indexed tuple of numbers" and built from
+    values Auto-07p itself indexes by PAR(*) or U(*) - SolutionPoint's
+    own parameters/state/all_parameters, Tangent's own parameters/state
+    (and the same-shaped fields on PeriodicOrbitTangent/
+    HomoclinicOrbitTangent/OptimalityOrbitTangent/
+    BoundaryValueSolutionTangent), and each mesh point of PeriodicOrbit/
+    HomoclinicOrbit/OptimalityOrbit/BoundaryValueSolution's own state -
+    is one of these, not a plain tuple, whenever it came from a run or
+    restart call. This is purely additive: every existing use of one of
+    these fields (iterating over it, indexing it with a plain int, or
+    comparing it against a plain tuple/list of numbers) keeps working
+    identically - NamedValues is a genuine tuple subclass, not merely
+    tuple-like.
+
+    A position with no name registered (via parnames/unames, or
+    because a caller never passed either at all) still has a name here:
+    an automatically generated placeholder, exactly matching real
+    Auto-07p's own convention (its own Python AUTOParameters.__init__:
+    "PAR(%d)"%(i+1)) - "PAR(3)"/"U(2)" and so on, using whichever of
+    Auto-07p's own PAR(*)/U(*) numbering actually applies at that
+    position (see names below). A placeholder is looked up the exact
+    same way a real, caller-supplied name is - int(values['PAR(3)'])
+    always finds position 3 - not a special case.
+
+    int(key) -> the value at that position, 0-indexed exactly like a
+    plain tuple (not Auto-07p's own 1-based PAR(*)/U(*) numbering, and
+    not real Auto-07p's own AUTOParameters, which deliberately departs
+    from its sibling Point class to be 1-based instead - bifpy keeps
+    its own existing, uniform 0-based convention for every field here,
+    the same convention parameters/state have always used).
+
+    str(key) -> the value whose name is key. Raises KeyError if key
+    does not match any position's own name (real or placeholder).
+
+    A list of int/str (mixed freely), a slice, or None -> a new
+    NamedValues holding just the selected positions, in the order
+    given (a list may repeat a position; order is otherwise preserved) -
+    None selects every position, equivalent to [:]. This is what makes
+    values[['alpha', 'beta']] (or values[:]) a smaller sub-object of
+    the same kind, matching real Auto-07p's own Point.__getitem__
+    exactly (the manual's own worked example, mirrored here so a real
+    c.* file's own script using this same pattern needs no translation
+    at all).
+
+    A NamedValues is not usually constructed directly - see
+    from_registered_names below, used throughout bifpy.auto._process.
+    """
+
+    def __new__(cls, values, names):
+        instance = super().__new__(cls, values)
+        names = tuple(names)
+        if len(names) != len(instance):
+            raise ValueError(
+                f"NamedValues given {len(instance)} values but {len(names)} names - "
+                f"these must be the same length."
+            )
+        instance._names = tuple(names)
+        return instance
+
+    @classmethod
+    def from_registered_names(cls, values, registered_names, prefix, indices=None):
+        """Builds a NamedValues from plain values (0-indexed) and
+        registered_names, a parnames-/unames-style {1-based Auto-07p
+        PAR(*)/U(*) index: name} dict (None or {} for "nothing
+        registered" - every position then gets an auto-generated
+        placeholder name - see this class's own docstring).
+
+        indices gives each position's own 1-based PAR(*)/U(*) index,
+        used both to look a position up in registered_names and to
+        build its own placeholder name when it is not there. Defaults
+        to 1, 2, 3, ... (position i means PAR(i+1)/U(i+1) - true for
+        SolutionPoint.state and SolutionPoint.all_parameters, and for
+        an ordinary mesh-point state row); pass icu itself for
+        SolutionPoint.parameters (position i there means PAR(icu[i]),
+        not PAR(i+1) - see that field's own docstring), or a tangent's
+        own active_parameters for Tangent.parameters/the equivalent
+        field on PeriodicOrbitTangent and its own siblings.
+
+        Falls back to the plain 1, 2, 3, ... default whenever indices
+        does not have exactly one entry per value - this happens for
+        SolutionPoint.parameters under
+        IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS specifically, whose own
+        icu deliberately does not correspond one-to-one with Auto-07p's
+        own reported free parameters (some icu entries there are
+        optimality-functional monitoring flags, not real parameter
+        indices at all - see that constant's own docstring in
+        bifpy.auto._capi). Rather than guess which of icu's own entries
+        the values actually correspond to (position 0 is always
+        PAR(icu[0]) - see bifpy.auto._parsing._parse_point_line's own
+        docstring - but nothing guarantees this for later positions
+        once the two lengths disagree), this falls back to an honestly
+        uninformative placeholder instead of a name that could be
+        confidently wrong.
+        """
+        values = tuple(values)
+        if indices is None or len(indices) != len(values):
+            indices = range(1, len(values) + 1)
+        names = tuple(
+            (registered_names or {}).get(index, f"{prefix}({index})")
+            for index in indices
+        )
+        return cls(values, names)
+
+    @property
+    def names(self):
+        """This NamedValues's own names, in the same order as its
+        values - real names where parnames/unames registered one,
+        an auto-generated placeholder everywhere else (see this
+        class's own docstring)."""
+        return self._names
+
+    def _resolve_indices(self, key):
+        if key is None:
+            return range(len(self))
+        if isinstance(key, slice):
+            return range(*key.indices(len(self)))
+        resolved = []
+        for entry in key:
+            if isinstance(entry, str):
+                resolved.append(self._name_to_index(entry))
+            else:
+                resolved.append(entry)
+        return resolved
+
+    def _name_to_index(self, name):
+        try:
+            return self._names.index(name)
+        except ValueError:
+            raise KeyError(
+                f"{name!r} is not one of this NamedValues's own names "
+                f"({', '.join(self._names)})."
+            ) from None
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return tuple.__getitem__(self, self._name_to_index(key))
+        if isinstance(key, int) and not isinstance(key, bool):
+            return tuple.__getitem__(self, key)
+        # A slice, None, or a list/tuple of int/str entries (mixed freely).
+        indices = self._resolve_indices(key)
+        return NamedValues(
+            (tuple.__getitem__(self, i) for i in indices),
+            (self._names[i] for i in indices),
+        )
+
+    def __repr__(self):
+        body = ", ".join(f"{name}={value!r}" for name, value in zip(self._names, self))
+        return f"{type(self).__name__}({body})"
+
+
 @dataclasses.dataclass(frozen=True)
 class Tangent:
     """The tangent vector to the solution curve at a labeled point, as
@@ -1226,6 +1382,92 @@ class SolutionBranch:
         (see SolutionPoint.is_labeled), in the same order as points.
         """
         return tuple(point for point in self.points if point.is_labeled)
+
+    def __getitem__(self, key):
+        """Name-based access across the whole branch, mirroring real
+        Auto-07p's own Pointset.__getitem__ (python/auto/Points.py) -
+        the manual's own motivating example is exactly this,
+        pylab.plot(br['rho'], br['x']), plotting one named column
+        against another without extracting it by hand first (see
+        SolutionPoint.parameters/.state, both a results.NamedValues,
+        for the single-point equivalent this builds on).
+
+        int -> one point (self.points[key], unchanged).
+
+        str -> a plain tuple, one value per point, of that name's own
+        value at each point (checking each point's own parameters
+        first, then state - the two fields always populated for every
+        point, labeled or not; see NamedValues.names). Raises KeyError
+        if no point's own parameters/state has that name at all.
+
+        A slice, None, or a list/tuple of int point-indices -> a new
+        SolutionBranch holding just the selected points, in the order
+        given (matching NamedValues's own list semantics - see that
+        class's own docstring); None selects every point.
+
+        A list/tuple of str names -> a dict mapping each name to its
+        own column (as the plain str case above would return),
+        matching real Pointset's own multi-column selection.
+
+        A 2-tuple (point_selector, name_selector) -> point_selector is
+        applied first (any of the forms above); if it selects a single
+        point, name_selector (a str, or a list of str all drawn from
+        the SAME one of that point's own parameters/state - not mixed)
+        is then applied to that point directly; if it selects multiple
+        points (a new SolutionBranch), name_selector is applied to
+        that the same way this docstring's own str/list-of-str cases
+        describe.
+        """
+        if isinstance(key, str):
+            return self._column(key)
+        if isinstance(key, int) and not isinstance(key, bool):
+            return self.points[key]
+        if isinstance(key, tuple) and len(key) == 2:
+            point_key, name_key = key
+            selected = self[point_key]
+            if isinstance(selected, SolutionBranch):
+                return selected[name_key]
+            return self._point_names(selected, name_key)
+        if key is None or isinstance(key, slice):
+            indices = range(*key.indices(len(self.points))) if isinstance(key, slice) else range(len(self.points))
+            return dataclasses.replace(self, points=tuple(self.points[i] for i in indices))
+        entries = list(key)
+        if entries and all(isinstance(entry, str) for entry in entries):
+            return {name: self._column(name) for name in entries}
+        return dataclasses.replace(self, points=tuple(self.points[i] for i in entries))
+
+    def __contains__(self, name):
+        """True if name is one of this branch's own parameter or state
+        names (real or auto-generated placeholder - see
+        NamedValues.names), checking the first point only (every point
+        on one branch shares the same names, since parnames/unames are
+        fixed for the whole run). False for an empty branch."""
+        return bool(self.points) and (
+            name in self.points[0].parameters.names or name in self.points[0].state.names
+        )
+
+    def _column_source(self, name):
+        if not self.points:
+            raise KeyError(f"{name!r} - this branch has no points to look it up in.")
+        if name in self.points[0].parameters.names:
+            return "parameters"
+        if name in self.points[0].state.names:
+            return "state"
+        raise KeyError(
+            f"{name!r} is not one of this branch's own parameter or state names "
+            f"(see SolutionPoint.parameters.names/.state.names)."
+        )
+
+    def _column(self, name):
+        source = self._column_source(name)
+        return tuple(getattr(point, source)[name] for point in self.points)
+
+    def _point_names(self, point, name_key):
+        if isinstance(name_key, str):
+            return getattr(point, self._column_source(name_key))[name_key]
+        names = list(name_key)
+        source = self._column_source(names[0]) if names else "parameters"
+        return getattr(point, source)[names]
 
 
 @dataclasses.dataclass(frozen=True)

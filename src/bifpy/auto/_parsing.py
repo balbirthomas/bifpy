@@ -217,42 +217,88 @@ def _point_type_for_code(type_code: int) -> results.PointType:
     )
 
 
-def _state_dimension(lines: list[str]) -> int:
+_IPS_METADATA_PATTERN = re.compile(r"IPS\s*=\s*(-?\d+)")
+
+# The problem types whose own dispatch (AUTOPE, auto/src/parabolic.f90)
+# unconditionally doubles AP%NDIM to build an internal travelling-wave/
+# mesh ODE (state, and its own derivative with respect to the model's
+# own travelling coordinate) before ever writing fort.7 - see
+# bifpy.auto._worker's own module docstring for the same doubling,
+# documented from the Python-callback side. Matches
+# bifpy.auto._capi.IPS_PARABOLIC_WAVES/WAVE_TRAIN/
+# TIME_EVOLUTION_PERIODIC/TIME_EVOLUTION/STATIONARY_STATE exactly
+# (duplicated here as plain ints, not imported, to keep _parsing.py
+# free of a dependency on _capi.py - the same convention every other
+# raw numeric code in this module already follows).
+_STATE_DOUBLING_IPS_VALUES = frozenset((11, 12, 14, 16, 17))
+
+
+def _wire_state_count(lines: list[str], public_state_count: int) -> int:
     """Returns how many state-variable columns a data line of this
-    fort.7 file holds, by reading the model's own state dimension
-    (Auto-07p's "NDIM") directly out of fort.7's own metadata lines,
-    rather than by inspecting the header line's column names.
+    fort.7 file actually holds on the wire - not necessarily the same
+    number bifpy exposes as SolutionPoint.state (public_state_count,
+    from _public_state_count) - by checking whether this run's own
+    problem type is one AUTOPE unconditionally doubles the state for
+    (_STATE_DOUBLING_IPS_VALUES), in which case the wire width is
+    exactly twice public_state_count; otherwise the two are equal.
+
+    lines is the full list of lines of a fort.7 file (metadata lines
+    included - this is where the "IPS =" text this function looks for
+    lives, in the same metadata line as "NDIM=").
+
+    This deliberately does NOT try to count column names in the header
+    line (an earlier version of this function did): once a caller
+    registers a name for a state slot via unames (bifpy.auto.run/
+    restart's own unames= argument), Auto-07p's own HEADNG
+    (auto/src/io.f90) prints that exact name in place of the default
+    "U(n)" - confirmed directly, this makes any header-text-based
+    column count silently wrong (miscounting 0 state columns instead
+    of the real number) as soon as unames names a single slot, which
+    is precisely the feature this fort.7 parsing exists to support
+    correctly. Checking the problem type against a known, fixed set
+    instead needs no column text at all, so a custom unames/parnames
+    name can never affect it.
+
+    Raises ValueError if no metadata line mentions IPS, which would
+    mean the file is not a fort.7 file bifpy recognises.
+    """
+    for line in lines:
+        match = _IPS_METADATA_PATTERN.search(line)
+        if match:
+            ips = int(match.group(1))
+            return 2 * public_state_count if ips in _STATE_DOUBLING_IPS_VALUES else public_state_count
+    raise ValueError(
+        "Could not find fort.7's 'IPS =' metadata line; this does not "
+        "look like an Auto-07p fort.7 file."
+    )
+
+
+def _public_state_count(lines: list[str]) -> int:
+    """Returns how many of a data line's own (possibly larger - see
+    _wire_state_count) state columns bifpy exposes as
+    SolutionPoint.state, by reading the model's own true state
+    dimension (Auto-07p's "NDIM") directly out of fort.7's own
+    metadata lines.
 
     lines is the full list of lines of a fort.7 file (metadata lines
     included - this is exactly where the "NDIM=" text this function
     looks for lives, in the same metadata line as "IPS =").
 
-    This deliberately does not try to count "U(n)"-looking column
-    names in the header line, the way an earlier version of this
-    function did: Auto-07p's IPLT setting (see
-    bifpy.auto._capi.BifpySettings.iplt) can make the *solution measure*
-    column - a single extra column, not a state column at all - be
-    named "MAX U(n)" or similar, indistinguishable from a genuine
-    state column by name alone, whenever IPLT selects one of the
-    "report this particular state component" modes. Reading NDIM
-    directly sidesteps this entirely, since it does not depend on any
-    column's name - the position of the state columns in a data line
-    (right after the solution measure column - see _parse_point_line)
-    is fixed regardless of what IPLT is set to; only their number,
-    from NDIM, and what the measure column happens to be named change.
-
-    For a restart run, "NDIM=" actually appears twice: once for the
-    (possibly larger) *extended* system Auto-07p solves internally
-    (for example, continuing a locus augments the original system with
-    extra unknowns - see bifpy.results.Tangent's own docstring on this)
-    and, only when that extended value actually differs from what the
-    model itself declares, a second time in an explicit correction
-    Auto-07p prints itself ("User-specified constants, where different
-    from above:"). The *last* occurrence is always the correct,
-    user-facing value - for a cold start, where the two never differ
-    and only one "NDIM=" line is printed at all, this is also simply
-    the only occurrence, so using the last match is correct uniformly
-    for both cases rather than needing to detect which case applies.
+    "NDIM=" can appear in fort.7's own metadata twice: once for the
+    (possibly larger) *extended* system Auto-07p actually solves
+    internally and, only when that extended value actually differs
+    from what the model itself declares, a second time in an explicit
+    correction Auto-07p prints itself ("User-specified constants,
+    where different from above:"). The *last* occurrence is always the
+    correct, model-facing value to expose as SolutionPoint.state - for
+    example, IPS_PARABOLIC_WAVES's own doubled (u, du/dxi) travelling-
+    wave state prints "NDIM=2" for the internal system, then "NDIM=1"
+    for the model's own true, undoubled dimension; only the model's
+    own state (the first half of each data line's own wire-width state
+    columns - see _wire_state_count) belongs in SolutionPoint.state.
+    For a run where the two never differ (including every cold start
+    outside a state-doubling problem type), only one "NDIM=" line is
+    ever printed, so this is also simply the only occurrence.
 
     Raises ValueError if no metadata line mentions NDIM, which would
     mean the file is not a fort.7 file bifpy recognises.
@@ -293,28 +339,38 @@ def _stability_is_evaluated(lines: list[str]) -> bool:
     )
 
 
-def _parse_point_line(line: str, state_count: int, stability_is_evaluated: bool) -> results.SolutionPoint:
+def _parse_point_line(
+    line: str, wire_state_count: int, public_state_count: int, stability_is_evaluated: bool,
+) -> results.SolutionPoint:
     """Parses one data line of fort.7 (one computed point) into a
     SolutionPoint.
 
-    line is the raw text of the line. state_count is how many state
-    columns the line holds, as determined by _state_dimension from
-    fort.7's own metadata. stability_is_evaluated is whether this run's
-    problem type has stability at all, as determined by
+    line is the raw text of the line. wire_state_count
+    (_wire_state_count) is how many state-column fields actually sit
+    on the line, needed to correctly locate where they end and any
+    remaining parameter columns resume; public_state_count
+    (_public_state_count, never larger than wire_state_count) is how
+    many of those fields bifpy actually exposes as the returned
+    SolutionPoint's own state - only different from wire_state_count
+    for a handful of state-doubling problem types, where the extra,
+    wire-only fields are simply discarded here, attributed to neither
+    state nor parameters. stability_is_evaluated is whether this run's problem
+    type has stability at all, as determined by
     _stability_is_evaluated.
 
     A data line's whitespace-separated fields are, in order: the
     branch number, the point number, the raw point type code, the
     label, the value of the first continuation parameter, the solution
-    measure, one value per state column, and then the values of any
-    remaining continuation parameters (there is more than one
-    whenever icu, the argument to bifpy.auto._process.run,
-    has more than one entry - for example, continuing a periodic
-    orbit's period alongside a model parameter). Auto-07p only ever
-    prints the *first* continuation parameter's value right after the
-    label - every other one is printed at the end of the line, after
-    the state columns, which is why this function does not simply
-    read a single contiguous block of parameter values.
+    measure, one value per (wire-width) state column, and then the
+    values of any remaining continuation parameters (there is more
+    than one whenever icu, the argument to
+    bifpy.auto._process.run, has more than one entry - for
+    example, continuing a periodic orbit's period alongside a model
+    parameter). Auto-07p only ever prints the *first* continuation
+    parameter's value right after the label - every other one is
+    printed at the end of the line, after the state columns, which is
+    why this function does not simply read a single contiguous block
+    of parameter values.
 
     Auto-07p itself writes both the branch number and the point
     number as signed values, using their sign for two entirely
@@ -337,11 +393,11 @@ def _parse_point_line(line: str, state_count: int, stability_is_evaluated: bool)
     first_parameter_field = 4
     solution_measure_field = 5
     first_state_field = 6
-    first_remaining_parameter_field = first_state_field + state_count
+    first_remaining_parameter_field = first_state_field + wire_state_count
 
     first_parameter_value = fields[first_parameter_field]
     solution_measure = fields[solution_measure_field]
-    state_values = fields[first_state_field:first_remaining_parameter_field]
+    state_values = fields[first_state_field:first_state_field + public_state_count]
     remaining_parameter_values = fields[first_remaining_parameter_field:]
 
     parameter_values = [first_parameter_value, *remaining_parameter_values]
@@ -393,14 +449,15 @@ def parse_fort7(path) -> results.ContinuationResult:
     with open(path) as fort7_file:
         lines = fort7_file.readlines()
 
-    state_count = _state_dimension(lines)
+    public_state_count = _public_state_count(lines)
+    wire_state_count = _wire_state_count(lines, public_state_count)
     stability_is_evaluated = _stability_is_evaluated(lines)
 
     points_by_branch_number = {}
     for line in lines:
         if line.startswith(_METADATA_LINE_PREFIX) or not line.strip():
             continue
-        point = _parse_point_line(line, state_count, stability_is_evaluated)
+        point = _parse_point_line(line, wire_state_count, public_state_count, stability_is_evaluated)
         points_by_branch_number.setdefault(point.branch_number, []).append(point)
 
     branches = tuple(

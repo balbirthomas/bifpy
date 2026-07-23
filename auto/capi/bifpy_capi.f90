@@ -31,6 +31,34 @@
 ! - see bifpy_restart's docstring for which problem types this
 ! supports and a periodic-orbit-specific wrinkle in how it must be
 ! used).
+!
+! THE parnames/unames FEATURE. Real Auto-07p's own c.* files can name
+! individual PAR/U slots (the manual's own "Parameter Names" section:
+! "parnames = {1:'alpha', ...}", "unames = {...}"), after which every
+! other AUTO-constant that references a parameter or state variable -
+! ICP/icu, UZR, UZSTOP, THL, THU - may use that name in place of a
+! plain number, anywhere. Auto-07p's own real front end resolves every
+! one of these through a single function, NAMEIDX (auto/src/support.f90,
+! vendored here unmodified) - a name-or-number string is looked up
+! against a TYPE(INDEXSTR) name table (AUTO_CONSTANTS::parnames/
+! unames), with its own "PERIOD" special case (falls back to index 11,
+! Auto-07p's own reserved period slot, needing no table entry at all)
+! and leading "-" sign convention (UZR/UZSTOP's own "stop here"
+! marker), and a plain numeric-string fallback when the name is not in
+! the table at all (an ordinary "3" resolves to 3 directly). This
+! module reuses that same real NAMEIDX for every one of icu/UZR/
+! UZSTOP/THL/THU, rather than reimplementing name resolution
+! separately in Python - see resolve_icu, populate_ac_uzr,
+! populate_ac_thl and populate_ac_thu below, all of which now take a
+! *textual* (13-character, space-padded) form of their own index
+! argument for exactly this reason, and bifpy_resolve_icu, exposed
+! separately so bifpy.auto._worker can resolve icu on the Python side
+! before a run even starts (needed for building analytic-derivative
+! callback trampolines - see that subroutine's own docstring).
+! parnames/unames themselves must be populated (populate_ac_parnames/
+! populate_ac_unames below) before any of this other resolution
+! happens, mirroring how a real Auto-07p c.* file's own top-level
+! parnames/unames dict is read before anything that might reference it.
 module bifpy_capi
 
   use, intrinsic :: iso_c_binding
@@ -65,11 +93,11 @@ module bifpy_capi
   ! Auto-07p - already updating the same memory GETP reads, with no
   ! separate re-synchronization step needed anywhere, at any point
   ! during the run.
-  use support, only: ap => av, autostop
+  use support, only: ap => av, autostop, nameidx
 
   implicit none
   private
-  public :: bifpy_settings, bifpy_run, bifpy_restart
+  public :: bifpy_settings, bifpy_run, bifpy_restart, bifpy_resolve_icu
 
   ! Auto-07p's own numeric code for each problem type bifpy supports
   ! (its AUTOPARAMETERS%IPS field) - see the Auto-07p manual, chapter
@@ -188,42 +216,58 @@ contains
   ! auto/src/homcont.f90, calls the same STPNBV for its own cold
   ! start) - no other problem type's own starting-point routine reads
   ! DATFILE at all, so use_dat is only meaningful for these two.
-  subroutine bifpy_run(settings, icu, uzr_count, uzr_indices, uzr_values, &
+  subroutine bifpy_run(settings, icu_text, uzr_count, uzr_indices_text, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
-       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, &
-       stop_count, stop_indices, stop_values, status) &
+       thl_count, thl_indices_text, thl_values, thu_count, thu_indices_text, thu_values, &
+       stop_count, stop_indices, stop_values, &
+       parnames_count, parnames_indices, parnames_text, &
+       unames_count, unames_indices, unames_text, status) &
        bind(c, name="bifpy_run")
     type(bifpy_settings), intent(in) :: settings
-    integer(c_int), intent(in) :: icu(settings%nicu)
+    character(c_char), intent(in) :: icu_text(13, settings%nicu)
     integer(c_int), intent(in), value :: uzr_count
-    integer(c_int), intent(in) :: uzr_indices(uzr_count)
+    character(c_char), intent(in) :: uzr_indices_text(13, uzr_count)
     real(c_double), intent(in) :: uzr_values(uzr_count)
     integer(c_int), intent(in), value :: ifixed_count
     integer(c_int), intent(in) :: ifixed_values(ifixed_count)
     integer(c_int), intent(in), value :: ipsi_count
     integer(c_int), intent(in) :: ipsi_values(ipsi_count)
     integer(c_int), intent(in), value :: thl_count
-    integer(c_int), intent(in) :: thl_indices(thl_count)
+    character(c_char), intent(in) :: thl_indices_text(13, thl_count)
     real(c_double), intent(in) :: thl_values(thl_count)
     integer(c_int), intent(in), value :: thu_count
-    integer(c_int), intent(in) :: thu_indices(thu_count)
+    character(c_char), intent(in) :: thu_indices_text(13, thu_count)
     real(c_double), intent(in) :: thu_values(thu_count)
     integer(c_int), intent(in), value :: stop_count
     integer(c_int), intent(in) :: stop_indices(stop_count)
     integer(c_int), intent(in) :: stop_values(stop_count)
+    integer(c_int), intent(in), value :: parnames_count
+    integer(c_int), intent(in) :: parnames_indices(parnames_count)
+    character(c_char), intent(in) :: parnames_text(13, parnames_count)
+    integer(c_int), intent(in), value :: unames_count
+    integer(c_int), intent(in) :: unames_indices(unames_count)
+    character(c_char), intent(in) :: unames_text(13, unames_count)
     integer(c_int), intent(out) :: status
 
     ! ap itself is support.f90's own module-level AV (see this module's
     ! own "use support, only: ap => av" above) - not declared locally
     ! here on purpose.
     integer, allocatable :: icp(:)
+    integer :: icu(settings%nicu)
 
     call init_constants_module
     if (settings%use_dat /= 0) datfile = 'bifpy.dat'
-    call populate_ac_icu(icu)
-    call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
-    call populate_ac_thl(thl_count, thl_indices, thl_values)
-    call populate_ac_thu(thu_count, thu_indices, thu_values)
+    ! parnames/unames must be populated before icu is resolved (via
+    ! NAMEIDX) and before build_autoparameters/init1 dispatch to a
+    ! driver that resolves UZR/UZSTOP/THL/THU itself, deep inside the
+    ! vendored call chain (see populate_ac_parnames's own docstring).
+    call populate_ac_parnames(parnames_count, parnames_indices, parnames_text)
+    call populate_ac_unames(unames_count, unames_indices, unames_text)
+    icu = resolve_icu(icu_text, settings%nicu)
+    call populate_ac_icu(settings%nicu, icu_text)
+    call populate_ac_uzr(uzr_count, uzr_indices_text, uzr_values)
+    call populate_ac_thl(thl_count, thl_indices_text, thl_values)
+    call populate_ac_thu(thu_count, thu_indices_text, thu_values)
     call populate_ac_stop(stop_count, stop_indices, stop_values)
     ap = build_autoparameters(settings, icu, irs=0, isw=1)
     ap%nuzr = uzr_count
@@ -330,45 +374,57 @@ contains
   ! Fails via Auto-07p's own AUTOSTOP() (see bifpy_run's docstring for
   ! what that means for bifpy's subprocess-per-run design) if no
   ! record for label irs is found in fort.3.
-  subroutine bifpy_restart(settings, icu, irs, isw, uzr_count, uzr_indices, uzr_values, &
+  subroutine bifpy_restart(settings, icu_text, irs, isw, uzr_count, uzr_indices_text, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
-       thl_count, thl_indices, thl_values, thu_count, thu_indices, thu_values, &
-       stop_count, stop_indices, stop_values, status) &
+       thl_count, thl_indices_text, thl_values, thu_count, thu_indices_text, thu_values, &
+       stop_count, stop_indices, stop_values, &
+       parnames_count, parnames_indices, parnames_text, &
+       unames_count, unames_indices, unames_text, status) &
        bind(c, name="bifpy_restart")
     type(bifpy_settings), intent(in) :: settings
-    integer(c_int), intent(in) :: icu(settings%nicu)
+    character(c_char), intent(in) :: icu_text(13, settings%nicu)
     integer(c_int), intent(in), value :: irs
     integer(c_int), intent(in), value :: isw
     integer(c_int), intent(in), value :: uzr_count
-    integer(c_int), intent(in) :: uzr_indices(uzr_count)
+    character(c_char), intent(in) :: uzr_indices_text(13, uzr_count)
     real(c_double), intent(in) :: uzr_values(uzr_count)
     integer(c_int), intent(in), value :: ifixed_count
     integer(c_int), intent(in) :: ifixed_values(ifixed_count)
     integer(c_int), intent(in), value :: ipsi_count
     integer(c_int), intent(in) :: ipsi_values(ipsi_count)
     integer(c_int), intent(in), value :: thl_count
-    integer(c_int), intent(in) :: thl_indices(thl_count)
+    character(c_char), intent(in) :: thl_indices_text(13, thl_count)
     real(c_double), intent(in) :: thl_values(thl_count)
     integer(c_int), intent(in), value :: thu_count
-    integer(c_int), intent(in) :: thu_indices(thu_count)
+    character(c_char), intent(in) :: thu_indices_text(13, thu_count)
     real(c_double), intent(in) :: thu_values(thu_count)
     integer(c_int), intent(in), value :: stop_count
     integer(c_int), intent(in) :: stop_indices(stop_count)
     integer(c_int), intent(in) :: stop_values(stop_count)
+    integer(c_int), intent(in), value :: parnames_count
+    integer(c_int), intent(in) :: parnames_indices(parnames_count)
+    character(c_char), intent(in) :: parnames_text(13, parnames_count)
+    integer(c_int), intent(in), value :: unames_count
+    integer(c_int), intent(in) :: unames_indices(unames_count)
+    character(c_char), intent(in) :: unames_text(13, unames_count)
     integer(c_int), intent(out) :: status
 
     ! ap itself is support.f90's own module-level AV (see this module's
     ! own "use support, only: ap => av" above) - not declared locally
     ! here on purpose.
     integer, allocatable :: icp(:)
+    integer :: icu(settings%nicu)
     integer :: irs_found, nfpr_found, npar_found
     logical :: found
 
     call init_constants_module
-    call populate_ac_icu(icu)
-    call populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
-    call populate_ac_thl(thl_count, thl_indices, thl_values)
-    call populate_ac_thu(thu_count, thu_indices, thu_values)
+    call populate_ac_parnames(parnames_count, parnames_indices, parnames_text)
+    call populate_ac_unames(unames_count, unames_indices, unames_text)
+    icu = resolve_icu(icu_text, settings%nicu)
+    call populate_ac_icu(settings%nicu, icu_text)
+    call populate_ac_uzr(uzr_count, uzr_indices_text, uzr_values)
+    call populate_ac_thl(thl_count, thl_indices_text, thl_values)
+    call populate_ac_thu(thu_count, thu_indices_text, thu_values)
     call populate_ac_stop(stop_count, stop_indices, stop_values)
     ap = build_autoparameters(settings, icu, irs=irs, isw=isw)
     ap%nuzr = uzr_count
@@ -450,6 +506,38 @@ contains
     status = 0
 
   end subroutine bifpy_restart
+
+  ! Resolves icu_text against parnames (see resolve_icu's own docstring
+  ! below) and returns the result via resolved_icu - exposed at the
+  ! bind(c) boundary as its own entry point, separate from
+  ! bifpy_run/bifpy_restart, so bifpy.auto._worker can obtain icu's own
+  ! real, resolved 1-based PAR indices *before* calling bifpy_run/
+  ! bifpy_restart. This is needed to build the numpy-array scatter
+  ! columns an analytic-derivative callback's own return value is
+  ! written into (see bifpy.auto._worker._make_func_trampoline's own
+  ! icu_columns) - those trampolines are built, and must already know
+  ! every icu entry's real integer index, before bifpy_run/bifpy_restart
+  ! itself is ever called (bifpy_run's own internal resolve_icu call
+  ! happens too late for that purpose - after the run has already
+  ! started). Reuses Auto-07p's own real NAMEIDX (via resolve_icu/
+  ! populate_ac_parnames, unmodified) rather than reimplementing name
+  ! resolution in Python - see this module's own docstring section on
+  ! the parnames/unames feature. Harmless to call again here even
+  ! though bifpy_run/bifpy_restart will re-populate parnames themselves
+  ! moments later - populate_ac_parnames simply deallocates and
+  ! reallocates, with no state left over between calls.
+  subroutine bifpy_resolve_icu(icu_text, nicu, parnames_count, parnames_indices, parnames_text, resolved_icu) &
+       bind(c, name="bifpy_resolve_icu")
+    integer(c_int), intent(in), value :: nicu
+    character(c_char), intent(in) :: icu_text(13, nicu)
+    integer(c_int), intent(in), value :: parnames_count
+    integer(c_int), intent(in) :: parnames_indices(parnames_count)
+    character(c_char), intent(in) :: parnames_text(13, parnames_count)
+    integer(c_int), intent(out) :: resolved_icu(nicu)
+
+    call populate_ac_parnames(parnames_count, parnames_indices, parnames_text)
+    resolved_icu = resolve_icu(icu_text, nicu)
+  end subroutine bifpy_resolve_icu
 
   ! Injects HomCont's own AUTO-constants (auto/src/homcont.f90's INHO
   ! normally reads these from a fort.12 file, which bifpy never
@@ -709,20 +797,110 @@ contains
     icp(nicu+1:) = 0
   end subroutine allocate_icp
 
+  ! Converts one fixed-width, 13-individual-c_char entry (the shape
+  ! every name/index argument below arrives in - see this module's own
+  ! docstring section on the parnames/unames feature for why: a
+  ! CHARACTER(LEN=13) dummy argument is not itself guaranteed
+  ! C-interoperable, but an array of 13 separate, individually
+  ! C-interoperable length-1 c_char elements is - the same convention
+  ! populate_ac_stop's own existing code (and getp_c, auto/src/user_c.f90,
+  ! for its own 3-character code) already uses) into a real Fortran
+  ! CHARACTER(13) value nameidx/direct assignment can use directly.
+  ! Space-padding (not NUL-padding) is required on the Python side that
+  ! builds these buffers - Fortran's own CHARACTER comparisons and
+  ! assignments are always blank-padded, matching NAMEIDX's own
+  ! TRIM/exact-match semantics against parnames/unames.
+  function char13(buf) result(text)
+    character(c_char), intent(in) :: buf(13)
+    character(len=13) :: text
+    integer :: k
+
+    do k = 1, 13
+       text(k:k) = buf(k)
+    end do
+  end function char13
+
+  ! Resolves every entry of icu_text (bifpy_run/bifpy_restart's own
+  ! textual icu argument - see this module's own docstring section on
+  ! the parnames/unames feature) against AUTO_CONSTANTS::parnames via
+  ! Auto-07p's own real NAMEIDX (auto/src/support.f90) - the same
+  ! function INIT3 already calls, unmodified, for every UZR/UZSTOP/THL
+  ! entry today, just reused here directly rather than reimplemented,
+  ! so a name resolves with exactly Auto-07p's own real semantics
+  ! (including its own leading "-" sign convention and "PERIOD"
+  ! fallback) with no separate bifpy-side implementation of that logic
+  ! to keep in sync. parnames must already be populated (see
+  ! populate_ac_parnames) before this is called.
+  function resolve_icu(icu_text, nicu) result(icu)
+    integer, intent(in) :: nicu
+    character(c_char), intent(in) :: icu_text(13, nicu)
+    integer :: icu(nicu)
+    integer :: i
+
+    do i = 1, nicu
+       icu(i) = nameidx(char13(icu_text(:, i)), parnames)
+    end do
+  end function resolve_icu
+
+  ! Populates AUTO_CONSTANTS::parnames/unames - Auto-07p's own name
+  ! tables for parameters/state variables respectively (real Auto-07p's
+  ! own c.* files set these via their own top-level "parnames = {...}"/
+  ! "unames = {...}" dict syntax - see the manual's "Parameter Names"
+  ! section). Every other AUTO-constant that can reference a parameter
+  ! or state variable by name (icu, and UZR/UZSTOP/THL/THU's own
+  ! indices) resolves against these same two tables, via Auto-07p's own
+  ! real NAMEIDX (auto/src/support.f90) - never a separate bifpy-side
+  ! name-resolution implementation. Must be called before
+  ! populate_ac_icu/resolve_icu and before build_autoparameters
+  ! dispatches to a driver that calls INIT3 (which resolves
+  ! UZR/UZSTOP/THL/THU itself, deep inside the vendored call chain -
+  ! see populate_ac_uzr's own docstring).
+  subroutine populate_ac_parnames(parnames_count, parnames_indices, parnames_text)
+    integer(c_int), intent(in) :: parnames_count
+    integer(c_int), intent(in) :: parnames_indices(parnames_count)
+    character(c_char), intent(in) :: parnames_text(13, parnames_count)
+    integer :: i
+
+    if (allocated(parnames)) deallocate(parnames)
+    allocate(parnames(parnames_count))
+    do i = 1, parnames_count
+       parnames(i)%index = parnames_indices(i)
+       parnames(i)%str = char13(parnames_text(:, i))
+    end do
+  end subroutine populate_ac_parnames
+
+  subroutine populate_ac_unames(unames_count, unames_indices, unames_text)
+    integer(c_int), intent(in) :: unames_count
+    integer(c_int), intent(in) :: unames_indices(unames_count)
+    character(c_char), intent(in) :: unames_text(13, unames_count)
+    integer :: i
+
+    if (allocated(unames)) deallocate(unames)
+    allocate(unames(unames_count))
+    do i = 1, unames_count
+       unames(i)%index = unames_indices(i)
+       unames(i)%str = char13(unames_text(:, i))
+    end do
+  end subroutine populate_ac_unames
+
   ! Populates AUTO_CONSTANTS::ICU, the *textual* form of the
   ! continuation parameter list some of Auto-07p's own reporting code
   ! (STHD, which writes the run's header to fort.7) reads directly
-  ! rather than going through the plain integer icu argument
-  ! bifpy_run/bifpy_restart take - see bifpy_run's own original
-  ! comment on this (now shared, since both subroutines need it
-  ! identically).
-  subroutine populate_ac_icu(icu)
-    integer(c_int), intent(in) :: icu(:)
+  ! rather than going through the resolved integer icu array
+  ! bifpy_run/bifpy_restart build via resolve_icu above - see
+  ! bifpy_run's own original comment on this (now shared, since both
+  ! subroutines need it identically). icu_text is stored exactly as
+  ! given (a name or a formatted number, whichever the caller supplied)
+  ! - not reformatted - matching what a real Auto-07p c.* file's own
+  ! ICP entry would look like verbatim, name or number.
+  subroutine populate_ac_icu(nicu, icu_text)
+    integer, intent(in) :: nicu
+    character(c_char), intent(in) :: icu_text(13, nicu)
     integer :: i
 
-    allocate(ac_icu(size(icu)))
-    do i = 1, size(icu)
-       write(ac_icu(i), '(I0)') icu(i)
+    allocate(ac_icu(nicu))
+    do i = 1, nicu
+       ac_icu(i) = char13(icu_text(:, i))
     end do
   end subroutine populate_ac_icu
 
@@ -740,26 +918,27 @@ contains
   ! arrays the exact same way regardless of how they were grouped here
   ! - grouping would add complexity for no behavioural difference.
   !
-  ! A negative uzr_indices(i) means "stop the run here" (the manual's
-  ! own "preceded by a minus sign" convention): NAMEIDX
-  ! (auto/src/support.f90) parses a leading "-" in the index string
-  ! itself and returns a correspondingly
-  ! negative index, which INIT3 then copies unchanged into IUZ, so
-  ! writing the sign directly into the formatted index string here
-  ! (rather than a separate IVUZSTOP entry - Auto-07p's own alternative,
-  ! always-stop mechanism, not exposed separately here since a negative
-  ! UZR index already covers stopping) is sufficient - no separate
-  ! stop/no-stop flag is needed.
-  subroutine populate_ac_uzr(uzr_count, uzr_indices, uzr_values)
+  ! A uzr_indices(i) entry whose own text starts with "-" means "stop
+  ! the run here" (the manual's own "preceded by a minus sign"
+  ! convention): NAMEIDX (auto/src/support.f90, called from INIT3, not
+  ! here - see this module's own docstring section on the parnames/
+  ! unames feature) parses a leading "-" in the index string itself and
+  ! returns a correspondingly negative index, which INIT3 then copies
+  ! unchanged into IUZ - bifpy.auto._worker writes that sign directly
+  ! into the text passed here (rather than a separate IVUZSTOP entry -
+  ! Auto-07p's own alternative, always-stop mechanism, not exposed
+  ! separately here since a negative UZR index already covers
+  ! stopping), whether the entry is a plain number or a name.
+  subroutine populate_ac_uzr(uzr_count, uzr_indices_text, uzr_values)
     integer(c_int), intent(in) :: uzr_count
-    integer(c_int), intent(in) :: uzr_indices(uzr_count)
+    character(c_char), intent(in) :: uzr_indices_text(13, uzr_count)
     real(c_double), intent(in) :: uzr_values(uzr_count)
     integer :: i
 
     if (allocated(ivuzr)) deallocate(ivuzr)
     allocate(ivuzr(uzr_count))
     do i = 1, uzr_count
-       write(ivuzr(i)%index, '(I0)') uzr_indices(i)
+       ivuzr(i)%index = char13(uzr_indices_text(:, i))
        allocate(ivuzr(i)%var(1))
        ivuzr(i)%var(1) = uzr_values(i)
     end do
@@ -781,16 +960,16 @@ contains
   ! reads THL(I) (I indexing an entry's *position* in ICP, not its own
   ! absolute parameter number) by scanning IVTHL for a matching ICP(I),
   ! one weight per match, no per-parameter list at all.
-  subroutine populate_ac_thl(thl_count, thl_indices, thl_values)
+  subroutine populate_ac_thl(thl_count, thl_indices_text, thl_values)
     integer(c_int), intent(in) :: thl_count
-    integer(c_int), intent(in) :: thl_indices(thl_count)
+    character(c_char), intent(in) :: thl_indices_text(13, thl_count)
     real(c_double), intent(in) :: thl_values(thl_count)
     integer :: i
 
     if (allocated(ivthl)) deallocate(ivthl)
     allocate(ivthl(thl_count))
     do i = 1, thl_count
-       write(ivthl(i)%index, '(I0)') thl_indices(i)
+       ivthl(i)%index = char13(thl_indices_text(:, i))
        ivthl(i)%var = thl_values(i)
     end do
   end subroutine populate_ac_thl
@@ -805,16 +984,16 @@ contains
   ! scan-for-a-matching-ICP-entry loop). thu_indices/thu_values follow
   ! the same flattened (index, weight) pair convention as THL's own
   ! populate_ac_thl above.
-  subroutine populate_ac_thu(thu_count, thu_indices, thu_values)
+  subroutine populate_ac_thu(thu_count, thu_indices_text, thu_values)
     integer(c_int), intent(in) :: thu_count
-    integer(c_int), intent(in) :: thu_indices(thu_count)
+    character(c_char), intent(in) :: thu_indices_text(13, thu_count)
     real(c_double), intent(in) :: thu_values(thu_count)
     integer :: i
 
     if (allocated(ivthu)) deallocate(ivthu)
     allocate(ivthu(thu_count))
     do i = 1, thu_count
-       write(ivthu(i)%index, '(I0)') thu_indices(i)
+       ivthu(i)%index = char13(thu_indices_text(:, i))
        ivthu(i)%var = thu_values(i)
     end do
   end subroutine populate_ac_thu

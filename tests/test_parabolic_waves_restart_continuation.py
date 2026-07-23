@@ -95,15 +95,15 @@ def test_fold_locus_stays_exactly_at_r_equals_zero_as_wave_speed_varies():
     points = locus.branches[0].points
     assert len(points) > 5
 
-    # point.parameters has 3 entries, not 2, despite icu only naming
-    # two - Auto-07p's own AUTOAE-family fold-locus continuation
-    # auto-appends one further parameter (a reference/norm quantity
-    # its own extended system needs), inserted between the two named
-    # ones: (r, auto-appended, wave_speed) - the same auto-appending
-    # pattern equilibrium/general-BVP fold-locus continuations also have.
+    # point.parameters has exactly 2 entries here, one per icu -
+    # IPS_PARABOLIC_WAVES doubles the state internally (the wave-ODE's
+    # own (u, du/dxi) pair - see bifpy.auto._worker's own module
+    # docstring), but that doubling is confined to state (truncated
+    # back to the model's own true dimension, 1, in
+    # SolutionPoint.state) and never spills into parameters.
     seen_distinct_wave_speeds = set()
     for point in points:
-        r, _auto_appended, wave_speed = point.parameters
+        r, wave_speed = point.parameters
         assert math.isclose(r, 0.0, abs_tol=1e-6)
         seen_distinct_wave_speeds.add(round(wave_speed, 3))
     # confirms the locus genuinely moved in wave_speed, not just

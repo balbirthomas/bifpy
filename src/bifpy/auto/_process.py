@@ -88,6 +88,7 @@ import sys
 import tempfile
 
 from bifpy.auto import _capi, _parsing, _worker
+from bifpy import results
 
 
 def _multiprocessing_context():
@@ -258,6 +259,50 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
         )
 
 
+def _check_name_entries(icu=None, uzr=None, uzstop=None, thl=None, thu=None, parnames=None, unames=None):
+    """Raises ValueError immediately, before any subprocess starts, if
+    icu or any AUTO-constant dict below contains a str entry that
+    cannot possibly be a valid Auto-07p name - longer than 13
+    characters (Auto-07p's own fixed CHARACTER(13) name-table slot
+    width - auto/src/auto_constants.f90's INDEXSTR) or containing a
+    non-ASCII character (bifpy.auto._worker packs every name into a
+    plain, single-byte c_char buffer). Does NOT check whether a name
+    actually exists in parnames/unames, nor reject Auto-07p's own
+    "PERIOD" special case (which needs no table entry at all - see
+    NAMEIDX's own fallback, auto/src/support.f90) - existence is
+    checked inside Auto-07p's own real NAMEIDX at run time, via its
+    own AUTOSTOP() error path (see bifpy.auto._worker's own module
+    docstring), the same way an unrecognized name has always failed
+    for UZR/UZSTOP/THL/THU. An int entry is always valid here - no
+    length/encoding concerns apply to it.
+    """
+    def check_one(value, where):
+        if not isinstance(value, str):
+            return
+        if len(value) > 13:
+            raise ValueError(
+                f"{where} entry {value!r} is longer than 13 characters - Auto-07p's own "
+                f"name tables (auto/src/auto_constants.f90's INDEXSTR) store each name in "
+                f"a fixed CHARACTER(13) slot."
+            )
+        try:
+            value.encode("ascii")
+        except UnicodeEncodeError:
+            raise ValueError(
+                f"{where} entry {value!r} is not ASCII - Auto-07p's own name tables only "
+                f"ever hold plain ASCII characters."
+            ) from None
+
+    for entry in icu or ():
+        check_one(entry, "icu")
+    for mapping, where in ((uzr, "uzr"), (uzstop, "uzstop"), (thl, "thl"), (thu, "thu")):
+        for key in mapping or {}:
+            check_one(key, where)
+    for names, where in ((parnames, "parnames"), (unames, "unames")):
+        for name in (names or {}).values():
+            check_one(name, where)
+
+
 def _check_stop_entries(stop):
     """Raises ValueError if stop (Auto-07p's own STOP AUTO-constant -
     see the manual's "Diagram Limits" chapter, "STOP" section) contains
@@ -306,10 +351,128 @@ def _check_stop_entries(stop):
             )
 
 
+def _named(values, registered_names, prefix, indices=None):
+    """Thin wrapper around results.NamedValues.from_registered_names -
+    see that method's own docstring."""
+    return results.NamedValues.from_registered_names(values, registered_names, prefix, indices=indices)
+
+
+def _named_tangent(tangent, parnames, unames):
+    """Wraps SolutionPoint.tangent's own parameters/state fields as
+    results.NamedValues (see _apply_names's own docstring for the full
+    picture). Unlike its four mesh-based siblings (see _named_mesh_tangent
+    below), plain Tangent.state is a single flat tuple, not one row per
+    mesh point - a genuinely different shape from
+    PeriodicOrbitTangent/HomoclinicOrbitTangent/OptimalityOrbitTangent/
+    BoundaryValueSolutionTangent, even though all five share the same
+    three field names. None in, None out - both fields are optional.
+    """
+    if tangent is None:
+        return None
+    return dataclasses.replace(
+        tangent,
+        parameters=_named(tangent.parameters, parnames, "PAR", indices=tangent.active_parameters),
+        state=_named(tangent.state, unames, "U"),
+    )
+
+
+def _named_mesh_tangent(tangent, parnames, unames):
+    """Wraps one mesh-based tangent dataclass instance's own
+    parameters/state fields as results.NamedValues - shared by
+    PeriodicOrbitTangent, HomoclinicOrbitTangent,
+    OptimalityOrbitTangent and BoundaryValueSolutionTangent, all
+    identical in shape (active_parameters, parameters, one
+    results.NamedValues per mesh point in state) field for field. See
+    _named_tangent above for the single, flat-state Tangent this is
+    NOT used for. None in, None out.
+    """
+    if tangent is None:
+        return None
+    return dataclasses.replace(
+        tangent,
+        parameters=_named(tangent.parameters, parnames, "PAR", indices=tangent.active_parameters),
+        state=tuple(_named(row, unames, "U") for row in tangent.state),
+    )
+
+
+def _named_orbit(orbit, parnames, unames):
+    """Wraps one mesh-based orbit dataclass instance's own state (one
+    results.NamedValues per mesh point) and tangent (see
+    _named_mesh_tangent) - shared by PeriodicOrbit, HomoclinicOrbit,
+    OptimalityOrbit and BoundaryValueSolution, all of which have both
+    fields in this same shape. None in, None out."""
+    if orbit is None:
+        return None
+    return dataclasses.replace(
+        orbit,
+        state=tuple(_named(row, unames, "U") for row in orbit.state),
+        tangent=_named_mesh_tangent(orbit.tangent, parnames, unames),
+    )
+
+
+def _read_resolved_icu(output_dir):
+    """Reads back icu's own resolved, real integer PAR(*) indices,
+    written by _worker._write_resolved_icu inside the subprocess (see
+    that function's own docstring for why this crosses the parent/
+    subprocess boundary via a file, the same way fort.7/8/9 already
+    do, rather than a direct return value: resolving a name against
+    parnames can only safely happen inside the subprocess, since a
+    name Auto-07p cannot resolve at all terminates the whole host
+    process via AUTOSTOP() - see this module's own docstring)."""
+    path = pathlib.Path(output_dir) / _worker.RESOLVED_ICU_FILENAME
+    return [int(token) for token in path.read_text().split(",")]
+
+
+def _apply_names(result, icu, parnames, unames):
+    """Walks a freshly-parsed ContinuationResult, wrapping every field
+    this module documents as "a 0-indexed tuple of numbers" (backed by
+    Auto-07p's own PAR(*)/U(*)) as a results.NamedValues instead of a
+    plain tuple - see that class's own docstring for what this adds
+    (name-based access, via parnames/unames - the parnames=/unames=
+    arguments to run/restart - or an automatic placeholder name
+    otherwise) and why it changes nothing for existing code that only
+    ever indexes with a plain int or iterates.
+
+    Always applied - even when parnames/unames/icu carry no real names
+    at all (the every-caller-before-this-feature-existed case) - since
+    every position still gets a real, auto-generated placeholder name
+    (results.NamedValues.from_registered_names), and the wrapped field
+    behaves exactly like the plain tuple it replaces for every purpose
+    but name-based indexing.
+
+    icu must be the *resolved* icu (see _read_resolved_icu) - a plain
+    list of real, 1-based int PAR(*) indices, never a name - needed on
+    its own (not just via parnames) because SolutionPoint.parameters is
+    indexed by *position in icu*, not by Auto-07p's own PAR(*)
+    numbering directly - parameters[i] is PAR(icu[i]), not PAR(i+1) -
+    see that field's own docstring.
+    """
+    def named_point(point):
+        point = dataclasses.replace(
+            point,
+            parameters=_named(point.parameters, parnames, "PAR", indices=icu),
+            state=_named(point.state, unames, "U"),
+            tangent=_named_tangent(point.tangent, parnames, unames),
+            periodic_orbit=_named_orbit(point.periodic_orbit, parnames, unames),
+            homoclinic_orbit=_named_orbit(point.homoclinic_orbit, parnames, unames),
+            optimality_orbit=_named_orbit(point.optimality_orbit, parnames, unames),
+            boundary_value_solution=_named_orbit(point.boundary_value_solution, parnames, unames),
+        )
+        if point.all_parameters is not None:
+            point = dataclasses.replace(point, all_parameters=_named(point.all_parameters, parnames, "PAR"))
+        return point
+
+    branches = tuple(
+        dataclasses.replace(branch, points=tuple(named_point(point) for point in branch.points))
+        for branch in result.branches
+    )
+    return dataclasses.replace(result, branches=branches)
+
+
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
         uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False,
         jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-        uzstop=None, stop=None):
+        uzstop=None, stop=None, parnames=None, unames=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -330,7 +493,16 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     of parameter indices to continue in - always 1-based, matching
     Auto-07p's own PAR/ICP numbering (see the CONVENTION comment atop
     bifpy.auto._capi's reserved-index constants for why); subtract 1 from
-    an entry to index parameters/state/all_parameters with it.
+    an entry to index parameters/state/all_parameters with it. Each entry
+    may also be a str name already registered via parnames below - see
+    bifpy.auto._worker.run's own docstring for how names resolve.
+
+    parnames/unames are Auto-07p's own parnames/unames AUTO-constants -
+    see bifpy.auto._worker.run's own docstring for their convention
+    ({index: name} dicts, 1-based, matching PAR(*)/U(*) numbering
+    directly). Once given, a name may be used in place of the matching
+    number anywhere an index is otherwise accepted here - icu, uzr,
+    uzstop, thl, thu - exactly as in a real Auto-07p c.* file.
 
     uzr is Auto-07p's own UZR AUTO-constant - see bifpy.auto._worker.run's
     own docstring for its convention. Points it labels get
@@ -441,8 +613,11 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     settings["ips"] is not a problem type bifpy currently implements,
     if settings["jac"] is 1 or -1 while jac/bcnd_jac/icnd_jac/fopt_jac
     are missing wherever Auto-07p would actually need them (see above),
-    or if stop contains an entry Auto-07p's own STOP format cannot
-    represent (see above).
+    if stop contains an entry Auto-07p's own STOP format cannot
+    represent (see above), or if icu/uzr/uzstop/thl/thu/parnames/unames
+    contains a str entry that cannot possibly be a valid Auto-07p name
+    (see bifpy.auto._worker's own module docstring section on the
+    parnames/unames feature).
     Raises AutoError if the run does not complete successfully.
     """
     if settings["ips"] not in _SUPPORTED_IPS_VALUES:
@@ -455,6 +630,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
         fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION,
     )
     _check_stop_entries(stop)
+    _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
 
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
@@ -468,7 +644,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
         args=(
             func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
             dat is not None, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames,
         ),
     )
     _run_process(process, output_dir)
@@ -543,6 +719,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
         )
         result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
     result = _attach_fort9_data(result, output_dir, settings)
+    result = _apply_names(result, _read_resolved_icu(output_dir), parnames, unames)
 
     if keep_output:
         result = dataclasses.replace(result, output_directory=output_dir)
@@ -608,7 +785,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
             stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
             ifixed=None, ipsi=None, source_ips=None, keep_output=False,
             jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-            uzstop=None, stop=None):
+            uzstop=None, stop=None, parnames=None, unames=None):
     """Restarts an Auto-07p continuation from a point a previous
     run (or restart) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -675,6 +852,8 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     run's own docstring (and bifpy.auto._worker.run's) for
     their conventions. ifixed/ipsi are only meaningful for HomCont -
     see the same docstrings.
+
+    parnames/unames follow the same convention as run's own.
 
     source_ips is the problem type restart_point itself came from.
     Defaults to settings["ips"] (the common case: restarting within
@@ -808,9 +987,11 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     data this needs (see bifpy.auto._parsing.write_restart_record and
     write_periodic_orbit_restart_record), if settings["jac"] is 1 or
     -1 while jac/bcnd_jac/icnd_jac/fopt_jac are missing wherever
-    Auto-07p would actually need them (see above), or if stop contains
+    Auto-07p would actually need them (see above), if stop contains
     an entry Auto-07p's own STOP format cannot represent (see run's
-    own docstring).
+    own docstring), or if icu/uzr/uzstop/thl/thu/parnames/unames
+    contains a str entry that cannot possibly be a valid Auto-07p name
+    (see run's own docstring).
     Raises AutoError if the run does not complete successfully -
     including if restart_point's label cannot be found in the restart
     file this function writes, which should not normally happen, since
@@ -828,6 +1009,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
         fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
     )
     _check_stop_entries(stop)
+    _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
     if source_ips is None:
         source_ips = settings["ips"]
 
@@ -861,7 +1043,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
         args=(
             func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
             ifixed, ipsi, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames,
         ),
     )
     _run_process(process, output_dir)
@@ -939,6 +1121,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
         )
         result = _parsing.attach_algebraic_data(result, tangents_by_label, metadata_by_label)
     result = _attach_fort9_data(result, output_dir, settings)
+    result = _apply_names(result, _read_resolved_icu(output_dir), parnames, unames)
 
     if keep_output:
         result = dataclasses.replace(result, output_directory=output_dir)
@@ -949,7 +1132,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
 
 def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
                         use_dat, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu,
-                        uzstop, stop):
+                        uzstop, stop, parnames, unames):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -966,13 +1149,13 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
             func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
             ifixed=ifixed, ipsi=ipsi, use_dat=use_dat,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
-            thl=thl, thu=thu, uzstop=uzstop, stop=stop,
+            thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames,
         )
 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
                                 ifixed, ipsi, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
-                                thl, thu, uzstop, stop):
+                                thl, thu, uzstop, stop, parnames, unames):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy.auto._worker.restart instead of bifpy.auto._worker.run.
     sys.stdout.flush()
@@ -985,5 +1168,5 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
             func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
             uzr=uzr, ifixed=ifixed, ipsi=ipsi,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
-            thl=thl, thu=thu, uzstop=uzstop, stop=stop,
+            thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames,
         )
