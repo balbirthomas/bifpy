@@ -59,6 +59,8 @@ incrementally.
 | `enzyme_two_cell_branch_switching.py` | `enz` | Direct port - same model (a two-cell enzyme reaction), parameters, and settings as the real demo, including its own `parnames`/`unames` AUTO-constants. The first example in this directory to use `mxbf` (Auto-07p's own `MXBF=-1`: automatically switch onto the first bifurcating branch found, in one direction only, all within a single `run()` call - no bifpy-side branch-switching code needed) together with `stop=['LP3']` (each traced branch stops at its own third fold). Matches the real demo to 5-6 significant figures everywhere except the very last point's dependent state values, a known floating-point-sensitive near-degenerate branch crossing (see the module's own docstring) |
 | `food_chain_periodic_orbit_pvls_bound.py` | `pp3` | Direct port of the real demo's own first two runs - same model as `ppp` (`predator_prey_chain_hopf_continuation.py`) but not the same parameter values (`pp3.f90`'s own `STPNT` sets `PAR(4)=4.0`, where `ppp`'s own `STPNT` sets it to `3.0` - the same equations do not imply the same starting parameters). The first example in this directory to use `pvls`'s own `extras.getp` (Auto-07p's own real `GETP` function, not a Python reimplementation): a combined norm computed via `extras.getp('NRM', ic)` over the whole periodic orbit, matching the real demo's own `PVLS` almost verbatim, bounded by `uzstop` on `PAR(9)`. Matches the real demo digit-for-digit for the equilibrium run and to 5-6 significant figures for the periodic-orbit run. The real demo's own third run (a Hopf locus, no `PVLS` involved) is not ported - identical in structure to `ppp`'s own already-ported run 3 |
 | `ext_spurious_bvp_solutions.py` | `ext` | Direct port - same model, parameters, and settings as the real demo's own two-run script: a deliberately coarse, fixed mesh (`IAD=0`) makes the branch points found on the trivial solution measurably off their true integer eigenvalues, illustrating the discretization error the manual's own "Spurious Solutions to BVP" name refers to; the second run branch-switches (`ISW=-1`) from the third branch point found, at a finer mesh resolution (`NCOL=3`), onto the genuinely nonlinear bifurcating branch. Matches the real demo digit-for-digit throughout - see the module's own docstring for a naming subtlety worth knowing when picking "the third branch point" out of a labeled list |
+| `a_to_b_reaction_hopf_continuation.py` | `ab` | Direct port - same model (a CSTR running the A -> B exothermic reaction), parameters, and settings as the real demo's own three-run script: sweeps one parameter to label six seed points (four via `UZR`, plus the run's own start and `UZSTOP` end), re-continues the equilibrium in a second parameter from every one of those six in turn (seven Hopf bifurcations found in total across them), then branch-switches onto each one's own bifurcating periodic-orbit family. Matches the real demo digit-for-digit for six of the seven periodic-orbit families; the seventh (closest to a homoclinic explosion) lands on a nearby-but-different point of a genuinely, rapidly oscillating trajectory - see the module's own docstring |
+| `lorenz_period_doubling_cascade.py` | `lor` | Direct port - same model (the Lorenz equations, the same one `lrz`'s own `lorenz_equations_hopf_continuation.py` already ports) but a different part of its bifurcation structure: starts already on a large periodic orbit at rho=280 (read in from the real demo's own bundled `lor.dat`, via `dat=`), then branch-switches (`ISW=-1`) twice in a row at successive period-doublings, the start of the system's own period-doubling route to chaos at this rho. Matches the real demo digit-for-digit throughout |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -73,7 +75,7 @@ problem-type research first.
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
 integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
 all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
-`ab`, `abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
+`abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
 above), `enz` (its own single run relies on `MXBF`'s negative-sign
 convention, "trace each bifurcating branch in one direction only" -
 not yet exposed by `bifpy.auto`, which always traces both - see the
@@ -81,7 +83,7 @@ Pending Tasks list in `docs/TODO.md`), `ops`, `pcl`, `phs`, `pla`,
 `plp`, `pp2`, `pp3` (its own second/third runs need `pvls=` to expose
 the full orbit mesh, not yet supported - see the Pending Tasks list in
 `docs/TODO.md`), `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`,
-`lcbp`, `lor`, `pen`, `log` (ported above), `exp` (ported
+`lcbp`, `pen`, `log` (ported above), `exp` (ported
 above), `ivp` (ported above), `lrz` (ported above), `hen` (ported
 above), `fhn` (ported above), `frc` (ported above), `ppp` (ported
 above), `abc` (ported above)
