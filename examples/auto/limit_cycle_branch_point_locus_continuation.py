@@ -68,18 +68,15 @@ continuation seeded from such a point can drift onto a visibly
 different family (a parameter that should track its own locus
 appearing "frozen" instead).
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running lcbp.auto unmodified -
-matching to 5-6 significant figures throughout, except each locus's
-own "backward" direction very near the model's own coordinate
-singularity at u1=u2=0 (r=sqrt(u1^2+u2^2)=0, which both this module's
-own make_jac and lcbp.f90's own real DFDU divide by identically) -
-the same category of narrow, near-degenerate floating-point
-sensitivity enzyme_two_cell_branch_switching.py's own docstring
-already describes for a different demo, not a new defect.
-
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running lcbp.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running lcbp.auto unmodified - to 5-6 significant
+figures throughout, except each locus's own "backward" direction very
+near the model's own coordinate singularity at u1=u2=0
+(r=sqrt(u1^2+u2^2)=0, which both this module's own make_jac and
+lcbp.f90's own real DFDU divide by identically) - the same category of
+narrow, near-degenerate floating-point sensitivity
+enzyme_two_cell_branch_switching.py's own docstring already describes
+for a different demo, not a new defect.
 
 Run this example with:
 

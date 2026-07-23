@@ -38,8 +38,8 @@ instead restarts from run 1's own very first point (amp=0 again) and
 continues amp much further, up to 10.0, showing the forced oscillator's
 own response growing without the a-parameter drift run 2 explores.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running ffn.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running ffn.auto unmodified.
 
 Run this example with:
 

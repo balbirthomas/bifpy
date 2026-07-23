@@ -54,8 +54,8 @@ torus-locus continuation has no separate "generic" ISW=3 variant:
 Auto-07p's own INITPS builds the identical extended system either way,
 regardless of how many real model parameters end up free within it.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running tor.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running tor.auto unmodified.
 
 Run this example with:
 

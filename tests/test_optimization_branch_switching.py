@@ -71,19 +71,16 @@ grow together, moving away from the branch point).
 Restarting an existing IPS=15 point with icu genuinely reconfigured
 (not just widened) this way relies on Auto-07p's own real
 FINDLB/STPNBV machinery correctly recognizing the active-parameter set
-has changed and computing a fresh extended-system direction for it
-(rather than reusing the previous, now-mismatched tangent verbatim) -
-bifpy_capi.f90's own bifpy_restart used to never set AP%NFPR from
-FINDLB's own restart-point-derived value the way upstream Auto-07p's
-own FINDLB_OR_STOP does, so AUTOOP's own NFPRPREV<6 check (deciding
-between a first-ever entry into this problem type and a genuine
-reconfigured-icu restart) always saw the wrong, stale default and took
-the wrong branch - the added model parameter accordingly never moved
-at all. Also see
+has changed and computing a fresh extended-system direction for it,
+rather than reusing the previous, now-mismatched tangent verbatim:
+bifpy_capi.f90's own bifpy_restart must set AP%NFPR from FINDLB's own
+restart-point value, matching upstream Auto-07p's own
+FINDLB_OR_STOP - AUTOOP's own restart-vs-first-entry check reads
+AP%NFPR before deciding which procedure to use, so without this the
+added model parameter has no way to ever move. See also
 examples/auto/optimization_of_periodic_solutions_continuation.py
-(the real demo's own Runs 5-6, ported directly, cross-checked digit
-for digit against the real installed Auto-07p) for the same mechanism
-exercised end to end.
+(the real demo's own Runs 5-6) for the same mechanism exercised end
+to end.
 """
 
 from bifpy import auto

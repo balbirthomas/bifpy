@@ -11,8 +11,8 @@ bifpy's Auto Python API (bifpy.auto).
 This is a direct port of Auto-07p's own "ops" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
 model, parameters, settings, and JAC=1 analytic Jacobian (make_jac/
-make_fopt_jac below, verified against finite differences before
-trusting them) as the real demo's own six-run script. The first
+make_fopt_jac below, matching finite-difference derivatives of the
+same equations) as the real demo's own six-run script. The first
 example in this directory for bifpy.auto.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
 (Auto-07p's own IPS=15) - see
 tests/test_optimization_of_periodic_solutions.py and
@@ -78,8 +78,8 @@ labeled points, with a finer mesh (NTST=50) and its own fresh uzr
 targets on p1, reaching the same kind of natural, non-crashing
 ABNORMAL_TERMINATION end after four of its five requested labels.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running ops.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running ops.auto unmodified.
 
 Run this example with:
 

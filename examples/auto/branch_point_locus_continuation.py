@@ -48,8 +48,8 @@ stays pinned at exactly 0 throughout, since this locus's own generic
 unfolding coincides with its non-generic one here (p3 = 0 already
 satisfies both).
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running apbp.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running apbp.auto unmodified.
 
 Run this example with:
 

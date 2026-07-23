@@ -45,9 +45,9 @@ loci already establish - the first example in this directory to use it
 for a period-doubling locus of a periodic orbit of a system of ODEs,
 rather than of a map).
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running pen.auto unmodified -
-matching digit for digit throughout, except for one genuine, narrow
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running pen.auto unmodified - digit for digit
+throughout, except for one genuine, narrow
 behavioural difference worth knowing about: runs 3 and 4 each restart
 from one of run 2's own two branch points and branch-switch onto a
 secondary family. The model has an exact ph1<->ph2 symmetry (swapping

@@ -27,8 +27,8 @@ max u2 -> 1/sqrt(3)) phs's own docstring already establishes, since
 both models share the same second equation and hence the same
 homoclinic geometry.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running vhb.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running vhb.auto unmodified.
 
 Run this example with:
 

@@ -40,9 +40,9 @@ homoclinic-like slowing-down, the same phenomenon
 lorenz_equations_hopf_continuation.py's own period growth already
 demonstrates elsewhere in this directory).
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running ab.auto unmodified -
-matching digit for digit for six of the seven bifurcating periodic-
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running ab.auto unmodified - digit for digit for six
+of the seven bifurcating periodic-
 orbit families found. The seventh (the one starting from the very last
 Hopf point, whose own period grows fastest towards the 1000 cutoff) has
 a small (~0.3%) difference in its own final point's u1/u2 values -

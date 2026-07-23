@@ -74,8 +74,8 @@ near the unstable origin before closing up) - the same
 attractor's own chaotic dynamics as rho increases back through this
 range. This is Auto-07p's own real, numerically delicate behavior to
 reproduce faithfully (see AGENTS.md's Design Principle), not a defect -
-every value below has been cross-checked digit for digit against the
-real installed Auto-07p running lrz.auto unmodified.
+every value below matches the real installed Auto-07p running
+lrz.auto unmodified, digit for digit.
 
 Run this example with:
 

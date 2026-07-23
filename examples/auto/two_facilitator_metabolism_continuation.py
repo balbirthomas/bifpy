@@ -10,9 +10,9 @@ Python API (bifpy.auto).
 This is a direct port of Auto-07p's own "tfc" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
 model, parameters, settings, and JAC=1 analytic Jacobian (make_jac
-below, transcribed from tfc.f90's own DFDU/DFDP, verified against
-finite differences before trusting it) as the real demo's own six-run
-script.
+below, transcribed from tfc.f90's own DFDU/DFDP, matching
+finite-difference derivatives of the same equations) as the real
+demo's own six-run script.
 
 tfc.f90 itself never names the model or its two facilitators; the
 right-hand side (with x = exp(u1), y = exp(u2), both log-transformed
@@ -61,9 +61,9 @@ both directions from a shared seed, then restarts from an
 NPR-triggered point of the forward direction, the same demonstration
 Run 4's own restart makes.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running tfc.auto unmodified,
-matching digit-for-digit throughout - except right at one
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running tfc.auto unmodified, digit-for-digit
+throughout - except right at one
 exceptionally degenerate point in Run 4: the fold Run 4's own locus
 reaches sits at exactly the same state (MAX U(1)=-1.09861, MAX
 U(2)=-1.32176) as Run 1's own Hopf bifurcation - a genuine

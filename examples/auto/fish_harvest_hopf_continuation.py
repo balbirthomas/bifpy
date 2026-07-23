@@ -43,8 +43,8 @@ crosses a genuine Hopf bifurcation, branch-switched onto explicitly
 (run 2, matching the real demo's own second run) to find the
 bifurcating family of periodic orbits.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running pp2.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running pp2.auto unmodified.
 
 Run this example with:
 

@@ -38,8 +38,8 @@ establishes for a map's own period-doubling - this example is the first
 in this directory to use that same technique for a periodic orbit of a
 system of ODEs rather than a map's own fixed point.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running lor.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running lor.auto unmodified.
 
 Run this example with:
 

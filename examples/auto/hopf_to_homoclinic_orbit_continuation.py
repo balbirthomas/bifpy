@@ -29,8 +29,8 @@ exactly 1 and max u2 approaches exactly 1/sqrt(3) (~0.57735), values
 this example's own output can be checked against directly, not just
 against the real installed Auto-07p's own numbers.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running phs.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running phs.auto unmodified.
 
 Run this example with:
 

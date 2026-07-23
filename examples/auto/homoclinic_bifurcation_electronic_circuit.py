@@ -57,9 +57,9 @@ Run 3 restarts again, from the first of run 2's own newly-labeled
 points, continuing the same branch in the opposite direction (ds<0)
 with the same five test functions still monitored.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running cir.auto unmodified, and
-matches to 6 significant figures throughout - except one narrow,
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running cir.auto unmodified, to 6 significant figures
+throughout - except one narrow,
 non-bug behavioural difference: run 3's own psi4 (PAR(24)) test
 function approaches zero extremely shallowly near the end of the run
 (changing by roughly 0.0002 per step) without quite crossing it by

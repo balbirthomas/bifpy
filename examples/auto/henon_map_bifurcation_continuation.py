@@ -80,8 +80,8 @@ than truncating early, this incidentally shows *more* of each locus
 than the real demo's own saved output does (every codimension-2 point
 below, including ones past where a given real Auto-07p run would have
 already stopped) - not a different result, just a longer prefix of the
-same curve. Every value printed below has been cross-checked digit for
-digit against the real installed Auto-07p running hen.auto unmodified.
+same curve. Every value printed below matches the real installed
+Auto-07p running hen.auto unmodified, digit for digit.
 
 Run this example with:
 

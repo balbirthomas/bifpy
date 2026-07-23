@@ -42,8 +42,8 @@ bifurcation, branch-switched onto explicitly (run 2, matching
 chu.f90's own c.chu.2) to find the bifurcating family of periodic
 orbits - the beginning of Chua's circuit's own famous route to chaos.
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running chu.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running chu.auto unmodified.
 
 Run this example with:
 

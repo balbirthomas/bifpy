@@ -50,8 +50,8 @@ below is simply followed far enough, in Auto-07p's own real UZSTOP
 terms, to make that trend unmistakable, not all the way to the
 homoclinic point itself).
 
-Every value below has been cross-checked against the real installed
-Auto-07p (the auto-07p Debian package) running pla.auto unmodified.
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running pla.auto unmodified.
 
 Run this example with:
 
