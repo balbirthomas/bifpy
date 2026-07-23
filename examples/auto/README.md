@@ -61,6 +61,9 @@ incrementally.
 | `ext_spurious_bvp_solutions.py` | `ext` | Direct port - same model, parameters, and settings as the real demo's own two-run script: a deliberately coarse, fixed mesh (`IAD=0`) makes the branch points found on the trivial solution measurably off their true integer eigenvalues, illustrating the discretization error the manual's own "Spurious Solutions to BVP" name refers to; the second run branch-switches (`ISW=-1`) from the third branch point found, at a finer mesh resolution (`NCOL=3`), onto the genuinely nonlinear bifurcating branch. Matches the real demo digit-for-digit throughout - see the module's own docstring for a naming subtlety worth knowing when picking "the third branch point" out of a labeled list |
 | `a_to_b_reaction_hopf_continuation.py` | `ab` | Direct port - same model (a CSTR running the A -> B exothermic reaction), parameters, and settings as the real demo's own three-run script: sweeps one parameter to label six seed points (four via `UZR`, plus the run's own start and `UZSTOP` end), re-continues the equilibrium in a second parameter from every one of those six in turn (seven Hopf bifurcations found in total across them), then branch-switches onto each one's own bifurcating periodic-orbit family. Matches the real demo digit-for-digit for six of the seven periodic-orbit families; the seventh (closest to a homoclinic explosion) lands on a nearby-but-different point of a genuinely, rapidly oscillating trajectory - see the module's own docstring |
 | `lorenz_period_doubling_cascade.py` | `lor` | Direct port - same model (the Lorenz equations, the same one `lrz`'s own `lorenz_equations_hopf_continuation.py` already ports) but a different part of its bifurcation structure: starts already on a large periodic orbit at rho=280 (read in from the real demo's own bundled `lor.dat`, via `dat=`), then branch-switches (`ISW=-1`) twice in a row at successive period-doublings, the start of the system's own period-doubling route to chaos at this rho. Matches the real demo digit-for-digit throughout |
+| `chuas_circuit_hopf_continuation.py` | `chu` | Direct port - same model (Chua's circuit, using the real demo's own smoothed arctan-based resistor characteristic), parameters, and settings as the real demo's own two-run script: a single `run()` call with `MXBF=-2` automatically chains through three branches (crossing a branch point into a whole one-parameter family of further equilibria, then another branch point out of it, then a genuine Hopf bifurcation), then branch-switches onto the bifurcating periodic-orbit family. Matches the real demo digit-for-digit throughout, including every branch/label number |
+| `hopf_to_homoclinic_orbit_continuation.py` | `phs` | Direct port - same model, parameters, and settings as the real demo's own two-run script: a Hopf bifurcation whose own bifurcating periodic orbits are continued all the way towards an exact homoclinic orbit (max u1 -> 1, max u2 -> 1/sqrt(3) in closed form, not just numerically). Matches the real demo to 5-6 significant figures throughout, with the same near-homoclinic final-point sensitivity already documented for `ab`'s own docstring |
+| `vertical_hopf_to_homoclinic_continuation.py` | `vhb` | Direct port - same model, parameters, and settings as the real demo's own two-run script: nearly identical to `phs` (same second equation, same closed-form homoclinic limits), but a genuinely different, "vertical" Hopf bifurcation (the real demo's own name for it) at the same p=0. Matches the real demo to 5-6 significant figures throughout |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -75,14 +78,13 @@ problem-type research first.
 orbit - `IPS` 0/1/2; maps - `IPS` -1; general BVP - `IPS` 4; time
 integration - `IPS` -2; optimization - `IPS` 5; HomCont - `IPS` 9;
 all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
-`abcb`, `apbp`, `brc`, `brf`, `chu`, `cusp` (ported
-above), `enz` (its own single run relies on `MXBF`'s negative-sign
-convention, "trace each bifurcating branch in one direction only" -
-not yet exposed by `bifpy.auto`, which always traces both - see the
-Pending Tasks list in `docs/TODO.md`), `ops`, `pcl`, `phs`, `pla`,
+`abcb`, `apbp`, `brc`, `brf`, `cusp` (ported
+above), `enz`/`chu` (ported above - both exercise `MXBF`'s
+negative-sign convention, "trace each bifurcating branch in one
+direction only", which is fully supported), `ops`, `pcl`, `pla`,
 `plp`, `pp2`, `pp3` (its own second/third runs need `pvls=` to expose
 the full orbit mesh, not yet supported - see the Pending Tasks list in
-`docs/TODO.md`), `sib`, `tfc`, `tor`, `vhb`, `wav`, `ffn`,
+`docs/TODO.md`), `sib`, `tfc`, `tor`, `wav`, `ffn`,
 `lcbp`, `pen`, `log` (ported above), `exp` (ported
 above), `ivp` (ported above), `lrz` (ported above), `hen` (ported
 above), `fhn` (ported above), `frc` (ported above), `ppp` (ported
