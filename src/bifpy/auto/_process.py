@@ -218,18 +218,23 @@ def _write_dat_input(dat, output_dir):
         _parsing.write_dat_file(times, states, destination)
 
 
-def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_required):
+def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac,
+                          fopt_required, bcnd_required, icnd_required):
     """Raises ValueError if settings["jac"] (Auto-07p's own JAC
     AUTO-constant) is 1 or -1 while one of jac/bcnd_jac/icnd_jac/fopt_jac
     is missing for a routine the problem type actually uses - see
     bifpy.auto._worker's own module docstring for why each is only needed in
     that case (Auto-07p's own FUNI/BCNI/ICNI/FOPI only ever call the
     corresponding user routine with a nonzero IJAC, expecting analytic
-    derivatives back, when JAC != 0). fopt_required is passed by the
-    caller rather than computed here, since run and
-    restart each check a different settings["ips"] value
-    for it (IPS_OPTIMIZATION vs. IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
-    - see restart's own docstring for why they differ).
+    derivatives back, when JAC != 0). fopt_required/bcnd_required/
+    icnd_required are all passed by the caller rather than computed here,
+    since run and restart each dispatch differently for
+    the same settings["ips"] value - see each one's own call site for
+    why (fopt_required: IPS_OPTIMIZATION vs.
+    IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, restart's own docstring;
+    bcnd_required/icnd_required: bifpy_capi.f90's own IPS_GENERAL_BVP_
+    WITH_FLOQUET_MULTIPLIERS dispatch depends on isw, which only restart
+    ever varies - run always has isw=1).
 
     Does nothing when settings["jac"] == 0 - jac/bcnd_jac/icnd_jac/fopt_jac
     are never called in that case regardless of whether they were given,
@@ -243,10 +248,20 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac, fopt_requi
     # .get, not settings[...]: nbc/nint are commonly left out of a
     # settings dict entirely for a problem type that never uses them,
     # relying on BifpySettings's own ctypes-struct default of 0 for any
-    # field a caller omits - matching that same default here.
-    if settings.get("nbc", 0) > 0 and bcnd_jac is None:
+    # field a caller omits - matching that same default here. Gated on
+    # bcnd_required/icnd_required in addition to nbc/nint themselves:
+    # settings["nbc"]/settings["nint"] being positive is not on its own
+    # proof that bcnd/icnd are ever actually called - IPS_PERIODIC_ORBIT
+    # (bifpy_capi.f90's own AUTOPS dispatch) imposes its own periodicity/
+    # phase conditions internally and never calls a user-supplied bcnd/
+    # icnd at all, regardless of nbc/nint (see examples/auto/
+    # limit_cycle_branch_point_locus_continuation.py, whose own c.lcbp
+    # sets NBC=2/NINT=1 for exactly this problem type). Requiring
+    # bcnd_jac/icnd_jac there anyway would reject a real, valid Auto-07p
+    # usage pattern for no functional reason.
+    if settings.get("nbc", 0) > 0 and bcnd_required and bcnd_jac is None:
         missing.append("bcnd_jac")
-    if settings.get("nint", 0) > 0 and icnd_jac is None:
+    if settings.get("nint", 0) > 0 and icnd_required and icnd_jac is None:
         missing.append("icnd_jac")
     if fopt_required and fopt_jac is None:
         missing.append("fopt_jac")
@@ -630,9 +645,20 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
             f'settings["ips"]={settings["ips"]!r} is not a problem type '
             f"bifpy currently implements (one of {_SUPPORTED_IPS_VALUES})."
         )
+    # bcnd/icnd (and so bcnd_jac/icnd_jac) are only ever actually called
+    # for IPS_GENERAL_BVP - not IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
+    # even though its own c.* file can set nbc/nint too: bifpy_run
+    # always has isw=1, and bifpy_capi.f90's own dispatch for that ips
+    # value only reaches AUTOBVP (where bcnd/icnd matter) when
+    # abs(isw) > 1 - a cold start (this function) never does that, so it
+    # always goes through AUTOPS instead, the same driver
+    # IPS_PERIODIC_ORBIT uses, which never calls a user-supplied bcnd/
+    # icnd at all (see _check_jac_callbacks's own docstring).
     _check_jac_callbacks(
         settings, jac, bcnd_jac, icnd_jac, fopt_jac,
         fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION,
+        bcnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP,
+        icnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP,
     )
     _check_stop_entries(stop)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
@@ -1026,9 +1052,20 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
             f"restart currently supports (one of "
             f"{_RESTART_SUPPORTED_IPS_VALUES})."
         )
+    # See run's own identical comment for the full explanation -
+    # restart differs only in that isw is a genuine caller-supplied
+    # value here (bifpy_run always has isw=1), so
+    # IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS does reach AUTOBVP (where
+    # bcnd/icnd matter) once abs(isw) > 1 - a genuine locus restart, not
+    # an ordinary one.
+    bvp_like_locus_restart = (
+        settings["ips"] == _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS and abs(isw) > 1
+    )
     _check_jac_callbacks(
         settings, jac, bcnd_jac, icnd_jac, fopt_jac,
         fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
+        bcnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP or bvp_like_locus_restart,
+        icnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP or bvp_like_locus_restart,
     )
     _check_stop_entries(stop)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
