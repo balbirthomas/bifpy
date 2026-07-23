@@ -233,14 +233,88 @@ _IPS_METADATA_PATTERN = re.compile(r"IPS\s*=\s*(-?\d+)")
 _STATE_DOUBLING_IPS_VALUES = frozenset((11, 12, 14, 16, 17))
 
 
+_USER_SPECIFIED_PARAMETER_PATTERN = re.compile(r"User-specified parameters?:\s*(.*)")
+
+
+def _user_specified_parameter_count(lines: list[str]) -> int:
+    """Returns NICP as Auto-07p's own WRLINE (auto/src/io.f90) actually
+    uses it when writing a data line - not necessarily len(icu) itself
+    - by counting the *non-negative* entries on the fort.7 metadata
+    line Auto-07p always writes listing every icu entry, unconditionally,
+    for every run: "User-specified parameter(s):" followed by one token
+    per icu entry (a plain index, possibly negative, or a quoted name
+    whenever a caller's own parnames names that slot - never negative).
+
+    AP%NICP starts out as len(icu) (SIZE(ICU) in Auto-07p's own real
+    driver), but auto/src/optimization.f90's own AUTOOP overrides it
+    for IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS with a plain restart or
+    branch-switch (IPS==15, ABS(ISW)==1): AP%NICP there ends up exactly
+    the count of icu's own *positive* entries (a negative entry there
+    selects one of the extra optimality integrals INTGPO generates
+    internally instead of being a genuine continuation parameter - see
+    tests/test_optimization_branch_switching.py's own docstring for a
+    concrete example, icu=[3, 2, PERIOD_INDEX, 22, -22, -23, -31], four
+    positive entries out of seven). Counting only non-negative entries
+    here matches both cases at once: it equals len(icu) whenever icu
+    has no negative entries at all (every problem type other than this
+    one, and IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS's own locus
+    continuation, ISW=2/3, which never overrides AP%NICP either), and
+    matches AUTOOP's own reduced count exactly when it does. This is
+    the only override of AP%NICP found anywhere in Auto-07p's own
+    vendored source (auto/src/*.f90) - confirmed by checking every
+    other assignment to it - so there is no evidence of a broader rule
+    this narrower one might still be missing, but that absence of
+    counter-evidence is not the same as a proof there is none.
+
+    lines is the full list of lines of a fort.7 file (metadata lines
+    included).
+
+    Raises ValueError if no metadata line matches, which would mean
+    the file is not a fort.7 file bifpy recognises.
+    """
+    for line in lines:
+        match = _USER_SPECIFIED_PARAMETER_PATTERN.search(line)
+        if match:
+            return sum(1 for token in match.group(1).split() if not token.startswith("-"))
+    raise ValueError(
+        "Could not find fort.7's 'User-specified parameter(s):' metadata "
+        "line; this does not look like an Auto-07p fort.7 file."
+    )
+
+
 def _wire_state_count(lines: list[str], public_state_count: int) -> int:
     """Returns how many state-variable columns a data line of this
     fort.7 file actually holds on the wire - not necessarily the same
     number bifpy exposes as SolutionPoint.state (public_state_count,
-    from _public_state_count) - by checking whether this run's own
-    problem type is one AUTOPE unconditionally doubles the state for
-    (_STATE_DOUBLING_IPS_VALUES), in which case the wire width is
-    exactly twice public_state_count; otherwise the two are equal.
+    from _public_state_count).
+
+    Two independent things narrow this from public_state_count:
+
+    - Whether this run's own problem type is one AUTOPE unconditionally
+      doubles the state for (_STATE_DOUBLING_IPS_VALUES), in which case
+      the wire width is exactly twice public_state_count; otherwise the
+      two start out equal.
+    - Auto-07p's own WRLINE (auto/src/io.f90) never writes more than 7
+      columns total (branch/point/type/label aside) on a data line: it
+      always writes every one of NICP (not always this run's own icu
+      length - see _user_specified_parameter_count) parameter values, but only
+      as many state values as fit in whatever room that leaves - NDM
+      (this function's own state-column count, before this second
+      narrowing) if NICP+NDM<=7, fewer if not, zero at all once NICP
+      alone already reaches 7. This is a real, exact Auto-07p
+      convention (a fixed ~7-column display budget), not a bifpy
+      approximation - confirmed directly against WRLINE's own
+      "IF(N1.GT.7)...ELSEIF(N1+N2.GT.7)..." clamping, and against the
+      real installed Auto-07p's own fort.7 output for a HomCont run
+      whose icu names 7 parameters (no state columns at all in that
+      case - see examples/auto/homoclinic_bifurcation_electronic_circuit.py's
+      own second and third runs). Previously unclamped, this function
+      always returned NDM (or 2*NDM) regardless of NICP - silently
+      misreading whichever *parameter* values Auto-07p actually wrote
+      in place of the state columns this function wrongly assumed were
+      there, for any run with a long enough icu (only ever encountered
+      once one exists in examples/auto - see that module's own
+      docstring for the concrete symptom this caused).
 
     lines is the full list of lines of a fort.7 file (metadata lines
     included - this is where the "IPS =" text this function looks for
@@ -255,9 +329,9 @@ def _wire_state_count(lines: list[str], public_state_count: int) -> int:
     column count silently wrong (miscounting 0 state columns instead
     of the real number) as soon as unames names a single slot, which
     is precisely the feature this fort.7 parsing exists to support
-    correctly. Checking the problem type against a known, fixed set
-    instead needs no column text at all, so a custom unames/parnames
-    name can never affect it.
+    correctly. Checking the problem type against a known, fixed set,
+    and NICP against the count above, instead needs no column text at
+    all, so a custom unames/parnames name can never affect either.
 
     Raises ValueError if no metadata line mentions IPS, which would
     mean the file is not a fort.7 file bifpy recognises.
@@ -266,7 +340,9 @@ def _wire_state_count(lines: list[str], public_state_count: int) -> int:
         match = _IPS_METADATA_PATTERN.search(line)
         if match:
             ips = int(match.group(1))
-            return 2 * public_state_count if ips in _STATE_DOUBLING_IPS_VALUES else public_state_count
+            wire_state_count = 2 * public_state_count if ips in _STATE_DOUBLING_IPS_VALUES else public_state_count
+            nicp = _user_specified_parameter_count(lines)
+            return max(0, min(wire_state_count, 7 - nicp))
     raise ValueError(
         "Could not find fort.7's 'IPS =' metadata line; this does not "
         "look like an Auto-07p fort.7 file."
@@ -451,6 +527,15 @@ def parse_fort7(path) -> results.ContinuationResult:
 
     public_state_count = _public_state_count(lines)
     wire_state_count = _wire_state_count(lines, public_state_count)
+    # Never larger than wire_state_count itself: whenever WRLINE's own
+    # NICP-based clamping (see _wire_state_count's own docstring)
+    # reduces how many state columns actually made it onto the wire at
+    # all, there is nothing left on the line for a larger
+    # public_state_count to expose - SolutionPoint.state is genuinely
+    # empty for such a point (fort.8 - see attach_periodic_orbits and
+    # friends - is the only place a labeled point's own full state
+    # still lives in that case).
+    public_state_count = min(public_state_count, wire_state_count)
     stability_is_evaluated = _stability_is_evaluated(lines)
 
     points_by_branch_number = {}

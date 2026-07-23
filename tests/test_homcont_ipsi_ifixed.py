@@ -121,6 +121,46 @@ def test_ipsi_monitoring_does_not_perturb_the_converged_orbit():
     assert math.isclose(point.all_parameters[9], 0.0, abs_tol=1e-8)
 
 
+def test_many_monitored_test_functions_still_report_every_parameter_value():
+    """Regression test for a real bifpy.auto._parsing bug: Auto-07p's
+    own WRLINE (auto/src/io.f90) never writes more than 7 columns total
+    on a fort.7 data line - it always writes every one of icu's own
+    NICP parameter values, but only as many raw state-variable columns
+    as fit in whatever room that leaves (fewer than ndim, down to none
+    at all, once icu itself already has 7 or more entries). Widening
+    icu to 7 entries here (this model's own ndim=2, so state columns
+    are dropped entirely - the same real Auto-07p convention
+    examples/auto/homoclinic_bifurcation_electronic_circuit.py's own
+    docstring documents at length) used to make bifpy misread later
+    *parameter* values as if they were state columns instead, silently
+    truncating point.parameters to fewer entries than icu itself has.
+    """
+    result = auto.run(
+        _saddle_homoclinic_func, _twisted_stpnt, _twisted_settings(),
+        icu=[1, auto.HOMCONT_ORBIT_LENGTH_INDEX, 21, 22, 23, 24, 25],
+        ipsi=[1, 2, 3, 4, 5],
+    )
+    branch = result.branches[0]
+    assert len(branch.points) >= 1
+    for point in branch.points:
+        assert len(point.parameters) == 7
+        assert point.state == ()
+
+    point = next(p for p in branch.points if p.homoclinic_orbit is not None)
+    orbit = point.homoclinic_orbit
+    assert len(orbit.state) > 20
+    mu = point.parameters[0]
+    half_length = orbit.truncation_length / 2
+    for normalized_time, state in zip(orbit.normalized_time, orbit.state):
+        t = half_length * (2 * normalized_time - 1)
+        expected_q1, expected_q2 = _exact_orbit(mu, t)
+        assert math.isclose(state[0], expected_q1, abs_tol=1e-6)
+        assert math.isclose(state[1], expected_q2, abs_tol=1e-6)
+        expected_v1, expected_v2 = _exact_adjoint(mu, expected_q1, expected_q2)
+        assert math.isclose(state[2], expected_v1, abs_tol=1e-6)
+        assert math.isclose(state[3], expected_v2, abs_tol=1e-6)
+
+
 def test_ifixed_adds_a_genuine_boundary_condition():
     settings = _twisted_settings()
     result = auto.run(
