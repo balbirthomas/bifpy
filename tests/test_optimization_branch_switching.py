@@ -66,8 +66,24 @@ PERIOD_INDEX, 22, -22, -23, -31]`, exactly `ops.auto`'s own
 `icp[1:3]=[2,11]` transformation), the same restart
 machinery traces the further locus correctly - genuinely varying both
 p2 and p3, matching the real demo's own qualitative behavior (both
-grow together, moving away from the branch point) - with no further
-code changes needed anywhere.
+grow together, moving away from the branch point).
+
+Restarting an existing IPS=15 point with icu genuinely reconfigured
+(not just widened) this way relies on Auto-07p's own real
+FINDLB/STPNBV machinery correctly recognizing the active-parameter set
+has changed and computing a fresh extended-system direction for it
+(rather than reusing the previous, now-mismatched tangent verbatim) -
+bifpy_capi.f90's own bifpy_restart used to never set AP%NFPR from
+FINDLB's own restart-point-derived value the way upstream Auto-07p's
+own FINDLB_OR_STOP does, so AUTOOP's own NFPRPREV<6 check (deciding
+between a first-ever entry into this problem type and a genuine
+reconfigured-icu restart) always saw the wrong, stale default and took
+the wrong branch - the added model parameter accordingly never moved
+at all. Also see
+examples/auto/optimization_of_periodic_solutions_continuation.py
+(the real demo's own Runs 5-6, ported directly, cross-checked digit
+for digit against the real installed Auto-07p) for the same mechanism
+exercised end to end.
 """
 
 from bifpy import auto
@@ -154,16 +170,30 @@ def _locate_branch_point():
     periodic_orbit_result = auto.restart(
         _ops_func, _periodic_settings(), icu=[3, auto.PERIOD_INDEX], restart_point=hopf,
         source_ips=auto.IPS_EQUILIBRIUM, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+        uzr={3: [0.92, 0.93]},
     )
-    # any labeled point works as a restart point for locating the
-    # extremum (see tests/test_optimization_of_periodic_solutions.py's
-    # own docstring) - a fold of the periodic-orbit family itself is
-    # used here since bifpy does not yet support Auto-07p's own UZR
-    # (user-defined stopping/labeling) the real demo relies on to pick
-    # a specific point.
+    # Matches the real demo's own Run 2/3 restart point (its own UZ1,
+    # PAR(3)=0.93, the branch's first crossing of either uzr target,
+    # well before either of this same branch's own two folds) rather
+    # than the first fold Auto-07p happens to find (bifpy has
+    # supported uzr= since well before this test module was written -
+    # the "does not yet support UZR" claim this comment used to make
+    # was simply never revisited): the fold-based extremum
+    # test_locus_continues_further_with_a_reconfigured_icu used to
+    # restart from turned out to be a genuinely different, near-
+    # degenerate point where the second free parameter's own extended-
+    # system direction is singular (Auto-07p's real corrector cannot
+    # move it at all, with or without an analytic Jacobian, no matter
+    # how far from the branch point the switched branch itself is
+    # first moved) - unrelated to the real bug that comment's test was
+    # actually written to guard against. (A single uzr={3: 0.92}
+    # target alone, tried first here, is not equivalent: this same
+    # branch also crosses PAR(3)=0.92 a second time, after both folds,
+    # landing on a completely different, higher-period arm of the
+    # family - not what the real demo's own UZ1 restart point is.)
     restart_point = next(
         p for p in periodic_orbit_result.branches[0].points
-        if p.is_labeled and p.point_type == auto.PointType.FOLD
+        if p.point_type == auto.PointType.USER_SPECIFIED_VALUE
     )
 
     extremum_result = auto.restart(
