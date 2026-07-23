@@ -244,16 +244,39 @@ import numpy as np
 from bifpy.auto import _capi
 
 
-def _as_array(pointer, length):
-    """Wraps a raw ctypes pointer to `length` doubles as a numpy array
+def _as_array(address, length):
+    """Wraps a raw memory address to `length` doubles as a numpy array
     backed by that same memory (no copy) - so a callback's writes are
     immediately visible to the Fortran caller.
+
+    address is a plain int (every FUNC_C/STPNT_C/PVLS_C/BCND_C/ICND_C/
+    FOPT_C pointer argument is declared ctypes.c_void_p precisely so
+    ctypes delivers one of these here, rather than a ctypes.POINTER
+    instance) - built via ctypes.Array.from_address, never via
+    np.ctypeslib.as_array(pointer, shape=...) on a POINTER instance
+    (what this function used to do): that path calls
+    ctypes.cast(pointer, derived_type).contents internally, which sets
+    up a ctypes-internal keep-alive reference cycle between the new
+    derived array and the source pointer object whenever the source
+    pointer was itself received as a callback argument - confirmed
+    directly via gc.garbage inspection (see bifpy.auto._capi's own
+    FUNC_C-and-friends comment for the full explanation, and
+    docs/TODO_HISTORY.md for the investigation that found it). With
+    this subprocess's cyclic GC permanently disabled (see this
+    module's own gc.disable() call below), such a cycle is never
+    reclaimed - harmless at the call volumes every other demo needs,
+    but a real, confirmed leak that exhausted memory and swap for
+    examples/auto/plant_bursting_nerve_cell_continuation.py's own
+    ~100 million calls. Building the array from a raw address instead
+    has nothing to keep alive in the first place - confirmed leak-free
+    over 8 million calls in isolation, with identical zero-copy
+    semantics.
     """
-    return np.ctypeslib.as_array(pointer, shape=(length,))
+    return np.ctypeslib.as_array((ctypes.c_double * length).from_address(address))
 
 
-def _as_fortran_matrix(pointer, nrows, ncols):
-    """Wraps a raw ctypes pointer to nrows*ncols doubles as a numpy
+def _as_fortran_matrix(address, nrows, ncols):
+    """Wraps a raw memory address to nrows*ncols doubles as a numpy
     (nrows, ncols) array backed by that same memory (no copy), laid out
     the way Fortran itself lays out a DOUBLE PRECISION X(nrows,ncols)
     array (column-major: element (i,j) at flat offset (j-1)*nrows+(i-1))
@@ -262,8 +285,15 @@ def _as_fortran_matrix(pointer, nrows, ncols):
     view, never a copy (a 1-D array is trivially contiguous in either
     order), so writes remain immediately visible to the Fortran caller,
     the same guarantee _as_array's own plain-vector view gives.
+
+    address is a plain int, built via ctypes.Array.from_address - see
+    _as_array's own docstring for why (the same reference-cycle
+    concern applies identically here; confirmed separately for this
+    function too).
     """
-    return np.ctypeslib.as_array(pointer, shape=(nrows * ncols,)).reshape((nrows, ncols), order="F")
+    return np.ctypeslib.as_array(
+        (ctypes.c_double * (nrows * ncols)).from_address(address)
+    ).reshape((nrows, ncols), order="F")
 
 
 def _make_func_trampoline(func, icu, npar, jac=None):
@@ -364,9 +394,9 @@ class PvlsExtras:
     bifpy.auto._worker builds a fresh one for each pvls call.
     """
 
-    def __init__(self, lib, state_ptr):
+    def __init__(self, lib, state_address):
         self._lib = lib
-        self._state_ptr = state_ptr
+        self._state_address = state_address
 
     def getp(self, code, ic):
         """Returns Auto-07p's own GETP(code, ic, state) - see
@@ -405,7 +435,19 @@ class PvlsExtras:
                 f"GETP codes (bifpy.auto._capi.GETP_CODES) - must be exactly 3 "
                 f"characters, one of {', '.join(sorted(_capi.GETP_CODES))}."
             )
-        return self._lib.getp_c(code.encode("ascii"), ic, self._state_ptr)
+        # getp_c.argtypes (bifpy.auto._capi.load_library) declares its
+        # third parameter ctypes.POINTER(ctypes.c_double) - a real,
+        # separate ctypes function call, unlike the FUNC_C-and-friends
+        # callback arguments this state address itself came from, so
+        # ctypes does not accept a plain int here directly (unlike a
+        # c_void_p argtype). Casting a raw address to build an
+        # *outgoing* call argument this way does not create the
+        # reference cycle bifpy.auto._capi's own FUNC_C comment
+        # describes - confirmed separately - since there is no
+        # already-existing pointer *instance* here for ctypes to set up
+        # a keep-alive back-reference against.
+        state_ptr = ctypes.cast(self._state_address, ctypes.POINTER(ctypes.c_double))
+        return self._lib.getp_c(code.encode("ascii"), ic, state_ptr)
 
 
 def _make_pvls_trampoline(pvls, ips, ntst, ncol, lib):

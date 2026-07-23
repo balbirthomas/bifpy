@@ -548,70 +548,94 @@ class UserFunctionList(ctypes.Structure):
 # VALUE attribute upstream (ndim, ijac, t, nbc, nint) are passed by
 # value here too, which is ctypes' default for plain (non-POINTER)
 # argtypes.
+#
+# Every array/pointer dummy argument is declared c_void_p, not
+# ctypes.POINTER(ctypes.c_double)/POINTER(ctypes.c_int) - deliberately:
+# ctypes then hands the Python trampoline a plain int address rather
+# than a POINTER instance. bifpy.auto._worker's own _as_array/
+# _as_fortran_matrix build a numpy view from that address via
+# ctypes.Array.from_address, never via ctypes.cast(pointer,
+# derived_type).contents (what np.ctypeslib.as_array does internally
+# for a POINTER argument) - the latter, called on a pointer *received
+# as a callback argument*, sets up a genuine ctypes-internal reference
+# cycle (confirmed directly via gc.garbage inspection: a
+# POINTER-to-c_double instance and its own keep-alive dict, holding
+# each other alive) between the new derived view and the source
+# pointer object, on every single call. With this subprocess's own
+# cyclic GC permanently disabled (see _worker.py's own gc.disable()
+# call and its docstring - a separate, unrelated, already-documented
+# SIGSEGV risk), such a cycle is never reclaimed until the subprocess
+# exits - harmless for every demo needing thousands to low millions of
+# calls, but a real, confirmed ~1KB-per-call leak that exhausted
+# memory and swap for examples/auto/plant_bursting_nerve_cell_continuation.py's
+# own ~100 million calls. A c_void_p argument never constructs a
+# POINTER instance in the first place, so there is nothing for this
+# cycle to form around - confirmed leak-free over 8 million calls in
+# isolation, with the exact same zero-copy numpy view semantics.
 
 FUNC_C = ctypes.CFUNCTYPE(
     None,
     ctypes.c_int,  # ndim
-    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
-    ctypes.POINTER(ctypes.c_int),  # icp(*), in
-    ctypes.POINTER(ctypes.c_double),  # par(*), in
+    ctypes.c_void_p,  # u(ndim), in
+    ctypes.c_void_p,  # icp(*), in
+    ctypes.c_void_p,  # par(*), in
     ctypes.c_int,  # ijac
-    ctypes.POINTER(ctypes.c_double),  # f(ndim), out
-    ctypes.POINTER(ctypes.c_double),  # dfdu(ndim,ndim), inout
-    ctypes.POINTER(ctypes.c_double),  # dfdp(ndim,*), inout
+    ctypes.c_void_p,  # f(ndim), out
+    ctypes.c_void_p,  # dfdu(ndim,ndim), inout
+    ctypes.c_void_p,  # dfdp(ndim,*), inout
 )
 
 STPNT_C = ctypes.CFUNCTYPE(
     None,
     ctypes.c_int,  # ndim
     ctypes.c_double,  # t
-    ctypes.POINTER(ctypes.c_double),  # u(ndim), inout
-    ctypes.POINTER(ctypes.c_double),  # par(*), inout
+    ctypes.c_void_p,  # u(ndim), inout
+    ctypes.c_void_p,  # par(*), inout
 )
 
 PVLS_C = ctypes.CFUNCTYPE(
     None,
     ctypes.c_int,  # ndim
-    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
-    ctypes.POINTER(ctypes.c_double),  # par(*), inout
+    ctypes.c_void_p,  # u(ndim), in
+    ctypes.c_void_p,  # par(*), inout
 )
 
 BCND_C = ctypes.CFUNCTYPE(
     None,
     ctypes.c_int,  # ndim
-    ctypes.POINTER(ctypes.c_double),  # par(*), in
-    ctypes.POINTER(ctypes.c_int),  # icp(*), in
+    ctypes.c_void_p,  # par(*), in
+    ctypes.c_void_p,  # icp(*), in
     ctypes.c_int,  # nbc
-    ctypes.POINTER(ctypes.c_double),  # u0(ndim), in
-    ctypes.POINTER(ctypes.c_double),  # u1(ndim), in
+    ctypes.c_void_p,  # u0(ndim), in
+    ctypes.c_void_p,  # u1(ndim), in
     ctypes.c_int,  # ijac
-    ctypes.POINTER(ctypes.c_double),  # fb(nbc), out
-    ctypes.POINTER(ctypes.c_double),  # dbc(nbc,*), inout
+    ctypes.c_void_p,  # fb(nbc), out
+    ctypes.c_void_p,  # dbc(nbc,*), inout
 )
 
 ICND_C = ctypes.CFUNCTYPE(
     None,
     ctypes.c_int,  # ndim
-    ctypes.POINTER(ctypes.c_double),  # par(*), in
-    ctypes.POINTER(ctypes.c_int),  # icp(*), in
+    ctypes.c_void_p,  # par(*), in
+    ctypes.c_void_p,  # icp(*), in
     ctypes.c_int,  # nint
-    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
-    ctypes.POINTER(ctypes.c_double),  # uold(ndim), in
-    ctypes.POINTER(ctypes.c_double),  # udot(ndim), in
-    ctypes.POINTER(ctypes.c_double),  # upold(ndim), in
+    ctypes.c_void_p,  # u(ndim), in
+    ctypes.c_void_p,  # uold(ndim), in
+    ctypes.c_void_p,  # udot(ndim), in
+    ctypes.c_void_p,  # upold(ndim), in
     ctypes.c_int,  # ijac
-    ctypes.POINTER(ctypes.c_double),  # fi(nint), out
-    ctypes.POINTER(ctypes.c_double),  # dint(nint,*), inout
+    ctypes.c_void_p,  # fi(nint), out
+    ctypes.c_void_p,  # dint(nint,*), inout
 )
 
 FOPT_C = ctypes.CFUNCTYPE(
     None,
     ctypes.c_int,  # ndim
-    ctypes.POINTER(ctypes.c_double),  # u(ndim), in
-    ctypes.POINTER(ctypes.c_int),  # icp(*), in
-    ctypes.POINTER(ctypes.c_double),  # par(*), in
+    ctypes.c_void_p,  # u(ndim), in
+    ctypes.c_void_p,  # icp(*), in
+    ctypes.c_void_p,  # par(*), in
     ctypes.c_int,  # ijac
-    ctypes.POINTER(ctypes.c_double),  # fs, out
-    ctypes.POINTER(ctypes.c_double),  # dfdu(ndim), inout
-    ctypes.POINTER(ctypes.c_double),  # dfdp(*), inout
+    ctypes.c_void_p,  # fs, out
+    ctypes.c_void_p,  # dfdu(ndim), inout
+    ctypes.c_void_p,  # dfdp(*), inout
 )
