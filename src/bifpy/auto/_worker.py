@@ -914,7 +914,16 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     user.fopt = ctypes.cast(fopt_cb, ctypes.c_void_p) if fopt_cb is not None else None
     user.uses_fortran = 0
 
-    c_settings = _capi.BifpySettings(**settings, use_dat=1 if use_dat else 0)
+    # nicu is never taken from settings - matching Auto-07p's own real
+    # driver exactly (auto/src/main.f90's own "AP%NICP=SIZE(ICU)"),
+    # which has no user-settable NICP AUTO-constant at all. A
+    # caller-supplied settings["nicu"] that disagreed with icu's own
+    # length used to reach Fortran as-is (bifpy_capi.f90's own
+    # icu_text(13, settings%nicu) then reads too few/many entries) -
+    # a real, previously-shipped bug (see
+    # examples/auto/torus_bifurcation_electronic_oscillator.py's own
+    # module docstring), not a hypothetical one.
+    c_settings = _capi.BifpySettings(**settings, nicu=len(icu), use_dat=1 if use_dat else 0)
     c_icu_text = _pack_text_entries(icu)
     uzr_count, c_uzr_indices_text, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
@@ -1051,7 +1060,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     user.fopt = ctypes.cast(fopt_cb, ctypes.c_void_p) if fopt_cb is not None else None
     user.uses_fortran = 0
 
-    c_settings = _capi.BifpySettings(**settings)
+    # nicu is never taken from settings - see run's own identical comment.
+    c_settings = _capi.BifpySettings(**settings, nicu=len(icu))
     c_icu_text = _pack_text_entries(icu)
     uzr_count, c_uzr_indices_text, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
