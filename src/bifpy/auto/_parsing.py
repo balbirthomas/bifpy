@@ -1389,6 +1389,39 @@ def _wrapped_lines(tokens, values_per_line):
     ]
 
 
+def _restart_float(value):
+    """Formats value the way Auto-07p's own WRTSP8 (auto/src/ae.f90)
+    and WRTBV8 (auto/src/bvp.f90) do, FORMAT(...,7ES19.10E3) - one
+    leading nonzero digit, a decimal point, ten more fraction digits,
+    and a signed exponent: 11 significant digits, not Python's own
+    repr()'s full ~17-digit double precision.
+
+    This is a deliberate loss of precision relative to what Python
+    already has in memory, matching a real, load-bearing side effect
+    of Auto-07p's own restart-file format, not just an arbitrary
+    choice of significant digits: Auto-07p's own restart mechanism
+    always round-trips a point's state and tangent through this exact
+    11-digit text representation (even within a single interactive
+    session - fort.8 is a real file on disk, not an in-memory object),
+    so every subsequent restart computation Auto-07p itself performs
+    already includes this exact rounding, every time. Writing full
+    double precision instead - which repr() would do - keeps
+    information Auto-07p's own restart never actually has, which
+    silently suppressed the small, genuine round-off that a real
+    Auto-07p restart introduces. For most models this makes no
+    practical difference; for a point that lies exactly on an
+    invariant subspace (a symmetric pitchfork bifurcation's own branch
+    point, for example - see
+    examples/auto/complex_bratu_pitchfork_continuation.py's own
+    docstring), that round-off is exactly what symmetry-breaks Auto-
+    07p's own branch-switching corrector enough to move onto the new
+    branch at all - full double precision preserves the exact
+    invariant-subspace value instead, and the corrector then has
+    nothing to break the symmetry with.
+    """
+    return f"{value:.10E}"
+
+
 def write_restart_record(point, ips, path):
     """Writes one Auto-07p restart-file record for point to path, in
     exactly the format Auto-07p's own WRTSP8 (auto/src/ae.f90) writes
@@ -1553,7 +1586,10 @@ def write_restart_record(point, ips, path):
         header_line = "".join(f"{value:{width}d}" for value, width in header_fields)
         restart_file.write(header_line + "\n")
 
-        state_row = [repr(point.leading_placeholder), *(repr(value) for value in point.extended_state)]
+        state_row = [
+            _restart_float(point.leading_placeholder),
+            *(_restart_float(value) for value in point.extended_state),
+        ]
         for line in _wrapped_lines(state_row, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
 
@@ -1561,15 +1597,15 @@ def write_restart_record(point, ips, path):
         for line in _wrapped_lines(indices, _PARAMETER_INDICES_PER_LINE):
             restart_file.write(line + "\n")
 
-        parameter_tangent = [repr(value) for value in point.tangent.parameters]
+        parameter_tangent = [_restart_float(value) for value in point.tangent.parameters]
         for line in _wrapped_lines(parameter_tangent, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
 
-        state_tangent = [repr(value) for value in point.tangent.state]
+        state_tangent = [_restart_float(value) for value in point.tangent.state]
         for line in _wrapped_lines(state_tangent, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
 
-        all_parameters = [repr(value) for value in point.all_parameters]
+        all_parameters = [_restart_float(value) for value in point.all_parameters]
         for line in _wrapped_lines(all_parameters, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
 
@@ -1877,7 +1913,7 @@ def _write_mesh_restart_record(orbit, point, ips, path):
         restart_file.write(header_line + "\n")
 
         for time_value, state_row in zip(orbit.normalized_time, orbit.state):
-            row = [repr(time_value), *(repr(value) for value in state_row)]
+            row = [_restart_float(time_value), *(_restart_float(value) for value in state_row)]
             for line in _wrapped_lines(row, _REAL_VALUES_PER_LINE):
                 restart_file.write(line + "\n")
 
@@ -1885,16 +1921,16 @@ def _write_mesh_restart_record(orbit, point, ips, path):
         for line in _wrapped_lines(indices, _PARAMETER_INDICES_PER_LINE):
             restart_file.write(line + "\n")
 
-        parameter_tangent = [repr(value) for value in orbit.tangent.parameters]
+        parameter_tangent = [_restart_float(value) for value in orbit.tangent.parameters]
         for line in _wrapped_lines(parameter_tangent, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
 
         for state_tangent_row in orbit.tangent.state:
-            row = [repr(value) for value in state_tangent_row]
+            row = [_restart_float(value) for value in state_tangent_row]
             for line in _wrapped_lines(row, _REAL_VALUES_PER_LINE):
                 restart_file.write(line + "\n")
 
-        all_parameters = [repr(value) for value in point.all_parameters]
+        all_parameters = [_restart_float(value) for value in point.all_parameters]
         for line in _wrapped_lines(all_parameters, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
 
