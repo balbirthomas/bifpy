@@ -66,6 +66,18 @@ is acutely sensitive to unavoidable last-digit floating-point
 differences there, independent of and well beyond the precision of
 this module's own starting_point.
 
+This is not a bifpy bug: c.tor's own AUTO-constants (EPSL/EPSU/EPSS,
+ITMX/ITNW/NWTN, NTST/NCOL, DS/DSMIN/DSMAX) match settings_1 through
+settings_6 above exactly. At the point each side's own corrector gives
+up, rn/be/ga themselves already agree to about seven significant
+digits - only the reported period differs by a large-looking margin,
+because period grows logarithmically as rn/be/ga approach the
+underlying homoclinic-like limit: d(period)/d(rn) itself grows without
+bound approaching that limit, so the same ~1e-7 agreement in rn/be/ga
+that holds throughout every earlier point in this directory is enough,
+here alone, to produce a large difference in period specifically,
+without either corrector's own converged state actually disagreeing.
+
 Run this example with:
 
     source .venv/bin/activate

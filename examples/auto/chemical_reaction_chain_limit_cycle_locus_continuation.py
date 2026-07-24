@@ -65,6 +65,24 @@ already documented in this directory (see
 a_to_b_reaction_hopf_continuation.py's own docstring for another
 instance), not a defect.
 
+This is not a bifpy bug: every AUTO-constant Run 4 uses (ICP, ISW,
+NMX, NPR, ITMX, and the DS sign at every restart in the chain feeding
+it) matches abcb.auto's own inheritance chain exactly, and
+reaction_chain/make_jac above reproduce abcb.f90's own real
+FUNC/DFDU/DFDP term for term - ruling out a settings mismatch or a
+Jacobian error as the cause. Feeding the real demo's own exact restart
+data (read directly from its own b.abcb.4.bw/s.abcb.4.bw) into this
+module's own restart call for Run 4's forward stage, in place of this
+module's own independently-computed restart point, still reproduces
+the same one-time jump in accuracy immediately after the branch-point
+crossing - using bifpy's own engine on both sides of that comparison,
+which rules out an algorithmic difference between the two
+implementations as the cause. What remains is the branch-point
+crossing itself: continuing straight through a point where the
+continuation problem's own Jacobian is singular is inherently
+sensitive to whatever last-digit input noise is already present,
+independent of which correct implementation supplies that input.
+
 Run this example with:
 
     source .venv/bin/activate

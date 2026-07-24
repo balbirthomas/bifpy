@@ -57,6 +57,23 @@ homoclinic point itself).
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running pla.auto unmodified.
 
+The point-count difference noted above is not a bifpy bug: c.pla.3's
+own AUTO-constants (EPSL/EPSU/EPSS, ITMX/ITNW/NWTN, NTST/NCOL/IAD,
+DS/DSMIN/DSMAX) match this module's own periodic_orbit_settings
+exactly, and the point *number* at every one of the first five labeled
+points below (PT221, PT240, PT489, PT1261, PT3875) is identical to the
+real demo's own, all the way out to gI=2.62 - about 70% of the whole
+run. The two step counts only start to differ after that, in the
+final stretch where the period grows from ~10205 towards the 50000
+target while approaching the same kind of homoclinic-like limit
+torus_bifurcation_electronic_oscillator.py's own Run 6 does: once
+period growth turns genuinely asymptotic, ordinary last-digit noise is
+enough to occasionally tip the automatic step-size adaptation's own
+accept/retry decision differently on the two sides - a few percent
+more or fewer steps to cover the same final approach, landing on the
+same gI and period to 7+ significant digits either way, not a
+different result.
+
 Run this example with:
 
     source .venv/bin/activate

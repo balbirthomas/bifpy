@@ -72,6 +72,21 @@ truncation_length itself keeps matching far more precisely throughout
 and then stays roughly this size rather than growing further, not a
 defect that compounds without bound.
 
+This is not a bifpy bug: c.cir.1's own AUTO-constants (EPSL/EPSU/EPSS,
+ITMX/ITNW/NWTN, NTST/NCOL/IAD, DS/DSMIN/DSMAX) match settings_1 below
+exactly, and truncation_length/rn - the quantities actually being
+continued - keep matching to 9-10 significant digits at every single
+labeled point through the end of Run 1, with no growth over the run.
+Only the orbit's own maximum x diverges, and only because it is a
+maximum over IAD=1's own discrete mesh (141 points, re-adapted every
+step, matching the real demo's own IAD=1 exactly): the real demo's own
+maximum sits at mesh index 65, this module's own at index 63, about
+0.0007 apart in normalized time - the same local peak, sampled at two
+adjacent-but-different points on an aggressively re-adapted mesh, not
+two different orbits. A maximum sampled from finitely many mesh points
+near a sharp peak is inherently sensitive to exactly where those
+points land; the underlying continuation itself is not.
+
 Run this example with:
 
     source .venv/bin/activate
