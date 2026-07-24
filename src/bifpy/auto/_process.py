@@ -152,10 +152,23 @@ _SUPPORTED_IPS_VALUES = (
 # IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS is different: restart-only,
 # with no run counterpart at all - see its own docstring
 # in bifpy.auto._capi for why (auto/src/optimization.f90's own STPNPO
-# always reads a restart file, never a cold start).
+# always reads a restart file, never a cold start). IPS_OPTIMIZATION
+# itself restarts through the same plain algebraic/equilibrium restart-
+# file format as IPS_ALGEBRAIC_SYSTEM/IPS_EQUILIBRIUM (an optimization
+# run's own restart point is never a periodic orbit, so
+# restart_point.periodic_orbit is always None for it - see this
+# function's own call site below, which dispatches on exactly that) -
+# bifpy_capi.f90's own bifpy_restart already dispatches
+# IPS_OPTIMIZATION to AUTOOP unconditionally (the same call
+# IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS uses, since AUTOOP itself
+# branches on AP%IPS internally) - this tuple omitting it was the only
+# actual gap, confirmed directly against
+# examples/auto/sphere_optimization_multistage_continuation.py's own
+# real Auto-07p demo (Auto-07p's own "opt"), which restarts a plain
+# IPS_OPTIMIZATION run three times, widening icu each time.
 _RESTART_SUPPORTED_IPS_VALUES = (
     _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PERIODIC_ORBIT,
-    _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
+    _capi.IPS_OPTIMIZATION, _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
     _capi.IPS_GENERAL_BVP, _capi.IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS,
     _capi.IPS_MAP, _capi.IPS_HOMCONT,
     # IPS_PARABOLIC_WAVES's own real dispatch (auto/src/parabolic.f90's
@@ -230,8 +243,10 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac,
     icnd_required are all passed by the caller rather than computed here,
     since run and restart each dispatch differently for
     the same settings["ips"] value - see each one's own call site for
-    why (fopt_required: IPS_OPTIMIZATION vs.
-    IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, restart's own docstring;
+    why (fopt_required: run only ever drives IPS_OPTIMIZATION (its own
+    restart-only sibling, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, has no
+    run counterpart at all - see restart's own docstring), while
+    restart drives both, so its own fopt_required checks for either;
     bcnd_required/icnd_required: bifpy_capi.f90's own IPS_GENERAL_BVP_
     WITH_FLOQUET_MULTIPLIERS dispatch depends on isw, which only restart
     ever varies - run always has isw=1).
@@ -780,6 +795,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
             result = _parsing.attach_boundary_value_solutions(result, solutions_by_label, metadata_by_label)
         elif settings["ips"] in (
             _capi.IPS_MAP, _capi.IPS_ALGEBRAIC_SYSTEM, _capi.IPS_EQUILIBRIUM, _capi.IPS_PARABOLIC_WAVES,
+            _capi.IPS_OPTIMIZATION,
         ):
             # IPS_PARABOLIC_WAVES continues spatially-homogeneous solutions
             # of the model's own associated travelling-wave ODE via the
@@ -787,6 +803,19 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
             # (auto/src/parabolic.f90's FNCSWS just calls equilibrium.f90's
             # own FNCSEQF, passing FNWS in place of FUNI) - so its fort.8
             # data is in the identical algebraic-data format.
+            # IPS_OPTIMIZATION is the same story again: AUTOOP dispatches
+            # its own IPS=5 branch through AUTOAE (bifpy_capi.f90's own
+            # bifpy_run/bifpy_restart comments confirm this directly), so
+            # its own fort.8 is in the identical algebraic-data format too
+            # - restart's own equivalent dispatch already falls through to
+            # this same attach_algebraic_data call for IPS_OPTIMIZATION via
+            # its own `else` branch (nothing else there names it
+            # explicitly); this tuple was the one place still missing it,
+            # discovered by restarting a genuine
+            # examples/auto/sphere_optimization_multistage_continuation.py
+            # run (Auto-07p's own "opt" demo) and finding its own first
+            # point came back without the tangent/all_parameters data a
+            # restart needs.
             tangents_by_label, metadata_by_label = _parsing.parse_fort8_algebraic_data(
                 pathlib.Path(output_dir) / "fort.8"
             )
@@ -1052,20 +1081,20 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     conditions the original run did, so they must be supplied again
     here - there is nothing for bifpy to remember them from).
 
-    fopt follows the same convention as run's own - only
-    meaningful for settings["ips"] ==
-    bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, the one
-    problem type restart supports that run
-    itself never can (see that constant's own docstring for why a
-    cold start is impossible for it).
+    fopt follows the same convention as run's own - meaningful for
+    settings["ips"] == bifpy.auto._capi.IPS_OPTIMIZATION (same as run's
+    own) or bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, the
+    one problem type restart supports that run itself never can (see
+    that constant's own docstring for why a cold start is impossible
+    for it).
 
     jac/bcnd_jac/icnd_jac follow the same convention as
     run's own. fopt_jac also follows the same convention,
     but is required (when settings["jac"] is 1 or -1) whenever
-    settings["ips"] == bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
-    - the problem type fopt itself is required for here (see fopt's own
-    docstring above for why that differs from run's own
-    IPS_OPTIMIZATION check).
+    settings["ips"] is either bifpy.auto._capi.IPS_OPTIMIZATION or
+    bifpy.auto._capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS - the two
+    problem types fopt itself is required for here (see fopt's own
+    docstring above).
 
     thl/thu follow the same convention as run's own.
 
@@ -1109,7 +1138,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     )
     _check_jac_callbacks(
         settings, jac, bcnd_jac, icnd_jac, fopt_jac,
-        fopt_required=settings["ips"] == _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS,
+        fopt_required=settings["ips"] in (_capi.IPS_OPTIMIZATION, _capi.IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS),
         bcnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP or bvp_like_locus_restart,
         icnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP or bvp_like_locus_restart,
     )

@@ -1094,6 +1094,43 @@ class SolutionPoint:
     and for unlabeled points of one of these branches, where only the
     summary in state is available."""
 
+    internal_state: tuple[float, ...] | None = None
+    """This point's own state, exactly as Auto-07p's own fort.8 record
+    for it stores it - not always the same thing as state above. For
+    almost every problem type that reaches this field at all
+    (algebraic systems, equilibria), the two coincide exactly, since
+    Auto-07p's own internal continuation state genuinely is just the
+    model's own declared state. IPS_OPTIMIZATION is the one exception
+    once more than two parameters are free (settings["ips"] ==
+    bifpy.auto._capi.IPS_OPTIMIZATION, active_parameter_count > 2):
+    Auto-07p's own AUTOOP (auto/src/optimization.f90) then continues a
+    genuinely larger extended system (adjoint/Lagrange-multiplier-like
+    components alongside the model's own state, "FNC2" in AUTOOP's own
+    source - see bifpy.auto._process.restart's own module for where
+    this matters), and internal_state is the *only* place that fuller
+    vector is ever recorded - state above still reports only the
+    model's own declared state (it comes from fort.7, not this field's
+    own fort.8 record, and fort.7 never has room for more than the
+    declared state regardless of what Auto-07p's own internal system
+    size actually is).
+
+    This is what bifpy.auto._process.restart writes back into a
+    restart file's own state row (in place of state, whenever the two
+    differ) - restarting such a point with only the shorter, model-only
+    state would silently discard the extended system's own current
+    values, which Auto-07p's own restart-reading routines for this
+    case (STPNC2, in particular) genuinely need to correctly resume
+    (unlike, say, IPS_PARABOLIC_WAVES's own travelling-wave-ODE state
+    doubling, whose own second half - a derivative, not independent
+    information - Auto-07p can and does recompute fresh from the first
+    half alone on every restart, needing nothing extra carried
+    forward).
+
+    Populated under exactly the same conditions as tangent below (and
+    always alongside it, since both come from the same fort.8 record's
+    own body) - None for unlabeled points, and for every problem type
+    that does not produce a fort.8 record in this format at all."""
+
     tangent: Tangent | None = None
     """The tangent vector to the solution curve at this point, as
     Auto-07p computed it while finding this point - see Tangent for
