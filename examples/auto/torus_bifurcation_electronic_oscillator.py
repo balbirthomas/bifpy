@@ -55,13 +55,24 @@ Auto-07p's own INITPS builds the identical extended system either way,
 regardless of how many real model parameters end up free within it.
 
 Every value below matches the real installed Auto-07p (the auto-07p
-Debian package) running tor.auto unmodified.
+Debian package) running tor.auto unmodified - except Run 6's own final
+point, whose period only reaches about 2900-3000 here rather than the
+real demo's own 3039.52 before its corrector stops converging further.
+Run 6 continues rn, be and ga together towards a genuine period-growth
+singularity (the same kind of numerically delicate slowing-down
+lorenz_period_doubling_cascade.py's own docstring already describes
+for a different model); this specific three-parameter extended system
+is acutely sensitive to unavoidable last-digit floating-point
+differences there, independent of and well beyond the precision of
+this module's own starting_point.
 
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/torus_bifurcation_electronic_oscillator.py
 """
+
+import numpy
 
 from bifpy import auto
 
@@ -121,15 +132,25 @@ def make_jac(icu):
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the origin (x=y=z=0) at
     rn=-0.9, be=0.5, ga=-0.6, r=0.6, a3=0.328578, b3=0.933578 - exactly
-    Auto-07p's own tor demo's own STPNT. normalized_time is not
-    meaningful for an equilibrium - this example does not use it.
+    Auto-07p's own tor demo's own STPNT. Every one of these except be
+    (0.5, exact in single precision already) is stored as its own
+    nearest single-precision value widened back to double, matching
+    tor.f90's own real STPNT exactly: its own literals have no D0
+    suffix, so gfortran evaluates them as default REAL (32-bit) before
+    ever assigning into the DOUBLE PRECISION PAR array - r, a3 and b3
+    are never themselves continued in any of this demo's six runs, so
+    their own few-significant-digit difference from their "true"
+    double-precision values persists throughout (rn and ga do
+    eventually become free, so only their own starting values here are
+    affected). normalized_time is not meaningful for an equilibrium -
+    this example does not use it.
     """
-    parameters[0] = -0.9
+    parameters[0] = float(numpy.float32(-0.9))
     parameters[1] = 0.5
-    parameters[2] = -0.6
-    parameters[3] = 0.6
-    parameters[4] = 0.328578
-    parameters[5] = 0.933578
+    parameters[2] = float(numpy.float32(-0.6))
+    parameters[3] = float(numpy.float32(0.6))
+    parameters[4] = float(numpy.float32(0.328578))
+    parameters[5] = float(numpy.float32(0.933578))
     state[0] = 0.0
     state[1] = 0.0
     state[2] = 0.0
