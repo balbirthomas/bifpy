@@ -735,16 +735,16 @@ class _PointMetadata:
     are None when built from a _Fort8MeshRecord - those header/body
     slots hold a different, already-captured meaning there (see
     bifpy.results.SolutionPoint.direction_data_present's own
-    docstring). internal_state is likewise None when built from a
+    docstring). extended_state is likewise None when built from a
     _Fort8MeshRecord - a mesh-based record's own full body already
     flows through the existing orbit-building path (periodic_orbit.state
     and friends), so there is nothing extra for this field to carry
-    there (see bifpy.results.SolutionPoint.internal_state's own
+    there (see bifpy.results.SolutionPoint.extended_state's own
     docstring for the one case - _Fort8AlgebraicRecord only - it is
     ever anything other than a plain copy of state).
     """
 
-    internal_state: tuple[float, ...] | None
+    extended_state: tuple[float, ...] | None
     all_parameters: tuple[float, ...]
     active_parameter_count: int
     isw: int
@@ -768,7 +768,7 @@ def _mesh_record_metadata(record):
     solutions).
     """
     return _PointMetadata(
-        internal_state=None,
+        extended_state=None,
         all_parameters=record.all_parameters,
         active_parameter_count=record.active_parameter_count,
         isw=record.isw,
@@ -1162,7 +1162,7 @@ class _Fort8AlgebraicRecord:
     ips: int                               # IPS
     toolbox_private_field: int              # IPRIV
     leading_placeholder: float               # body's always-0.0 "T" value
-    internal_state: tuple[float, ...]        # the body's own state row - see bifpy.results.SolutionPoint.internal_state
+    extended_state: tuple[float, ...]        # the body's own state row - see bifpy.results.SolutionPoint.extended_state
     tangent: results.Tangent | None
     all_parameters: tuple[float, ...]
 
@@ -1196,7 +1196,7 @@ def _read_fort8_algebraic_record(lines, start_line_index):
 
     The body, in order, is: one row of NAR values (an always-zero
     leading value Auto-07p calls "T", followed by NAR-1 state values -
-    see internal_state below for why this can be more than the
+    see extended_state below for why this can be more than the
     model's own declared ndim); then, only if field 9 above is 1: NFPR
     active-parameter indices, then NFPR parameter-tangent values, then
     NAR-1 state-tangent values (see bifpy.results.Tangent); then,
@@ -1204,11 +1204,11 @@ def _read_fort8_algebraic_record(lines, start_line_index):
 
     The returned record's own tangent is None if field 9 above was 0
     (see bifpy.results.SolutionPoint.tangent); all_parameters and
-    internal_state are always present (all_parameters is the record's
+    extended_state are always present (all_parameters is the record's
     trailing NPAR values, unconditionally written - see
-    bifpy.results.SolutionPoint.all_parameters; internal_state is the
+    bifpy.results.SolutionPoint.all_parameters; extended_state is the
     leading NAR-1 state values just described - see
-    bifpy.results.SolutionPoint.internal_state for why this is not
+    bifpy.results.SolutionPoint.extended_state for why this is not
     simply skipped as "already available from fort.7", despite
     coinciding with fort.7's own state for most problem types).
     """
@@ -1243,7 +1243,7 @@ def _read_fort8_algebraic_record(lines, start_line_index):
         return values
 
     leading_placeholder = _parse_fortran_float(take(1)[0])
-    internal_state = tuple(_parse_fortran_float(value) for value in take(state_count))
+    extended_state = tuple(_parse_fortran_float(value) for value in take(state_count))
 
     tangent = None
     if tangent_was_written:
@@ -1284,7 +1284,7 @@ def _read_fort8_algebraic_record(lines, start_line_index):
         ips=ips,
         toolbox_private_field=toolbox_private_field,
         leading_placeholder=leading_placeholder,
-        internal_state=internal_state,
+        extended_state=extended_state,
         tangent=tangent,
         all_parameters=all_parameters,
     )
@@ -1328,7 +1328,7 @@ def parse_fort8_algebraic_data(path):
         if record.tangent is not None:
             tangents_by_label[record.label] = record.tangent
         metadata_by_label[record.label] = _PointMetadata(
-            internal_state=record.internal_state,
+            extended_state=record.extended_state,
             all_parameters=record.all_parameters,
             active_parameter_count=record.active_parameter_count,
             isw=record.isw,
@@ -1403,10 +1403,10 @@ def write_restart_record(point, ips, path):
     ips) - a real, meaningful value read back out of the fort.8 record
     point itself was parsed from, not a placeholder or an omission for
     being "unnecessary". In particular, the body's own state row is
-    point.internal_state, not point.state: the two coincide for most
-    problem types, but point.internal_state is the one guaranteed to
+    point.extended_state, not point.state: the two coincide for most
+    problem types, but point.extended_state is the one guaranteed to
     match NAR/NTPL and the original record's own body length exactly
-    (see bifpy.results.SolutionPoint.internal_state's own docstring
+    (see bifpy.results.SolutionPoint.extended_state's own docstring
     for the one case - IPS_OPTIMIZATION with more than two free
     parameters - where a real difference matters, and why point.state
     alone would silently discard information Auto-07p's own restart
@@ -1421,7 +1421,7 @@ def write_restart_record(point, ips, path):
     bifpy.results.SolutionPoint.is_labeled) from an algebraic or
     equilibrium continuation, with every field a fort.8 record for
     that family carries already populated (tangent, all_parameters,
-    internal_state, active_parameter_count, isw, mesh_point_count,
+    extended_state, active_parameter_count, isw, mesh_point_count,
     values_per_mesh_point, direction_data_present,
     collocation_slot_reserved, all_parameters_declared_count,
     internal_parameter_count, original_dimension,
@@ -1448,7 +1448,7 @@ def write_restart_record(point, ips, path):
     default.
     """
     required_fields = (
-        "tangent", "all_parameters", "internal_state", "active_parameter_count", "isw",
+        "tangent", "all_parameters", "extended_state", "active_parameter_count", "isw",
         "mesh_point_count", "values_per_mesh_point", "direction_data_present",
         "collocation_slot_reserved", "all_parameters_declared_count",
         "internal_parameter_count", "original_dimension",
@@ -1470,7 +1470,7 @@ def write_restart_record(point, ips, path):
             f"built some other way."
         )
 
-    state_count = len(point.internal_state)
+    state_count = len(point.extended_state)
 
     # Matches WRTSP8's own NROWPR arithmetic exactly (see ae.f90):
     # one block of lines for the state row, one for the parameter
@@ -1494,26 +1494,26 @@ def write_restart_record(point, ips, path):
     )
     # NTPL/NAR below are deliberately NOT point.mesh_point_count/
     # point.values_per_mesh_point (unlike every other field here) -
-    # both are instead derived from state_count (point.internal_state's
+    # both are instead derived from state_count (point.extended_state's
     # own length) just above, the same as NROWPR. The two normally
     # coincide, but deriving fresh from what is actually about to be
     # written (rather than replaying the original record's own stored
     # values) is what lets a test actually catch a mismatch, rather
     # than silently trusting a value this function itself did not
     # verify. This distinction used to matter for real: before
-    # point.internal_state existed, this function's own body only ever
+    # point.extended_state existed, this function's own body only ever
     # had point.state's own values to write (always exactly the
     # model's own declared ndim), which is genuinely shorter than the
     # original record's own NAR for a problem type whose internal
     # state is larger (IPS_PARABOLIC_WAVES's own travelling-wave ODE
     # reduction; IPS_OPTIMIZATION once more than two parameters are
-    # free - see bifpy.results.SolutionPoint.internal_state) - writing
+    # free - see bifpy.results.SolutionPoint.extended_state) - writing
     # the old, larger NAR back then while the body still only had the
     # shorter values produced a header that lied about its own body's
     # length, which is exactly the kind of self-inconsistent record
     # FINDLB/READSOL cannot read back (confirmed - this exact mismatch
     # corrupted a real restart here before that fix was written). Now
-    # that the body writes point.internal_state's own full values,
+    # that the body writes point.extended_state's own full values,
     # state_count and the original record's own NAR agree again in
     # every case that matters for a restart to succeed.
 
@@ -1553,7 +1553,7 @@ def write_restart_record(point, ips, path):
         header_line = "".join(f"{value:{width}d}" for value, width in header_fields)
         restart_file.write(header_line + "\n")
 
-        state_row = [repr(point.leading_placeholder), *(repr(value) for value in point.internal_state)]
+        state_row = [repr(point.leading_placeholder), *(repr(value) for value in point.extended_state)]
         for line in _wrapped_lines(state_row, _REAL_VALUES_PER_LINE):
             restart_file.write(line + "\n")
 

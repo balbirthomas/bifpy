@@ -1094,37 +1094,68 @@ class SolutionPoint:
     and for unlabeled points of one of these branches, where only the
     summary in state is available."""
 
-    internal_state: tuple[float, ...] | None = None
+    extended_state: tuple[float, ...] | None = None
     """This point's own state, exactly as Auto-07p's own fort.8 record
     for it stores it - not always the same thing as state above. For
     almost every problem type that reaches this field at all
     (algebraic systems, equilibria), the two coincide exactly, since
     Auto-07p's own internal continuation state genuinely is just the
-    model's own declared state. IPS_OPTIMIZATION is the one exception
-    once more than two parameters are free (settings["ips"] ==
+    model's own declared state, and this field exists purely for
+    structural uniformity (bifpy.auto._process.restart always reads
+    from here - see below - regardless of problem type, rather than
+    needing a special case for the one exception).
+
+    That one exception is IPS_OPTIMIZATION, once more than two
+    parameters are free (settings["ips"] ==
     bifpy.auto._capi.IPS_OPTIMIZATION, active_parameter_count > 2):
-    Auto-07p's own AUTOOP (auto/src/optimization.f90) then continues a
-    genuinely larger extended system (adjoint/Lagrange-multiplier-like
-    components alongside the model's own state, "FNC2" in AUTOOP's own
-    source - see bifpy.auto._process.restart's own module for where
-    this matters), and internal_state is the *only* place that fuller
-    vector is ever recorded - state above still reports only the
-    model's own declared state (it comes from fort.7, not this field's
-    own fort.8 record, and fort.7 never has room for more than the
-    declared state regardless of what Auto-07p's own internal system
-    size actually is).
+    Auto-07p's own AUTOOP (auto/src/optimization.f90), continuing the
+    Karush-Kuhn-Tucker stationarity conditions for a constrained
+    extremum rather than the constraint alone, extends its own
+    internal state well beyond the model's own ndim ("FNC2" in
+    AUTOOP's own source - FFC2 defines exactly the equations below).
+    Writing ndm for the model's own declared dimension (settings
+    ["ndim"]) and nfpr for active_parameter_count, extended_state's own
+    2*ndm + nfpr entries are, in order:
+
+    1. Indices 0 through ndm-1: the model's own state itself (x) -
+       identical to state above.
+    2. Indices ndm through 2*ndm-1: adjoint (co-state) variables (p),
+       one per model state variable, satisfying AUTOOP's own
+       stationarity condition lambda*grad(f) + Jg^T @ p == 0 (Jg is
+       the constraint function's own Jacobian wrt state - the same
+       kind of adjoint equation optimal-control theory uses to avoid
+       differentiating the constraint solve itself).
+    3. Index 2*ndm: a single scalar (lambda in the equation just
+       above) - a Lagrange multiplier scaling the objective function's
+       own gradient contribution to that same stationarity condition,
+       fixed to a specific value (rather than left arbitrary, as a raw
+       Lagrange multiplier normally would be) by AUTOOP's own explicit
+       normalization equation lambda**2 + sum(p**2) == 1.
+    4. Indices 2*ndm+1 through 2*ndm+nfpr-1: plain copies of every
+       other currently-active parameter's own current value (not
+       adjoint or multiplier data at all) - Auto-07p's own extended-
+       system technique represents every free quantity uniformly as a
+       state component, the same reason a periodic orbit's own period
+       lives in a reserved parameter slot (see PERIOD_INDEX) rather
+       than as a distinct kind of unknown.
+
+    state above still reports only the model's own declared state (it
+    comes from fort.7, not this field's own fort.8 record, and fort.7
+    never has room for more than the declared state regardless of what
+    Auto-07p's own internal system size actually is) - inspecting the
+    adjoint variables, multiplier or copied parameter values above
+    requires this field specifically.
 
     This is what bifpy.auto._process.restart writes back into a
     restart file's own state row (in place of state, whenever the two
     differ) - restarting such a point with only the shorter, model-only
-    state would silently discard the extended system's own current
-    values, which Auto-07p's own restart-reading routines for this
-    case (STPNC2, in particular) genuinely need to correctly resume
-    (unlike, say, IPS_PARABOLIC_WAVES's own travelling-wave-ODE state
-    doubling, whose own second half - a derivative, not independent
-    information - Auto-07p can and does recompute fresh from the first
-    half alone on every restart, needing nothing extra carried
-    forward).
+    state would silently discard the adjoint/multiplier/parameter-copy
+    values above, which Auto-07p's own restart-reading routine for
+    this case (STPNC2) genuinely needs back to correctly resume (unlike,
+    say, IPS_PARABOLIC_WAVES's own travelling-wave-ODE state doubling,
+    whose own second half - a derivative, not independent information -
+    Auto-07p can and does recompute fresh from the first half alone on
+    every restart, needing nothing extra carried forward).
 
     Populated under exactly the same conditions as tangent below (and
     always alongside it, since both come from the same fort.8 record's
