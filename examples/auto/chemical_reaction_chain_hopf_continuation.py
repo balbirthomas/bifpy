@@ -37,6 +37,8 @@ Run this example with:
 
 import math
 
+import numpy
+
 from bifpy import auto
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
@@ -61,15 +63,25 @@ def reaction_chain(state, parameters):
 
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the origin (the unreacted state),
-    at d = 0 - exactly Auto-07p's own abc demo's own STPNT.
-    normalized_time is not meaningful for an equilibrium - this
-    example does not use it.
+    at d = 0 - exactly Auto-07p's own abc demo's own STPNT. beta and s
+    are stored as their own nearest single-precision value widened back
+    to double, matching abc.f90's own real STPNT exactly: its own
+    literals "1.55" and "0.04" have no D0 suffix, so gfortran evaluates
+    each as default REAL (32-bit) before ever assigning into the
+    DOUBLE PRECISION PAR array - unlike 0.0, 1.0 and 8.0 (each exactly
+    representable in single precision, so this rounding is a no-op for
+    them), 1.55 and 0.04 are not, and the resulting few-significant-
+    digit difference from their own "true" double-precision values is
+    what a real Auto-07p run actually starts from (the same mechanism
+    chemical_reaction_chain_limit_cycle_locus_continuation.py's own
+    docstring describes at length). normalized_time is not meaningful
+    for an equilibrium - this example does not use it.
     """
     parameters[0] = 0.0
     parameters[1] = 1.0
-    parameters[2] = 1.55
+    parameters[2] = float(numpy.float32(1.55))
     parameters[3] = 8.0
-    parameters[4] = 0.04
+    parameters[4] = float(numpy.float32(0.04))
     state[0] = 0.0
     state[1] = 0.0
     state[2] = 0.0
