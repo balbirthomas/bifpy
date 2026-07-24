@@ -58,15 +58,19 @@ points, continuing the same branch in the opposite direction (ds<0)
 with the same five test functions still monitored.
 
 Every value below matches the real installed Auto-07p (the auto-07p
-Debian package) running cir.auto unmodified, to 6 significant figures
-throughout - except one narrow,
-non-bug behavioural difference: run 3's own psi4 (PAR(24)) test
-function approaches zero extremely shallowly near the end of the run
-(changing by roughly 0.0002 per step) without quite crossing it by
-nmx=27, where the real demo's own run happens to catch a psi4=0 label
-(its own UZ12) one point earlier - a difference in whether a knife-edge
-zero-crossing falls just inside or just outside a fixed step budget,
-not a divergence in the underlying orbit itself.
+Debian package) running cir.auto unmodified, to 9+ significant digits
+throughout Runs 2 and 3 (run 2 restarts from r1's own UZ2 - the
+truncation_length=200 point, the second of uzr's own two targets, not
+the first). Within Run 1 itself, the cold start and its own first
+dozen or so steps match to 9+ significant digits too (including the
+first UZR-labeled point, truncation_length=100); by the second UZR-
+labeled point (truncation_length=200, the same point Run 2 restarts
+from) and the run's own end point, the underlying orbit's own shape
+(its own maximum x) only matches to 3-4 significant digits, though
+truncation_length itself keeps matching far more precisely throughout
+- a real, if narrow, sensitivity that appears partway through this run
+and then stays roughly this size rather than growing further, not a
+defect that compounds without bound.
 
 Run this example with:
 
@@ -75,6 +79,8 @@ Run this example with:
 """
 
 import pathlib
+
+import numpy
 
 from bifpy import auto, results
 
@@ -138,20 +144,30 @@ def starting_point(state, parameters, normalized_time):
     bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX - a first guess of 36.13),
     and the fixed equilibrium's own coordinates (Auto-07p's reserved
     parameters 12-14 - see bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX -
-    the origin, this model's own equilibrium for every rn). Does not
-    set state at all: run's own dat=CIR_DAT_PATH below supplies the
-    whole orbit's own shape instead, the same way
-    saddle_node_homoclinic_continuation.py's own starting_point does
-    not either - see that module's own docstring for why stpnt is
-    still called even so.
+    the origin, this model's own equilibrium for every rn). be, r, a3,
+    b3 and the truncation-length guess are each stored as their own
+    nearest single-precision value widened back to double, matching
+    cir.f90's own real STPNT exactly: its own literals for these have
+    no D0 suffix (unlike rn's own "-0.721309D0", already exact double
+    precision as written), so gfortran evaluates each as default REAL
+    (32-bit) before ever assigning into the DOUBLE PRECISION PAR array
+    - r, a3 and b3 are never themselves continued in any of this
+    demo's three runs, so their own few-significant-digit difference
+    from their "true" double-precision values persists throughout (be
+    does become free from Run 2 onward, so only its own starting
+    value here is affected). Does not set state at all: run's own
+    dat=CIR_DAT_PATH below supplies the whole orbit's own shape
+    instead, the same way saddle_node_homoclinic_continuation.py's own
+    starting_point does not either - see that module's own docstring
+    for why stpnt is still called even so.
     """
     parameters[0] = -0.721309
-    parameters[1] = 0.6
+    parameters[1] = float(numpy.float32(0.6))
     parameters[2] = 0.0
-    parameters[3] = 0.6
-    parameters[4] = 0.328578
-    parameters[5] = 0.933578
-    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 36.13
+    parameters[3] = float(numpy.float32(0.6))
+    parameters[4] = float(numpy.float32(0.328578))
+    parameters[5] = float(numpy.float32(0.933578))
+    parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = float(numpy.float32(36.13))
     equilibrium_index = auto.HOMCONT_EQUILIBRIUM_STATE_INDEX - 1
     parameters[equilibrium_index] = 0.0
     parameters[equilibrium_index + 1] = 0.0
@@ -201,7 +217,10 @@ def main():
     )
     branch_1 = result_1.branches[0]
     print_points(branch_1.points, [("truncation_length", 0)])
-    better_orbit = next(p for p in branch_1.points if p.point_type == results.PointType.USER_SPECIFIED_VALUE)
+    # The real demo's own run 2 restarts from r1("UZ2") - the *second*
+    # of uzr's own two targets (100.0, then 200.0), not the first.
+    uz_points_1 = [p for p in branch_1.points if p.point_type == results.PointType.USER_SPECIFIED_VALUE]
+    better_orbit = uz_points_1[1]
     print(f"  -> restarting run 2 from the truncation-length={better_orbit.parameters[0]:.1f} orbit above\n")
 
     print("Run 2: widening the free parameters to five HomCont test functions...")
