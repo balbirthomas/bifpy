@@ -112,6 +112,7 @@ starting point, quickly overwritten by Auto-07p's own corrector.
 | `von_karman_swirling_flow_continuation.py` | `kar` | Direct port - same model (the similarity-reduced Von Karman swirling-flow equations, rescaled onto a fixed domain), boundary conditions (three at the disk, three closed-form asymptotic matching conditions at the far field), and settings as the real demo's own single-run script. Matches the real demo to 6-9 significant digits at every fold in the continued parameter itself, and 8-9 down to 3-4 significant digits in the other free parameter as small last-digit differences compound across this genuinely delicate, repeatedly-folding structure - see the module's own docstring |
 | `singularly_perturbed_bvp_continuation.py` | `spb` | Direct port - same model, boundary conditions, and settings as the real demo's own four-run script (a general BVP, `IPS=4`): a homotopy to the real nonlinear problem, then letting the singular-perturbation parameter shrink towards zero to sharpen an internal transition layer, then continuing the resulting sharp-layer solution in its own remaining free parameter, 15 steps at a time before continuing further with looser step-size limits. Matches the real demo digit-for-digit throughout |
 | `plant_growth_branch_point_locus_continuation.py` | `sspg` | Direct port - same model (a size-structured plant-growth model), boundary conditions, `JAC=1` analytic Jacobian, and settings as the real demo's own script (the real demo's own name for it: "BPCONT for non-generic non-periodic BVP" - the same `ISW=2`/`ISW=3` branch-point-locus technique `apbp`/`lcbp` already establish for an equilibrium/periodic orbit, demonstrated here for a general BVP): continuing the trivial solution in one parameter finds a branch point, an ordinary branch-switch there shows the nontrivial family growing away from 0, then the same branch point is continued directly as its own two-parameter locus in both directions. Matches the real demo digit-for-digit throughout |
+| `shearing_instability_heteroclinic_continuation.py` | `she` | Direct port - same model (five real Fourier-mode amplitudes of a shearing-instability pattern), `JAC=1` analytic Jacobian, and settings as the real demo's own three-run script (HomCont, `IPS=9`), including its own bundled `she.dat` starting orbit: continuing a heteroclinic orbit between two hyperbolic equilibria with both solved for during continuation (`IEQUIB=-2`, the same convention `tests/test_homcont_heteroclinic_solved_equilibria.py` already verifies), then repeated with both fixed at closed-form values instead (`IEQUIB=-1`, matching `tests/test_homcont_heteroclinic.py`), then continued further in the opposite direction. Matches the real demo digit-for-digit throughout |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -156,7 +157,7 @@ heteroclinic orbits, and `iequib` values that continue the equilibrium
 too - `iequib=1`/`-2`; `iequib=2`, homoclinic orbits to a saddle-node,
 needs a `dat`-file starting guess like `mtn`'s own, see
 saddle_node_homoclinic_continuation.py): `cir` (ported above),
-`fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she`
+`fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she` (ported above)
 
 **Maps** (`IPS` -1) - all three of Auto-07p's own real demos for this
 problem type are now ported (`log`, `hen`, `dd2` - see above).
