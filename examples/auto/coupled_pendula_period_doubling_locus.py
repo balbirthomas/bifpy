@@ -46,24 +46,29 @@ for a period-doubling locus of a periodic orbit of a system of ODEs,
 rather than of a map).
 
 Every value below matches the real installed Auto-07p (the auto-07p
-Debian package) running pen.auto unmodified - digit for digit
-throughout, except for one genuine, narrow
-behavioural difference worth knowing about: runs 3 and 4 each restart
-from one of run 2's own two branch points and branch-switch onto a
-secondary family. The model has an exact ph1<->ph2 symmetry (swapping
-which pendulum is "first" leaves the equations unchanged), so at each
-branch point there are two equally-valid secondary branches, mirror
-images of each other under that swap - and which one bifpy's own
-branch-switch lands on can come out swapped relative to which one the
-real demo's own accumulated CLI session happens to land on (confirmed
-directly: this example's own run 3 matches the real demo's own run 4
-numerically, under exactly a ph1<->ph2, ph3<->ph4 relabeling, and vice
-versa - not a missing or incorrect solution, just the other of two
-symmetric choices). This is Auto-07p's own real branch-switching
-algorithm both times - bifpy's own restart never carries forward the
-same in-memory numerical state a continuous CLI session does between
-its own successive calls, which is what leaves this particular choice
-unpinned at a genuinely doubly-symmetric point like this one.
+Debian package) running pen.auto unmodified - digit for digit through
+run 1, except for one genuine, narrow behavioural difference from run
+2 onward: the model has an exact ph1<->ph2 symmetry (swapping which
+pendulum is "first" leaves the equations unchanged), so run 2's own
+branch-switch (ISW=-1) off run 1's period-doubling point lands on one
+of two equally-valid, mirror-image out-of-phase branches - and bifpy's
+own choice there comes out as the other mirror image of the real
+demo's own choice (confirmed directly: run 2's own two branch points
+and UZ point all match the real demo's own run 2 numerically, under
+exactly a ph1<->ph2, ps1<->ps2 relabeling). Runs 3 and 4 each simply
+restart from one of run 2's own two branch points, so they inherit
+that same relabeling automatically, not as a second, independent
+choice of their own - each one's own values match the real demo's own
+corresponding run (3 with 3, 4 with 4, not swapped with each other)
+under the same relabeling run 2 already showed. Confirmed reproducible,
+not a session-to-session artifact: two independent fresh real runs of
+pen.auto landed on the identical branch both times, and bifpy's own
+choice was confirmed unchanged by comparing directly against this
+module's own pre-single-precision-literal-fix code - this behavioural
+difference predates that fix and is unrelated to it. This is Auto-07p's
+own real branch-switching algorithm both times; a genuinely symmetric
+bifurcation point like this one simply has no preferred direction for
+either implementation to break the tie by.
 
 Run this example with:
 

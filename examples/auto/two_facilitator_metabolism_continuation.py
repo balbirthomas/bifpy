@@ -63,24 +63,15 @@ Run 4's own restart makes.
 
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running tfc.auto unmodified, digit-for-digit
-throughout - except right at one
-exceptionally degenerate point in Run 4: the fold Run 4's own locus
-reaches sits at exactly the same state (MAX U(1)=-1.09861, MAX
-U(2)=-1.32176) as Run 1's own Hopf bifurcation - a genuine
-coincidence in this model, not a bifpy artifact, confirmed directly in
-the real demo's own output. Two small, disclosed differences follow
-from how exceptionally sensitive any numerical method necessarily is
-this close to a point where this many bifurcation curves cross at
-once: the real demo's own STOP=['LP1','BP1'] run reports this point as
-a FOLD, this port's own otherwise-identical run reports it as a
-BRANCH_POINT instead (both genuinely detect *something* degenerate
-here; which specific test function crosses zero first is exactly the
-kind of thing floating-point-level differences can tip either way);
-and restarting past it (Run 4's own second restart) continues a few
-points further here than the real demo's own run does before reaching
-a natural end, rather than stopping at exactly the same point - both
-runs still reach the fold's own exact location first, matching
-digit-for-digit.
+throughout - including right at one exceptionally degenerate point in
+Run 4: the fold Run 4's own locus reaches sits at exactly the same
+state (MAX U(1)=-1.09861, MAX U(2)=-1.32176) as Run 1's own Hopf
+bifurcation, a genuine coincidence in this model, not a bifpy artifact.
+Both this run and the real demo's own STOP=['LP1','BP1'] run classify
+this point as a FOLD, and restarting past it (Run 4's own second
+restart) reaches an abnormal termination immediately past that same
+fold, matching the real demo's own run stopping at exactly the same
+point rather than continuing on to a different one.
 
 Run this example with:
 
