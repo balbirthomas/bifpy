@@ -52,11 +52,16 @@ Debian package) running abcb.auto unmodified, digit for digit -
 except the two points immediately following Run 4's own branch-point
 crossing (BP1), which differ from the real demo's own values starting
 around the fourth significant digit. The branch point itself matches
-to nine significant digits; the extended system's own Jacobian is
-genuinely singular exactly there, so the corrector's own step
-direction just past it is acutely sensitive to that last, unavoidable
-sliver of floating-point difference - the same kind of narrow,
-near-degenerate sensitivity already documented in this directory (see
+to nine significant digits: Auto-07p's own restart-file format
+(WRTBV8's own FORMAT(4X,7ES19.10E3)) only ever carries eleven
+significant digits, so every restart - real Auto-07p's own included -
+already discards everything past that on every run/restart boundary;
+Run 4 amplifies this ordinarily-invisible last-digit noise twice in a
+row, first restarting with a genuinely reconfigured icu (dropping
+alpha, needing a freshly-computed extended-system direction, not a
+reused one) and immediately afterward crossing a genuinely singular
+branch point - the same kind of narrow, near-degenerate sensitivity
+already documented in this directory (see
 a_to_b_reaction_hopf_continuation.py's own docstring for another
 instance), not a defect.
 
@@ -67,6 +72,8 @@ Run this example with:
 """
 
 import math
+
+import numpy
 
 from bifpy import auto
 
@@ -130,16 +137,22 @@ def make_jac(icu):
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the unreacted state (u1=u2=u3=0)
     at d=0, alpha=1, beta=1.55, b=8, s=0.04 - exactly Auto-07p's own
-    abcb demo's own STPNT (the same values
-    chemical_reaction_chain_hopf_continuation.py's own STPNT sets for
-    the same reactor). normalized_time is not meaningful for an
-    equilibrium - this example does not use it.
+    abcb demo's own STPNT. beta and s are stored as their own nearest
+    single-precision value widened back to double, matching abcb.f90's
+    own real STPNT exactly: its literals "1.55" and "0.04" have no D0
+    suffix, so gfortran evaluates them as default REAL (32-bit) before
+    ever assigning into the DOUBLE PRECISION PAR array - unlike 0.0,
+    1.0 and 8.0 (each exactly representable in single precision, so
+    this rounding is a no-op for them), 1.55 and 0.04 are not, and the
+    resulting few-significant-digit difference from their own "true"
+    double-precision values is what a real Auto-07p run actually
+    starts from.
     """
     parameters[0] = 0.0
     parameters[1] = 1.0
-    parameters[2] = 1.55
+    parameters[2] = float(numpy.float32(1.55))
     parameters[3] = 8.0
-    parameters[4] = 0.04
+    parameters[4] = float(numpy.float32(0.04))
     state[0] = 0.0
     state[1] = 0.0
     state[2] = 0.0
