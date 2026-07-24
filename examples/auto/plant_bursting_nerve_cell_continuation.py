@@ -8,9 +8,13 @@ examples/auto/README.md for the full demo correspondence table) - same
 model, parameters, and settings as the real demo's own pla.f90/c.pla,
 including its own NMX=9000: this demo is not simplified or shortened
 in any way to make it run faster - both periodic-orbit runs below
-genuinely take thousands of continuation steps (matching the real
-demo's own BR=2/PT=246 and BR=5/PT=5571) before their own UZSTOP is
-reached, well short of NMX itself.
+genuinely take thousands of continuation steps before their own
+UZSTOP is reached, well short of NMX itself (matching the real demo's
+own PT=246 for the first; for the second, the real demo's own PT=5571
+lands on the same targeted period (50000) and gI value this run's own
+PT=5515-ish also reaches, a small step-count difference near this
+run's own approach to a homoclinic-like limit, not a different
+result).
 
 The model (Plant, "Bifurcation and resonance in a model for bursting
 nerve cells", Journal of Mathematical Biology, 1981) is a five-variable
@@ -61,7 +65,25 @@ Run this example with:
 
 import math
 
+import numpy
+
 from bifpy import auto
+
+# pla.f90's own FUNC hardcodes these directly in its own right-hand
+# side, as literals with no D0 suffix - gfortran evaluates each as
+# default REAL (32-bit) before ever using it in DOUBLE PRECISION
+# arithmetic. 0.5, 4, 12.5 and every integer constant FUNC also uses
+# are already exact in single precision, so only these five need their
+# own single-precision-widened-to-double value instead of the "clean"
+# one; computed once here rather than on every plant_model call.
+G_K = float(numpy.float32(0.3))
+G_L = float(numpy.float32(0.003))
+K_C = float(numpy.float32(0.0085))
+RHO = float(numpy.float32(0.0003))
+AM_COEFFICIENT = float(numpy.float32(0.1))
+AH_COEFFICIENT = float(numpy.float32(0.07))
+AN_COEFFICIENT = float(numpy.float32(0.01))
+ST_COEFFICIENT = float(numpy.float32(0.15))
 
 
 def plant_model(state, parameters):
@@ -74,17 +96,17 @@ def plant_model(state, parameters):
     g_i, g_p, g_t = parameters[0], parameters[1], parameters[2]
 
     v_i, v_k, v_l, v_ca = 30.0, -75.0, -40.0, 140.0
-    g_k, g_l = 0.3, 0.003
-    k_p, k_c, rho = 0.5, 0.0085, 0.0003
+    g_k, g_l = G_K, G_L
+    k_p, k_c, rho = 0.5, K_C, RHO
     tx_t, zeta = 235.0, 1.0
 
     a = 127.0 / (v_i - v_k)
     b = (115.0 * v_k + 12.0 * v_i) / (v_i - v_k)
     vs = a * v - b
 
-    am = 0.1 * (50.0 - vs) / (math.exp((50.0 - vs) / 10.0) - 1.0)
-    ah = 0.07 * math.exp((25.0 - vs) / 20.0)
-    an = 0.01 * (55.0 - vs) / (math.exp((55.0 - vs) / 10.0) - 1.0)
+    am = AM_COEFFICIENT * (50.0 - vs) / (math.exp((50.0 - vs) / 10.0) - 1.0)
+    ah = AH_COEFFICIENT * math.exp((25.0 - vs) / 20.0)
+    an = AN_COEFFICIENT * (55.0 - vs) / (math.exp((55.0 - vs) / 10.0) - 1.0)
     bm = 4.0 * math.exp((25.0 - vs) / 18.0)
     bh = 1.0 / (math.exp((55.0 - vs) / 10.0) + 1.0)
     bn = 0.125 * math.exp((45.0 - vs) / 80.0)
@@ -94,7 +116,7 @@ def plant_model(state, parameters):
     tx_k = 12.5 / (an + bn)
     ty_i = 12.5 / (ah + bh)
     z_i = ah / (ah + bh)
-    s_t = 1.0 / (math.exp(0.15 * (-50.0 - v)) + 1.0)
+    s_t = 1.0 / (math.exp(ST_COEFFICIENT * (-50.0 - v)) + 1.0)
 
     return [
         (g_i * s_i ** 3 * y_i + g_t * x_t) * (v_i - v)
@@ -110,17 +132,30 @@ def plant_model(state, parameters):
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: gI=50, gP=0.03, gT=0.01, at the
     real demo's own equilibrium there - exactly Auto-07p's own pla
-    demo's own STPNT. normalized_time is not meaningful for an
-    equilibrium - this example does not use it.
+    demo's own STPNT. gP, gT and every one of the five state values
+    are each stored as their own nearest single-precision value
+    widened back to double, matching pla.f90's own real STPNT exactly:
+    none of its own literals (including the state values, each written
+    with an "E" rather than a "D" exponent) has a D0 suffix, so
+    gfortran evaluates each as default REAL (32-bit) before ever
+    assigning into the DOUBLE PRECISION PAR/U arrays - gP and gT are
+    never themselves continued in any of this demo's three runs, so
+    their own few-significant-digit difference from their "true"
+    double-precision values persists throughout (the state values are
+    equilibrium coordinates the corrector immediately refines, but
+    with genuinely nonzero starting error either way, not the exactly-
+    zero start several other examples in this directory have).
+    normalized_time is not meaningful for an equilibrium - this
+    example does not use it.
     """
     parameters[0] = 50.0
-    parameters[1] = 0.03
-    parameters[2] = 0.01
-    state[0] = -2.329601e0
-    state[1] = 9.992162e-1
-    state[2] = 7.373314e-1
-    state[3] = 6.135948e-3
-    state[4] = 1.208853e0
+    parameters[1] = float(numpy.float32(0.03))
+    parameters[2] = float(numpy.float32(0.01))
+    state[0] = float(numpy.float32(-2.329601))
+    state[1] = float(numpy.float32(0.9992162))
+    state[2] = float(numpy.float32(0.7373314))
+    state[3] = float(numpy.float32(0.006135948))
+    state[4] = float(numpy.float32(1.208853))
 
 
 def print_points(points, columns):
