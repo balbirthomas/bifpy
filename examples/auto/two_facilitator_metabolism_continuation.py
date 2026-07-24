@@ -90,6 +90,8 @@ Run this example with:
 
 import math
 
+import numpy
+
 from bifpy import auto, results
 
 
@@ -157,14 +159,25 @@ def starting_point(state, parameters, normalized_time):
     """Sets the model's own parameter values (a1=5, b1=3, d1=1.10830,
     a2=0.1, b2=2, d2=0.01) and starting equilibrium (u1=ln(0.66163),
     u2=ln(0.20199), u3=0) - exactly Auto-07p's own tfc demo's own
-    STPNT.
+    STPNT. d1, a2 and d2 are each stored as their own nearest single-
+    precision value widened back to double, matching tfc.f90's own
+    real STPNT exactly: its own literals for these ("1.10830E+00",
+    "0.1", "0.01") have no D0 suffix, so gfortran evaluates each as
+    default REAL (32-bit) before ever assigning into the DOUBLE
+    PRECISION PAR array - a2 is never itself continued in any of this
+    demo's six runs, so its own few-significant-digit difference from
+    0.1's own "true" double-precision value persists throughout (d1
+    and d2 do each eventually become free, so only their own starting
+    values here are affected). The starting equilibrium itself needs
+    no such correction: LOG(0.66163D0)/LOG(0.20199D0) in the real
+    STPNT are each already double precision, D0 suffix included.
     """
     parameters[0] = 5.0
     parameters[1] = 3.0
-    parameters[2] = 1.10830
-    parameters[3] = 0.1
+    parameters[2] = float(numpy.float32(1.10830))
+    parameters[3] = float(numpy.float32(0.1))
     parameters[4] = 2.0
-    parameters[5] = 0.01
+    parameters[5] = float(numpy.float32(0.01))
     state[0] = math.log(0.66163)
     state[1] = math.log(0.20199)
     state[2] = 0.0

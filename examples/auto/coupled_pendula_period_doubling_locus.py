@@ -74,6 +74,8 @@ Run this example with:
 import math
 import pathlib
 
+import numpy
+
 from bifpy import auto
 
 PEN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "pen.dat"
@@ -100,16 +102,29 @@ def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting parameter values: GAMMA=0.175, EPS=0.1,
     RI=0.4 - exactly Auto-07p's own pen demo's own STPNT. Also sets
     parameters[auto.PERIOD_INDEX - 1] to 1.5738797205, the actual
-    period matching pen.dat's own scaled time variable. Leaves state
-    untouched: pen.dat supplies the whole starting orbit's own shape
-    instead, via run's own dat= parameter (see main() below) - the same
-    convention saddle_node_homoclinic_continuation.py's own
-    starting_point already establishes.
+    period matching pen.dat's own scaled time variable. Every one of
+    these is stored as its own nearest single-precision value widened
+    back to double, matching pen.f90's own real STPNT exactly: none of
+    its own literals (including the 11-digit-looking "1.5738797205")
+    has a D0 suffix, so gfortran evaluates each as default REAL
+    (32-bit) - only accurate to about 7 significant digits regardless
+    of how many were written - before ever assigning into the DOUBLE
+    PRECISION PAR array. GAMMA is never itself continued in any of
+    this demo's six runs, so its own few-significant-digit difference
+    from 0.175's own "true" double-precision value persists throughout
+    (EPS and RI do each eventually become free, in later runs, so only
+    their own starting values here are affected; the period is
+    corrected by Auto-07p's own first corrector step regardless).
+    Leaves state untouched: pen.dat supplies the whole starting
+    orbit's own shape instead, via run's own dat= parameter (see
+    main() below) - the same convention
+    saddle_node_homoclinic_continuation.py's own starting_point
+    already establishes.
     """
-    parameters[0] = 0.175
-    parameters[1] = 0.1
-    parameters[2] = 0.4
-    parameters[auto.PERIOD_INDEX - 1] = 1.5738797205
+    parameters[0] = float(numpy.float32(0.175))
+    parameters[1] = float(numpy.float32(0.1))
+    parameters[2] = float(numpy.float32(0.4))
+    parameters[auto.PERIOD_INDEX - 1] = float(numpy.float32(1.5738797205))
 
 
 def print_points(points, columns):

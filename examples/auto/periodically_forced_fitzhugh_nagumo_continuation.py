@@ -69,6 +69,8 @@ Run this example with:
 
 import math
 
+import numpy
+
 from bifpy import auto
 
 ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see this module's own docstring
@@ -98,12 +100,20 @@ def starting_point(state, parameters, normalized_time):
     r = 0 - (v, w) at the decoupled FitzHugh-Nagumo equilibrium
     (b, F(b)), (x, y) at the oscillator's own stable limit cycle,
     sampled at the given normalized_time (0 to 1 across one period) -
-    exactly Auto-07p's own frc demo's own STPNT.
+    exactly Auto-07p's own frc demo's own STPNT. eps is stored as its
+    own nearest single-precision value widened back to double,
+    matching frc.f90's own real STPNT exactly: its literal "0.005" has
+    no D0 suffix, so gfortran evaluates it as default REAL (32-bit)
+    before ever assigning into the DOUBLE PRECISION PAR array - eps is
+    never itself continued in either of this demo's two runs, so this
+    tiny difference from its own "true" double-precision value
+    persists throughout (though it turns out too small to visibly
+    perturb any value below).
     """
     a = 0.5
     b = a
     r = 0.0
-    eps = 0.005
+    eps = float(numpy.float32(0.005))
     beta = 100.0
     d = 1.0
     parameters[0] = a

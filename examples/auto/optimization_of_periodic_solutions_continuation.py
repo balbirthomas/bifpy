@@ -87,6 +87,8 @@ Run this example with:
     python examples/auto/optimization_of_periodic_solutions_continuation.py
 """
 
+import numpy
+
 from bifpy import auto, results
 
 
@@ -160,9 +162,14 @@ def make_fopt_jac(icu):
 def starting_point(state, parameters, normalized_time):
     """Sets the model's own parameter values (p1=0.5, p2=4, p3=0.9,
     p4=2) and starting equilibrium - exactly Auto-07p's own ops demo's
-    own STPNT.
+    own STPNT. p3 is stored as its own nearest single-precision value
+    widened back to double, matching ops.f90's own real STPNT exactly:
+    its literal "0.9" has no D0 suffix, so gfortran evaluates it as
+    default REAL (32-bit) before ever using it in DOUBLE PRECISION
+    arithmetic (including U(1)/U(2)/U(3)'s own formulas below, which
+    the real STPNT also builds from this same single-precision p3).
     """
-    p1, p2, p3, p4 = 0.5, 4.0, 0.9, 2.0
+    p1, p2, p3, p4 = 0.5, 4.0, float(numpy.float32(0.9)), 2.0
     state[0] = p3
     state[1] = -p4 * (p3 ** 3 / 3 - p3)
     state[2] = p3

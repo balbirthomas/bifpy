@@ -53,6 +53,8 @@ Run this example with:
 
 import math
 
+import numpy
+
 from bifpy import auto
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
@@ -82,14 +84,22 @@ def chuas_circuit(state, parameters):
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the trivial equilibrium (x=y=z=0)
     at alpha=-1, beta=14.3, k=10, a0=-1/7, a1=2/7 - exactly Auto-07p's
-    own chu demo's own STPNT. normalized_time is not meaningful for an
-    equilibrium - this example does not use it.
+    own chu demo's own STPNT. beta, a0 and a1 are each stored as their
+    own nearest single-precision value widened back to double,
+    matching chu.f90's own real STPNT exactly: its literals "14.3",
+    "-1./7." and "2./7." have no D0 suffix, so gfortran evaluates them
+    (and, for a0/a1, the division itself) in default REAL (32-bit)
+    before ever assigning into the DOUBLE PRECISION PAR array - none
+    of beta/a0/a1 is ever continued in either of this demo's two runs,
+    so this few-significant-digit difference from their own "true"
+    double-precision values persists throughout. normalized_time is
+    not meaningful for an equilibrium - this example does not use it.
     """
     parameters[0] = -1.0
-    parameters[1] = 14.3
+    parameters[1] = float(numpy.float32(14.3))
     parameters[2] = 10.0
-    parameters[3] = -1.0 / 7.0
-    parameters[4] = 2.0 / 7.0
+    parameters[3] = float(numpy.float32(-1.0) / numpy.float32(7.0))
+    parameters[4] = float(numpy.float32(2.0) / numpy.float32(7.0))
     state[0] = 0.0
     state[1] = 0.0
     state[2] = 0.0

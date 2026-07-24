@@ -45,6 +45,8 @@ Run this example with:
     python examples/auto/fitzhugh_nagumo_hopf_continuation.py
 """
 
+import numpy
+
 from bifpy import auto
 
 
@@ -64,11 +66,18 @@ def fitzhugh_nagumo(state, parameters):
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the equilibrium (0, 0), exact at
     a = 0 (b, c fixed at their classic values) - exactly Auto-07p's
-    own fhn demo's own STPNT. normalized_time is not meaningful for an
-    equilibrium - this example does not use it.
+    own fhn demo's own STPNT. b is stored as its own nearest single-
+    precision value widened back to double, matching fhn.f90's own
+    real STPNT exactly: its literal "0.8" has no D0 suffix, so
+    gfortran evaluates it as default REAL (32-bit) before ever
+    assigning into the DOUBLE PRECISION PAR array - b is never itself
+    continued in any of this demo's three runs, so this few-
+    significant-digit difference from 0.8's own "true" double-
+    precision value persists throughout. normalized_time is not
+    meaningful for an equilibrium - this example does not use it.
     """
     parameters[0] = 0.0
-    parameters[1] = 0.8
+    parameters[1] = float(numpy.float32(0.8))
     parameters[2] = 3.0
     state[0] = 0.0
     state[1] = 0.0

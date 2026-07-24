@@ -49,6 +49,8 @@ Run this example with:
 
 import math
 
+import numpy
+
 from bifpy import auto
 
 ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see periodically_forced_fitzhugh_nagumo_continuation.py's own docstring for the full convention
@@ -80,9 +82,16 @@ def starting_point(state, parameters, normalized_time):
     oscillator's own exact unit-circle shape at this mesh point's own
     normalized_time - exactly Auto-07p's own ffn demo's own STPNT.
     Also sets parameters[auto.PERIOD_INDEX - 1] to the forcing period
-    2*pi/beta, matching the real demo's own PAR(11) initialization.
+    2*pi/beta, matching the real demo's own PAR(11) initialization. b
+    is stored as its own nearest single-precision value widened back
+    to double, matching ffn.f90's own real STPNT exactly: its literal
+    "0.8" has no D0 suffix, so gfortran evaluates it as default REAL
+    (32-bit) before ever assigning into the DOUBLE PRECISION PAR array
+    - b is never itself continued in any of this demo's three runs, so
+    this few-significant-digit difference from its own "true" double-
+    precision value persists throughout.
     """
-    a, b, c = 0.0, 0.8, 3.0
+    a, b, c = 0.0, float(numpy.float32(0.8)), 3.0
     amp, beta = 0.0, 10.0
     parameters[0] = a
     parameters[1] = b

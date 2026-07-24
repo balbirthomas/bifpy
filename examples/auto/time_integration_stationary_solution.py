@@ -40,6 +40,8 @@ Run this example with:
 
 import math
 
+import numpy
+
 from bifpy import auto
 
 
@@ -59,14 +61,22 @@ def equation(state, parameters):
 
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's initial condition (u, v) = (0.3, 0.3) at time 0,
-    and this model's own fixed parameters.
+    and this model's own fixed parameters. u and v are each stored as
+    their own nearest single-precision value widened back to double,
+    matching ivp.f90's own real STPNT exactly: its literals "0.3" have
+    no D0 suffix, so gfortran evaluates them as default REAL (32-bit)
+    before ever assigning into the DOUBLE PRECISION U array - the
+    resulting tiny difference from 0.3's own "true" double-precision
+    value washes out completely well before this model's own time
+    integration converges to its stationary point, but is still what a
+    real Auto-07p run actually starts from.
     """
     parameters[0] = 0.0
     parameters[1] = 3.0
     parameters[2] = 5.0
     parameters[3] = 3.0
-    state[0] = 0.3
-    state[1] = 0.3
+    state[0] = float(numpy.float32(0.3))
+    state[1] = float(numpy.float32(0.3))
 
 
 def main():

@@ -62,6 +62,8 @@ Run this example with:
     python examples/auto/two_dimensional_map_period_doubling_cascade.py
 """
 
+import numpy
+
 from bifpy import auto
 
 UZSTOP = {"p1": [0.0, 5.0]}  # Auto-07p's own c.dd2 UZSTOP bound on p1, reused for every run
@@ -118,13 +120,21 @@ def make_jac(icu):
 def starting_point(state, parameters, normalized_time):
     """Sets bifpy's starting point: the origin, at p1 = 0 (p2, p3
     fixed at their classic values) - exactly Auto-07p's own dd2 demo's
-    own STPNT. normalized_time is not meaningful for a fixed point
-    (see logistic_map_period_doubling.py's own starting_point) and is
-    not used here.
+    own STPNT. p2 and p3 are each stored as their own nearest single-
+    precision value widened back to double, matching dd2.f90's own
+    real STPNT exactly: its literals "0.2" and "0.1" have no D0
+    suffix, so gfortran evaluates them as default REAL (32-bit) before
+    ever assigning into the DOUBLE PRECISION PAR array - p3 is never
+    itself continued in any of this demo's four runs, so this few-
+    significant-digit difference from its own "true" double-precision
+    value persists throughout (p2 does become free in Run 2, so only
+    its own starting value here is affected). normalized_time is not
+    meaningful for a fixed point (see logistic_map_period_doubling.py's
+    own starting_point) and is not used here.
     """
     parameters[0] = 0.0
-    parameters[1] = 0.2
-    parameters[2] = 0.1
+    parameters[1] = float(numpy.float32(0.2))
+    parameters[2] = float(numpy.float32(0.1))
     state[0] = 0.0
     state[1] = 0.0
 
