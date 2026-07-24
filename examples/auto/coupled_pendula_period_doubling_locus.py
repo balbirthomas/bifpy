@@ -47,28 +47,37 @@ rather than of a map).
 
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running pen.auto unmodified - digit for digit through
-run 1, except for one genuine, narrow behavioural difference from run
-2 onward: the model has an exact ph1<->ph2 symmetry (swapping which
-pendulum is "first" leaves the equations unchanged), so run 2's own
-branch-switch (ISW=-1) off run 1's period-doubling point lands on one
-of two equally-valid, mirror-image out-of-phase branches - and bifpy's
-own choice there comes out as the other mirror image of the real
-demo's own choice (confirmed directly: run 2's own two branch points
-and UZ point all match the real demo's own run 2 numerically, under
-exactly a ph1<->ph2, ps1<->ps2 relabeling). Runs 3 and 4 each simply
-restart from one of run 2's own two branch points, so they inherit
-that same relabeling automatically, not as a second, independent
-choice of their own - each one's own values match the real demo's own
-corresponding run (3 with 3, 4 with 4, not swapped with each other)
-under the same relabeling run 2 already showed. Confirmed reproducible,
-not a session-to-session artifact: two independent fresh real runs of
-pen.auto landed on the identical branch both times, and bifpy's own
-choice was confirmed unchanged by comparing directly against this
-module's own pre-single-precision-literal-fix code - this behavioural
-difference predates that fix and is unrelated to it. This is Auto-07p's
-own real branch-switching algorithm both times; a genuinely symmetric
-bifurcation point like this one simply has no preferred direction for
-either implementation to break the tie by.
+run 1's own period-doubling point (label 2), whose state is exactly
+ph1=ph2, ps1=ps2 on both sides. From run 2 onward there is one genuine,
+narrow behavioural difference: the model has an exact ph1<->ph2
+symmetry (swapping which pendulum is "first" leaves the equations
+unchanged), and run 2's own branch-switch (ISW=-1) off that period-
+doubling point lands on one of two equally-valid, mirror-image out-of-
+phase branches - bifpy's own choice there is the other mirror image of
+the real demo's own choice, under exactly a ph1<->ph2, ps1<->ps2
+relabeling. Runs 3 and 4 each simply restart from one of run 2's own
+two branch points, so they inherit that same relabeling automatically,
+not as a second, independent choice of their own - each one's own
+values match the real demo's own corresponding run (3 with 3, 4 with
+4, not swapped with each other) under the same relabeling run 2
+already shows. This choice is fully deterministic and reproducible on
+both sides, not something that varies between separate invocations of
+either implementation.
+
+This is not a wrong or missing solution - it is an unavoidable
+consequence of restarting a genuinely symmetric bifurcation through
+Auto-07p's own real restart-file format (WRTBV8's own
+FORMAT(4X,7ES19.10E3), 11 significant digits - the same precision
+floor chemical_reaction_chain_limit_cycle_locus_continuation.py's own
+docstring describes). That precision floor already leaves run 1's own
+period-doubling point matching the real demo to only about 10
+significant digits in RI and period (rather than being bit-identical),
+even though its state is otherwise exactly symmetric on both sides.
+The branch-switching calculation run 2 performs has two equally valid
+solutions when its own input is exactly symmetric; that last-digit
+residual is enough to make the two solutions numerically
+distinguishable, and each implementation's own last-digit rounding
+favors a different one of the two.
 
 Run this example with:
 
