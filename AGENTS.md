@@ -31,8 +31,29 @@ questions together.
 
 ## Design Principle: Fidelity to Real Auto-07p
 
-bifpy's actual design goal is byte-for-byte behavioral fidelity to
-real Auto-07p, not a from-scratch reinterpretation of it. Concretely:
+`bifpy.auto` (the namespace, not necessarily any other part of bifpy -
+a future higher-level Pythonic API, if one is ever built, is free to
+make different tradeoffs) has two explicit, standing goals:
+
+1. **Feature parity** - every capability real Auto-07p has should be
+   reachable through `bifpy.auto`. A problem type, AUTO-constant, or
+   restart mode Auto-07p supports but `bifpy.auto` does not yet expose
+   is a gap to close, not a permanent limitation to design around.
+2. **Compatibility** - wherever real Auto-07p and `bifpy.auto` both do
+   something, they should do the *same* thing, including producing the
+   same results (byte-for-byte behavioral fidelity, not a from-scratch
+   reinterpretation) and following the same AUTO-constant conventions,
+   so an existing Auto-07p user's own mental model and the manual
+   itself transfer directly.
+
+These two goals can pull in different directions on a case-by-case
+question - for example, whether an AUTO-constant Auto-07p itself
+defaults when omitted from a `c.*` file should get the same implicit
+default in `bifpy.auto`, or whether every field should instead be
+required explicitly. When the two goals disagree, resolve it
+explicitly rather than silently picking one goal's answer, and prefer
+discussing genuinely close calls with the user over guessing.
+Concretely:
 
 - **Never modify Auto-07p's own vendored algorithms** (`auto/src/*.f90`).
   Only bifpy's own wrapping layer (`auto/capi/bifpy_capi.f90`,
