@@ -897,7 +897,7 @@ def _flatten_stop(stop):
 
 
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-        ifixed=None, ipsi=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
+        ifixed=None, ipsi=None, irev=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
         thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
@@ -982,16 +982,30 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     are simply combined, uzstop's own always negated - see
     _flatten_uzr's own docstring).
 
-    ifixed/ipsi are only meaningful for HomCont (settings["ips"] ==
-    bifpy.auto._capi.IPS_HOMCONT) - Auto-07p's own IFIXED/IPSI AUTO-
-    constants (see the manual's HomCont chapter): optional lists of
-    test-function indices (auto/src/homcont.f90's own PSIHO test
-    functions). ifixed names extra defining conditions to hold fixed
+    ifixed/ipsi/irev are only meaningful for HomCont (settings["ips"] ==
+    bifpy.auto._capi.IPS_HOMCONT) - Auto-07p's own IFIXED/IPSI/IREV
+    AUTO-constants (see the manual's HomCont chapter): optional lists
+    of integers. ifixed names extra test-function indices
+    (auto/src/homcont.f90's own PSIHO test functions) to hold fixed
     during the continuation (e.g. ifixed=[15] fixes psi_15=0); ipsi
     activates the corresponding test functions for monitoring/
-    detection without fixing them. None (the default, for both) means
-    neither is used, matching Auto-07p's own IFIXED=[]/IPSI=[]
-    defaults.
+    detection without fixing them. irev is different in kind from the
+    other two - not a list of test-function indices but one entry per
+    *state variable* (so len(irev) must equal settings["ndim"] whenever
+    it is given at all), each 0 or nonzero, marking that component's
+    own parity under the model's own reversor symmetry R (a real
+    demo's own IREV AUTO-constant, e.g. IREV=[0,1,0,1] for a fourth-
+    order reversible ODE whose own even-indexed state components are
+    the ones R negates) - giving it at all also sets Auto-07p's own
+    NREV to 1 (auto/src/homcont.f90's own INSTRHO does this
+    automatically the same way supplying ifixed/ipsi at all implies a
+    nonzero NFIXED/NPSI), enabling the reduced, symmetric boundary
+    conditions HomCont's own reversible-system continuation uses
+    instead of the ordinary ones. None (the default, for all three)
+    means none of them are used, matching Auto-07p's own
+    IFIXED=[]/IPSI=[]/IREV=[] defaults (an omitted IREV in a real c.*
+    file leaves NREV at its own default of 0, ordinary, non-reversible
+    HomCont).
 
     jac/bcnd_jac/icnd_jac/fopt_jac supply analytic derivatives for
     func/bcnd/icnd/fopt respectively, following the conventions
@@ -1128,6 +1142,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     uzr_count, c_uzr_indices_text, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
+    irev_count, c_irev_values = _flatten_int_list(irev)
     thl_count, c_thl_indices_text, c_thl_values = _flatten_index_value_dict(thl)
     thu_count, c_thu_indices_text, c_thu_values = _flatten_index_value_dict(thu)
     stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
@@ -1138,6 +1153,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
         ctypes.c_int(uzr_count), c_uzr_indices_text, c_uzr_values,
         ctypes.c_int(ifixed_count), c_ifixed_values,
         ctypes.c_int(ipsi_count), c_ipsi_values,
+        ctypes.c_int(irev_count), c_irev_values,
         ctypes.c_int(thl_count), c_thl_indices_text, c_thl_values,
         ctypes.c_int(thu_count), c_thu_indices_text, c_thu_values,
         ctypes.c_int(stop_count), c_stop_indices, c_stop_values,
@@ -1156,7 +1172,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
-            uzr=None, ifixed=None, ipsi=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
+            uzr=None, ifixed=None, ipsi=None, irev=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
             thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
@@ -1203,7 +1219,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     fort.3). isw selects what kind of restart Auto-07p performs (see
     bifpy.auto._capi.ISW_SPECIAL_POINT_LOCUS for the most common case).
 
-    uzr/uzstop/ifixed/ipsi follow the same conventions as run()'s own.
+    uzr/uzstop/ifixed/ipsi/irev follow the same conventions as run()'s own.
 
     parnames/unames follow the same convention as run()'s own.
 
@@ -1266,6 +1282,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     uzr_count, c_uzr_indices_text, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
+    irev_count, c_irev_values = _flatten_int_list(irev)
     thl_count, c_thl_indices_text, c_thl_values = _flatten_index_value_dict(thl)
     thu_count, c_thu_indices_text, c_thu_values = _flatten_index_value_dict(thu)
     stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
@@ -1277,6 +1294,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
         ctypes.c_int(uzr_count), c_uzr_indices_text, c_uzr_values,
         ctypes.c_int(ifixed_count), c_ifixed_values,
         ctypes.c_int(ipsi_count), c_ipsi_values,
+        ctypes.c_int(irev_count), c_irev_values,
         ctypes.c_int(thl_count), c_thl_indices_text, c_thl_values,
         ctypes.c_int(thu_count), c_thu_indices_text, c_thu_values,
         ctypes.c_int(stop_count), c_stop_indices, c_stop_values,

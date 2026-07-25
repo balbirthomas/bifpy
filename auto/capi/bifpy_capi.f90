@@ -218,7 +218,7 @@ contains
   ! start) - no other problem type's own starting-point routine reads
   ! DATFILE at all, so use_dat is only meaningful for these two.
   subroutine bifpy_run(settings, icu_text, uzr_count, uzr_indices_text, uzr_values, &
-       ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
+       ifixed_count, ifixed_values, ipsi_count, ipsi_values, irev_count, irev_values, &
        thl_count, thl_indices_text, thl_values, thu_count, thu_indices_text, thu_values, &
        stop_count, stop_indices, stop_values, &
        parnames_count, parnames_indices, parnames_text, &
@@ -233,6 +233,8 @@ contains
     integer(c_int), intent(in) :: ifixed_values(ifixed_count)
     integer(c_int), intent(in), value :: ipsi_count
     integer(c_int), intent(in) :: ipsi_values(ipsi_count)
+    integer(c_int), intent(in), value :: irev_count
+    integer(c_int), intent(in) :: irev_values(irev_count)
     integer(c_int), intent(in), value :: thl_count
     character(c_char), intent(in) :: thl_indices_text(13, thl_count)
     real(c_double), intent(in) :: thl_values(thl_count)
@@ -313,7 +315,7 @@ contains
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
        call setup_and_call_autoho(ap, icp, icu, settings, ifixed_count, ifixed_values, &
-            ipsi_count, ipsi_values)
+            ipsi_count, ipsi_values, irev_count, irev_values)
     case (IPS_OPTIMIZATION, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS)
        ! AUTOOP (auto/src/optimization.f90) already branches on AP%IPS
        ! itself (5 vs 15) internally - IPS=15 drives an entirely
@@ -376,7 +378,7 @@ contains
   ! what that means for bifpy's subprocess-per-run design) if no
   ! record for label irs is found in fort.3.
   subroutine bifpy_restart(settings, icu_text, irs, isw, uzr_count, uzr_indices_text, uzr_values, &
-       ifixed_count, ifixed_values, ipsi_count, ipsi_values, &
+       ifixed_count, ifixed_values, ipsi_count, ipsi_values, irev_count, irev_values, &
        thl_count, thl_indices_text, thl_values, thu_count, thu_indices_text, thu_values, &
        stop_count, stop_indices, stop_values, &
        parnames_count, parnames_indices, parnames_text, &
@@ -393,6 +395,8 @@ contains
     integer(c_int), intent(in) :: ifixed_values(ifixed_count)
     integer(c_int), intent(in), value :: ipsi_count
     integer(c_int), intent(in) :: ipsi_values(ipsi_count)
+    integer(c_int), intent(in), value :: irev_count
+    integer(c_int), intent(in) :: irev_values(irev_count)
     integer(c_int), intent(in), value :: thl_count
     character(c_char), intent(in) :: thl_indices_text(13, thl_count)
     real(c_double), intent(in) :: thl_values(thl_count)
@@ -509,7 +513,7 @@ contains
        call autoti(ap, icp, icu)
     case (IPS_HOMCONT)
        call setup_and_call_autoho(ap, icp, icu, settings, ifixed_count, ifixed_values, &
-            ipsi_count, ipsi_values)
+            ipsi_count, ipsi_values, irev_count, irev_values)
     case (IPS_OPTIMIZATION, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS)
        ! AUTOOP (auto/src/optimization.f90) already branches on AP%IPS
        ! itself (5 vs 15) internally - IPS=15 drives an entirely
@@ -593,8 +597,15 @@ contains
   ! every value at once for these two keys (its own IFIXED/IPSI cases
   ! do one list-directed READ across the whole string), built here
   ! from the flat integer arrays bifpy_run/bifpy_restart pass through.
+  ! irev is different in kind: one entry per state variable (not a
+  ! list of test-function indices), each 0 or nonzero, giving the
+  ! model's own reversor symmetry's parity for that component -
+  ! INSTRHO's own IREV case (auto/src/homcont.f90) both stores it and
+  ! sets AP%NREV to 1, enabling HomCont's own reversible-system
+  ! boundary conditions; irev_count=0 (the default, no IREV at all)
+  ! leaves NREV at its own default of 0, ordinary HomCont.
   subroutine setup_and_call_autoho(ap, icp, icu, settings, ifixed_count, ifixed_values, &
-       ipsi_count, ipsi_values)
+       ipsi_count, ipsi_values, irev_count, irev_values)
     type(autoparameters), intent(inout) :: ap
     integer, intent(inout) :: icp(:)
     integer, intent(in) :: icu(:)
@@ -603,6 +614,8 @@ contains
     integer(c_int), intent(in) :: ifixed_values(ifixed_count)
     integer(c_int), intent(in) :: ipsi_count
     integer(c_int), intent(in) :: ipsi_values(ipsi_count)
+    integer(c_int), intent(in) :: irev_count
+    integer(c_int), intent(in) :: irev_values(irev_count)
 
     character(len=32) :: value_string
     character(len=512) :: list_string
@@ -641,6 +654,17 @@ contains
           pos = pos + len_trim(value_string) + 1
        end do
        call instrho('IPSI', trim(list_string), ipsi_count, ierr)
+    end if
+
+    if (irev_count > 0) then
+       list_string = ''
+       pos = 1
+       do i = 1, irev_count
+          write(value_string, '(I0)') irev_values(i)
+          list_string(pos:) = trim(value_string) // ' '
+          pos = pos + len_trim(value_string) + 1
+       end do
+       call instrho('IREV', trim(list_string), irev_count, ierr)
     end if
 
     call autoho(ap, icp, icu)

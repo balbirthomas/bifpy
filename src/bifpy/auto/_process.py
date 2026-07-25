@@ -522,7 +522,7 @@ def _apply_names(result, icu, parnames, unames):
 
 
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
-        uzr=None, ifixed=None, ipsi=None, dat=None, keep_output=False,
+        uzr=None, ifixed=None, ipsi=None, irev=None, dat=None, keep_output=False,
         jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
         uzstop=None, stop=None, parnames=None, unames=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
@@ -584,7 +584,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     entry always stops the run). Points it labels get the same
     PointType.USER_SPECIFIED_VALUE uzr's own do.
 
-    ifixed/ipsi are only meaningful for HomCont
+    ifixed/ipsi/irev are only meaningful for HomCont
     (settings["ips"] == bifpy.auto._capi.IPS_HOMCONT) - see
     bifpy.auto._worker.run's own docstring for their conventions.
 
@@ -729,7 +729,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     process = ctx.Process(
         target=_run_in_subprocess,
         args=(
-            func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
+            func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi, irev,
             dat is not None, output_dir, str(stdout_path),
             jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames,
         ),
@@ -901,7 +901,7 @@ def _attach_fort9_data(result, output_dir, settings):
 
 def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
             stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
-            ifixed=None, ipsi=None, source_ips=None, keep_output=False,
+            ifixed=None, ipsi=None, irev=None, source_ips=None, keep_output=False,
             jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
             uzstop=None, stop=None, parnames=None, unames=None):
     """Restarts an Auto-07p continuation from a point a previous
@@ -972,8 +972,8 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
 
     uzr/uzstop are Auto-07p's own UZR/UZSTOP AUTO-constants - see
     run's own docstring (and bifpy.auto._worker.run's) for
-    their conventions. ifixed/ipsi are only meaningful for HomCont -
-    see the same docstrings.
+    their conventions. ifixed/ipsi/irev are only meaningful for
+    HomCont - see the same docstrings.
 
     parnames/unames follow the same convention as run's own.
 
@@ -1177,7 +1177,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
         target=_run_restart_in_subprocess,
         args=(
             func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
-            ifixed, ipsi, output_dir, str(stdout_path),
+            ifixed, ipsi, irev, output_dir, str(stdout_path),
             jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames,
         ),
     )
@@ -1273,7 +1273,7 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     return result
 
 
-def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi,
+def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi, irev,
                         use_dat, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu,
                         uzstop, stop, parnames, unames):
     # Runs inside the child process only. Auto-07p writes its
@@ -1290,14 +1290,14 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
         os.chdir(output_dir)
         _worker.run(
             func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
-            ifixed=ifixed, ipsi=ipsi, use_dat=use_dat,
+            ifixed=ifixed, ipsi=ipsi, irev=irev, use_dat=use_dat,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
             thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames,
         )
 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
-                                ifixed, ipsi, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
+                                ifixed, ipsi, irev, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
                                 thl, thu, uzstop, stop, parnames, unames):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy.auto._worker.restart instead of bifpy.auto._worker.run.
@@ -1309,7 +1309,7 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
         os.chdir(output_dir)
         _worker.restart(
             func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
-            uzr=uzr, ifixed=ifixed, ipsi=ipsi,
+            uzr=uzr, ifixed=ifixed, ipsi=ipsi, irev=irev,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
             thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames,
         )

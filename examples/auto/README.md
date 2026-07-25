@@ -120,6 +120,7 @@ starting point, quickly overwritten by Auto-07p's own corrector.
 | `complex_bratu_pitchfork_continuation.py` | `ezp` | Direct port - same model (`bratu_equation_fold_continuation.py`'s own Bratu's equation, lifted to allow complex-valued solutions) and settings as the real demo's own three-run script: since bifpy has no complex-valued state, the real demo's own two complex state variables are written out as an explicit real system of twice the dimension - the same real/imaginary expansion Auto-07p's own Fortran runtime performs internally anyway, since a Fortran `COMPLEX(KIND(1.0D0))` value is just two consecutive `REAL(8)` values in memory. Finds the pitchfork bifurcation where a genuinely complex branch splits off Bratu's equation's own real fold, then branch-switches (`ISW=-1`) onto both legs of it. Surfaced a genuine bifpy restart-file-precision gap - see `bifpy.auto._parsing._restart_float`'s own docstring - fixed as part of this port. Matches the real demo digit-for-digit throughout |
 | `enzyme_periodic_orbit_phase_shift_continuation.py` | `ph1` | Direct port - same model as `enzyme_hopf_fold_locus_isola_continuation.py`'s own `plp` demo (the two demos continue the same enzyme model differently), and settings as the real demo's own three-run script: an equilibrium continuation to two Hopf bifurcations, branch-switching onto each one's own bifurcating periodic-orbit family, then re-parametrizing one of those orbits' own starting phase (continuing in Auto-07p's own reserved period slot together with a `pvls`-computed left-boundary value, as a general BVP rather than natively as a periodic orbit) without changing the orbit's own shape at all. Matches the real demo digit-for-digit throughout |
 | `optimal_control_boundary_value_continuation.py` | `obv` | Direct port - same model (an optimal-control problem's own Pontryagin extended system - state equations plus adjoint/costate equations plus Karush-Kuhn-Tucker stationarity conditions - written out by hand as a general BVP, unlike `opt`'s own automatic `IPS_OPTIMIZATION` machinery, which only applies to algebraic/equilibrium systems, not BVPs) and settings as the real demo's own four-run script: continues a one-parameter extremum family to a branch point, switches onto a second family, then widens the free design parameters twice by *substituting* one parameter for another within a fixed-length `icu` (rather than growing `icu`'s own length, unlike `opt`'s own restarts) - each substitution promoting a previously-fixed model parameter to a genuinely free one. Matches the real demo digit-for-digit throughout |
+| `reversible_fourth_order_homoclinic_continuation.py` | `rev` | Direct port - same model (a reversible fourth-order ODE), `JAC=1` analytic Jacobian, and settings as the real demo's own four-run script, including its own two bundled starting orbits (`examples/auto/data/rev1.dat`, `examples/auto/data/rev3.dat`). Surfaced a genuine bifpy gap: `IREV`/`NREV` (HomCont's own reversible-system AUTO-constant) was not wired into bifpy at all - added following the already-supported `ifixed`/`ipsi` HomCont settings' own exact pattern (`bifpy.auto.run`/`restart`'s own new `irev` parameter, threaded through `bifpy_capi.f90`), with no regression in the full test suite. Also demonstrates `IEQUIB=0` (the reference equilibrium supplied directly via `pvls`, distinct from the `iequib=-1`/`-2` conventions `she` already demonstrates) and HomCont's own "restart with a wider set of free parameters" idiom (`cir`'s own, reused here to widen `icu` to include one of Auto-07p's internally-reserved HomCont parameters). Matches the real demo digit-for-digit throughout, except each run's own final `ABNORMAL_TERMINATION` point (Newton's own corrector genuinely failing to converge), which differs by a few percent - see the module's own docstring |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -160,11 +161,14 @@ fold/branch-point-locus continuation, are not yet verified):
 
 **HomCont** (`IPS` 9), not yet ported (problem type now supported,
 including restart, family continuation, twisted orbits,
-heteroclinic orbits, and `iequib` values that continue the equilibrium
-too - `iequib=1`/`-2`; `iequib=2`, homoclinic orbits to a saddle-node,
-needs a `dat`-file starting guess like `mtn`'s own, see
-saddle_node_homoclinic_continuation.py): `cir` (ported above),
-`fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she` (ported above)
+heteroclinic orbits, `iequib` values that continue the equilibrium too
+(`iequib=1`/`-2`) or supply it directly via `pvls` (`iequib=0`/`-1`),
+`iequib=2` (homoclinic orbits to a saddle-node, needing a `dat`-file
+starting guess like `mtn`'s own, see
+saddle_node_homoclinic_continuation.py), and `irev` (reversible
+systems, see reversible_fourth_order_homoclinic_continuation.py):
+`cir` (ported above), `fhh`, `fnb`, `kdv`, `kpr`,
+`rev` (ported above), `san`, `she` (ported above)
 
 **Maps** (`IPS` -1) - all three of Auto-07p's own real demos for this
 problem type are now ported (`log`, `hen`, `dd2` - see above).
