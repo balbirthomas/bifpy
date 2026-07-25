@@ -51,37 +51,47 @@ Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running abcb.auto unmodified, digit for digit -
 except the two points immediately following Run 4's own branch-point
 crossing (BP1), which differ from the real demo's own values starting
-around the fourth significant digit. The branch point itself matches
-to nine significant digits: Auto-07p's own restart-file format
-(WRTBV8's own FORMAT(4X,7ES19.10E3)) only ever carries eleven
-significant digits, so every restart - real Auto-07p's own included -
-already discards everything past that on every run/restart boundary;
-Run 4 amplifies this ordinarily-invisible last-digit noise twice in a
-row, first restarting with a genuinely reconfigured icu (dropping
-alpha, needing a freshly-computed extended-system direction, not a
-reused one) and immediately afterward crossing a genuinely singular
-branch point - the same kind of narrow, near-degenerate sensitivity
-already documented in this directory (see
-a_to_b_reaction_hopf_continuation.py's own docstring for another
-instance), not a defect.
+around the fourth significant digit. A full-precision comparison (not
+just the six-decimal display print_points above uses) shows the real
+divergence starts earlier and smaller than that: real Auto-07p and
+bifpy already agree to within about 1e-10 relative through most of Run
+2, until Run 2's own third fold of cycles (LP3, at d=0.3462) - a point
+of the continuation problem's own extended system sitting close to
+both Run 1's own third Hopf point and Run 2's own subsequent branch
+point of cycles. That crossing amplifies the already-present ~5e-10
+discrepancy roughly 770-fold, to ~4e-7; the divergence stays at that
+elevated level through the rest of Run 2, Run 3 and Run 4. Run 4's own
+branch-point crossing then amplifies that already-elevated baseline a
+second time, by roughly 1900-6350x, producing the divergence visible
+immediately below - two compounding near-singular crossings, not one.
 
-This is not a bifpy bug: every AUTO-constant Run 4 uses (ICP, ISW,
-NMX, NPR, ITMX, and the DS sign at every restart in the chain feeding
-it) matches abcb.auto's own inheritance chain exactly, and
-reaction_chain/make_jac above reproduce abcb.f90's own real
-FUNC/DFDU/DFDP term for term - ruling out a settings mismatch or a
-Jacobian error as the cause. Feeding the real demo's own exact restart
-data (read directly from its own b.abcb.4.bw/s.abcb.4.bw) into this
-module's own restart call for Run 4's forward stage, in place of this
-module's own independently-computed restart point, still reproduces
-the same one-time jump in accuracy immediately after the branch-point
-crossing - using bifpy's own engine on both sides of that comparison,
-which rules out an algorithmic difference between the two
-implementations as the cause. What remains is the branch-point
-crossing itself: continuing straight through a point where the
-continuation problem's own Jacobian is singular is inherently
-sensitive to whatever last-digit input noise is already present,
-independent of which correct implementation supplies that input.
+This is not a settings mismatch, a Jacobian error, or a restart-file
+precision artifact: every AUTO-constant Run 4 uses (ICP, ISW, NMX,
+NPR, ITMX, and the DS sign at every restart feeding it) matches
+abcb.auto's own inheritance chain exactly; reaction_chain/make_jac
+above reproduce abcb.f90's own real FUNC/DFDU/DFDP term for term, and
+that Fortran evaluates identically to Python's own evaluation of the
+same terms at representative values; Auto-07p's own restart-file
+format (WRTBV8's own FORMAT(4X,7ES19.10E3), eleven significant digits,
+matched exactly by bifpy.auto._parsing._restart_float, including its
+rounding) round-trips every value the same way in both
+implementations; the compiled Auto-07p core itself produces
+byte-identical output whether built at -O0 or -O2, with or without
+OpenMP, and under either of two different GCC versions (including the
+one the real installed package itself was built with); and Run 2's
+own sequence of Newton-iteration counts and adaptively-chosen step
+sizes (IADS=1) matches real Auto-07p's own fort.9 output exactly, so
+the two runs walk the identical discrete path throughout - the
+divergence is confined to the converged value at each fold/branch-
+point crossing, not to any difference in how either run gets there.
+What remains unexplained is the ultimate origin of that small (~5e-10
+relative) discrepancy itself, present from partway through Run 2
+onward, before either crossing amplifies it - most likely ordinary
+accumulated floating-point rounding over the several dozen corrector
+steps involved, though no single bit-level cause was identified.
+Continuing straight through a point where the continuation problem's
+own Jacobian is singular is inherently sensitive to whatever
+last-digit input noise is already present - not a defect.
 
 Run this example with:
 
