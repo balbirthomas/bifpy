@@ -122,6 +122,7 @@ starting point, quickly overwritten by Auto-07p's own corrector.
 | `optimal_control_boundary_value_continuation.py` | `obv` | Direct port - same model (an optimal-control problem's own Pontryagin extended system - state equations plus adjoint/costate equations plus Karush-Kuhn-Tucker stationarity conditions - written out by hand as a general BVP, unlike `opt`'s own automatic `IPS_OPTIMIZATION` machinery, which only applies to algebraic/equilibrium systems, not BVPs) and settings as the real demo's own four-run script: continues a one-parameter extremum family to a branch point, switches onto a second family, then widens the free design parameters twice by *substituting* one parameter for another within a fixed-length `icu` (rather than growing `icu`'s own length, unlike `opt`'s own restarts) - each substitution promoting a previously-fixed model parameter to a genuinely free one. Matches the real demo digit-for-digit throughout |
 | `reversible_fourth_order_homoclinic_continuation.py` | `rev` | Direct port - same model (a reversible fourth-order ODE), `JAC=1` analytic Jacobian, and settings as the real demo's own four-run script, including its own two bundled starting orbits (`examples/auto/data/rev1.dat`, `examples/auto/data/rev3.dat`). Surfaced a genuine bifpy gap: `IREV`/`NREV` (HomCont's own reversible-system AUTO-constant) was not wired into bifpy at all - added following the already-supported `ifixed`/`ipsi` HomCont settings' own exact pattern (`bifpy.auto.run`/`restart`'s own new `irev` parameter, threaded through `bifpy_capi.f90`), with no regression in the full test suite. Also demonstrates `IEQUIB=0` (the reference equilibrium supplied directly via `pvls`, distinct from the `iequib=-1`/`-2` conventions `she` already demonstrates) and HomCont's own "restart with a wider set of free parameters" idiom (`cir`'s own, reused here to widen `icu` to include one of Auto-07p's internally-reserved HomCont parameters). Matches the real demo digit-for-digit throughout, except each run's own final `ABNORMAL_TERMINATION` point (Newton's own corrector genuinely failing to converge), which differs by a few percent - see the module's own docstring |
 | `parabolic_wave_glycolytic_oscillator_continuation.py` | `wav` | Direct port - same model (a substrate-inhibition glycolytic-oscillator reaction) and settings as the real demo's own five-run script (a sixth run in the real demo's own script is commented out and never executed either) - the first example in this directory for a parabolic PDE: continues an equilibrium as a plain ODE, then as the same parabolic PDE's own spatially-homogeneous state (`IPS_PARABOLIC_WAVES`, the Hopf point moving to a measurably different location, even though the folds do not), branch-switches onto a family of periodic wave-train solutions (`IPS_PARABOLIC_WAVE_TRAIN`), continues that family with the wave speed free instead of the wavelength ("waves on a ring"), and continues the same wave train forward in time (`IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC`). Needed no new bifpy feature work - the model and every restart pattern this port needed were already independently verified in `tests/test_parabolic_wave_train_fold_locus.py`. Matches the real demo digit-for-digit throughout |
+| `parabolic_fisher_equation_time_evolution.py` | `pd1` | Direct port - same model (Fisher's equation, a logistic reaction-diffusion PDE) and settings as the real demo's own two-run script: marches an initial sine profile forward in time towards its own stationary front (`IPS_PARABOLIC_TIME_EVOLUTION`), then continues that stationary state directly in the reaction rate (`IPS_PARABOLIC_STATIONARY_STATE`). The real demo's own constants files claim `NBC=0` for both runs, but `auto/src/parabolic.f90`'s own `AUTOPE` unconditionally overwrites this for every one of `IPS`=14/16/17 and always calls the boundary-condition routine regardless - this port's own `nbc`/`bcnd` reflect that real runtime behavior, not the (overridden, and so misleading) literal constants-file value. Matches the real demo digit-for-digit throughout |
 
 ## Remaining Auto-07p demos, not yet ported
 
@@ -175,10 +176,13 @@ systems, see reversible_fourth_order_homoclinic_continuation.py):
 problem type are now ported (`log`, `hen`, `dd2` - see above).
 
 **Parabolic PDEs** (`IPS` 11/12/14/16/17) - problem type now fully
-supported (all five sub-modes), and `wav` (ported above) exercises
-three of them (`IPS_PARABOLIC_WAVES`/`IPS_PARABOLIC_WAVE_TRAIN`/
-`IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC`) on one real model; not yet
-ported as demos in their own right: `bru`, `pd1`, `pd2` - each likely
+supported (all five sub-modes); `wav` (ported above) exercises three
+of them (`IPS_PARABOLIC_WAVES`/`IPS_PARABOLIC_WAVE_TRAIN`/
+`IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC`) on one real model, and `pd1`
+(ported above) exercises the other two
+(`IPS_PARABOLIC_TIME_EVOLUTION`/`IPS_PARABOLIC_STATIONARY_STATE`) -
+every parabolic-PDE sub-mode now has at least one real ported demo;
+not yet ported as demos in their own right: `bru`, `pd2` - each likely
 needs its own reaction/parameter translation effort, not new
 problem-type work
 
