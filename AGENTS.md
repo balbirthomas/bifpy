@@ -113,6 +113,11 @@ Concretely:
   one real constraint and several non-issues once verified directly.
   The same discipline applies to bifpy's own architecture, not just to
   Auto-07p's.
+- For the concrete rule deciding whether an AUTO-constant becomes a
+  `bifpy.auto._capi.BifpySettings` struct field or its own separate
+  `run`/`restart` keyword argument (and each field's own Auto-07p-
+  matching default), see `BifpySettings`'s own class docstring - the
+  policy's committed, permanent home.
 - A named, first-class, separately-documented Auto-07p AUTO-constant
   should get its own same-named `bifpy.auto` parameter, even when it is
   mechanically redundant with an existing one (e.g. `UZSTOP` got its
