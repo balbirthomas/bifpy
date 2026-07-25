@@ -46,13 +46,20 @@ make different tradeoffs) has two explicit, standing goals:
    so an existing Auto-07p user's own mental model and the manual
    itself transfer directly.
 
-These two goals can pull in different directions on a case-by-case
-question - for example, whether an AUTO-constant Auto-07p itself
-defaults when omitted from a `c.*` file should get the same implicit
-default in `bifpy.auto`, or whether every field should instead be
-required explicitly. When the two goals disagree, resolve it
-explicitly rather than silently picking one goal's answer, and prefer
-discussing genuinely close calls with the user over guessing.
+These two goals do not genuinely conflict - Auto-07p itself is one
+coherent, non-contradictory system, so fully achieving both at once
+(replicate every capability, exactly the way Auto-07p itself behaves)
+is always the correct target, and is always at least in principle
+possible. What looks like a conflict in a specific case is almost
+always one goal being incompletely implemented, not evidence the two
+are actually opposed - e.g. `bifpy.auto` requiring every HomCont
+setting explicitly, with no equivalent to Auto-07p's own implicit
+default for an omitted `c.*` file entry, is a feature-parity gap (a
+real front-end feature Auto-07p's own `c.*`-file reader has that
+bifpy's own settings-dict front end does not yet), whose fix would
+improve compatibility too, not trade one goal for the other. When a
+gap like this is found, look for the fix that advances both goals
+together, rather than treating it as a choice between them.
 Concretely:
 
 - **Never modify Auto-07p's own vendored algorithms** (`auto/src/*.f90`).
