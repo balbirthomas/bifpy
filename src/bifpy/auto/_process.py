@@ -521,7 +521,7 @@ def _apply_names(result, icu, parnames, unames):
     return dataclasses.replace(result, branches=branches)
 
 
-def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
+def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=None,
         uzr=None, ifixed=None, ipsi=None, irev=None, dat=None, keep_output=False,
         jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
         uzstop=None, stop=None, parnames=None, unames=None):
@@ -539,15 +539,22 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     (including a lambda or a Jupyter-notebook-cell function); on
     macOS/Windows each must be a plain, top-level function defined in
     an importable module - see this module's own docstring for why.
-    settings is a dict with exactly the
-    fields of bifpy.auto._capi.BifpySettings (settings["ips"] selects which
-    kind of problem this is - see bifpy.auto._capi.IPS_*). icu is the list
+    settings is a dict of bifpy.auto._capi.BifpySettings's own fields
+    (settings["ips"] selects which kind of problem this is - see
+    bifpy.auto._capi.IPS_*) - not necessarily *every* field: any field
+    left out gets Auto-07p's own real default value (see
+    bifpy.auto._capi.BifpySettings's own class docstring for the exact
+    source and the struct-vs-keyword-argument policy this reflects),
+    the same way a real c.* file that omits an AUTO-constant does -
+    not a bifpy-invented approximation. icu is the list
     of parameter indices to continue in - always 1-based, matching
     Auto-07p's own PAR/ICP numbering (see the CONVENTION comment atop
     bifpy.auto._capi's reserved-index constants for why); subtract 1 from
     an entry to index parameters/state/all_parameters with it. Each entry
     may also be a str name already registered via parnames below - see
-    bifpy.auto._worker.run's own docstring for how names resolve.
+    bifpy.auto._worker.run's own docstring for how names resolve. Like
+    settings, icu itself may be omitted entirely, defaulting to (1,) -
+    Auto-07p's own real ICP default.
 
     For settings["ips"] == bifpy.auto._capi.IPS_PERIODIC_ORBIT (or any
     other mesh-based problem type with its own period-like reserved
@@ -695,6 +702,11 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None,
     instead, matching Auto-07p's own real behavior).
     Raises AutoError if the run does not complete successfully.
     """
+    # Applied before anything else in this function reads settings[...] -
+    # see bifpy.auto._capi.BifpySettings's own class docstring for what
+    # this merges in and why (every field not already in settings gets
+    # Auto-07p's own real default value).
+    settings = {**_capi._SETTINGS_DEFAULTS, **settings}
     if settings["ips"] not in _SUPPORTED_IPS_VALUES:
         raise ValueError(
             f'settings["ips"]={settings["ips"]!r} is not a problem type '
@@ -899,7 +911,7 @@ def _attach_fort9_data(result, output_dir, settings):
     return result
 
 
-def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCUS,
+def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT_LOCUS,
             stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
             ifixed=None, ipsi=None, irev=None, source_ips=None, keep_output=False,
             jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
@@ -936,13 +948,18 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     run would use) here is always safe, even where
     Auto-07p never calls it.
 
-    settings follows the same convention as run's, and
+    settings follows the same convention as run's (including
+    defaulting any field left out to Auto-07p's own real value), and
     settings["ips"] selects the problem type of *this* restart run -
     usually, but not always, the same as restart_point's own problem
     type (see source_ips below for the one case where they genuinely
     differ). icu is the new, typically larger, set of free parameters
-    for this restart (see the Auto-07p manual's "Free Parameters"
-    chapter for how many are needed for each kind of restart -
+    for this restart (also defaulting to (1,), the same as run's own,
+    if left out entirely - though in practice a restart almost always
+    needs a genuinely different icu than the run it restarts from, so
+    this default is rarely what's actually wanted here) (see the
+    Auto-07p manual's "Free Parameters" chapter for how many are
+    needed for each kind of restart -
     continuing a locus for the first two problem types needs one more
     entry in icu than restart_point's own run used; a periodic-orbit
     locus needs the model's own period parameter
@@ -1121,6 +1138,8 @@ def restart(func, settings, icu, restart_point, isw=_capi.ISW_SPECIAL_POINT_LOCU
     that file is always written from restart_point itself immediately
     before the run starts.
     """
+    # See run's own identical merge for what this does and why.
+    settings = {**_capi._SETTINGS_DEFAULTS, **settings}
     if settings["ips"] not in _RESTART_SUPPORTED_IPS_VALUES:
         raise ValueError(
             f'settings["ips"]={settings["ips"]!r} is not a problem type '

@@ -144,7 +144,7 @@ module bifpy_capi
      integer(c_int) :: nstab     ! HomCont only: dimension of the stable manifold at the equilibrium, -1 to detect automatically
      integer(c_int) :: iequib    ! HomCont only: how the equilibrium itself is handled - 0: fixed (read from PAR(12)..PAR(11+NDIM), not continued); other values continue it too - see the manual's HomCont chapter
      integer(c_int) :: itwist    ! HomCont only: 1 to also compute the torsion of a twisted homoclinic orbit, 0 otherwise
-     integer(c_int) :: istart    ! HomCont only: how to start the continuation - 2: an explicit orbit guess is supplied via stpnt (the only mode bifpy has been tested against); see the manual's HomCont chapter for others
+     integer(c_int) :: istart    ! HomCont only: how to start the continuation - Auto-07p's own real default (5) resolves to 1, or to 4 when restarting from a point whose own original problem type is neither homoclinic nor algebraic (auto/src/homcont.f90's own INHO); 2 is what every HomCont demo bifpy has been tested against uses explicitly (an orbit guess supplied via stpnt/dat) - see the manual's HomCont chapter for the others
      integer(c_int) :: use_dat   ! 1 if the caller supplied starting-orbit data via a file (Auto-07p's own AUTO_CONSTANTS::DATFILE) instead of stpnt alone - see bifpy_run's own comment
      real(c_double) :: ds        ! initial arclength step size
      real(c_double) :: dsmin     ! minimum arclength step size
@@ -156,6 +156,7 @@ module bifpy_capi
      real(c_double) :: epsl      ! convergence criterion for parameters
      real(c_double) :: epsu      ! convergence criterion for solution components
      real(c_double) :: epss      ! convergence criterion for special points
+     integer(c_int) :: iis       ! controls whether a saved point's own restart record includes its own branch-direction data (support.f90's own DIRECTION function): 0 never, 1 only for certain point types, 2 every point except REGULAR, anything else (3, Auto-07p's own default) always - no known real demo needs a non-default value, but Auto-07p itself exposes it as an ordinary AUTO-constant, so bifpy does too
   end type bifpy_settings
 
 contains
@@ -697,7 +698,7 @@ contains
     ap%nuzr = 0
     ap%npr = settings%npr
     ap%mxbf = settings%mxbf
-    ap%iis = 3
+    ap%iis = settings%iis
     ap%iid = settings%iid
     ap%itmx = settings%itmx
     ap%itnw = settings%itnw

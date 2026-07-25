@@ -13,10 +13,12 @@ p, every point Auto-07p finds should lie on that branch.
 import math
 import pathlib
 import shutil
+import sys
 
 import pytest
 
 from bifpy import auto
+from bifpy.auto import _capi
 
 
 def _func(state, parameters):
@@ -100,3 +102,70 @@ def test_invalid_continuation_parameter_raises_autoerror_and_keeps_output():
         assert (pathlib.Path(output_dir) / "stdout.txt").exists()
     finally:
         shutil.rmtree(output_dir)
+
+
+def test_settings_defaults_match_auto07ps_own_manual():
+    """Spot-checks bifpy.auto._capi._SETTINGS_DEFAULTS
+    against Auto-07p's own manual (doc/auto.tex, "Description of
+    AUTO-Constants" chapter, "Default AUTO Constants file" listing) -
+    not exhaustive (every field is exercised functionally below and in
+    the HomCont-specific tests), just a fast regression guard against
+    an accidental future edit to one of the less commonly touched
+    fields.
+    """
+    assert _capi._SETTINGS_DEFAULTS["ips"] == auto.IPS_EQUILIBRIUM
+    assert _capi._SETTINGS_DEFAULTS["ndim"] == 2
+    assert _capi._SETTINGS_DEFAULTS["npar"] == 36
+    assert _capi._SETTINGS_DEFAULTS["mxbf"] == 10
+    assert _capi._SETTINGS_DEFAULTS["dsmax"] == 0.1
+    assert _capi._SETTINGS_DEFAULTS["nunstab"] == -1
+    assert _capi._SETTINGS_DEFAULTS["nstab"] == -1
+    assert _capi._SETTINGS_DEFAULTS["iequib"] == 1
+    assert _capi._SETTINGS_DEFAULTS["istart"] == 5
+    assert _capi._SETTINGS_DEFAULTS["iis"] == 3
+    assert _capi._SETTINGS_DEFAULTS["rl0"] == -sys.float_info.max
+    assert _capi._SETTINGS_DEFAULTS["rl1"] == sys.float_info.max
+    assert _capi._SETTINGS_DEFAULTS["a0"] == -sys.float_info.max
+    assert _capi._SETTINGS_DEFAULTS["a1"] == sys.float_info.max
+    # "nicu"/"use_dat" are BifpySettings's own two non-caller-facing
+    # fields (always derived - see its own class docstring) - they
+    # have no place in _SETTINGS_DEFAULTS at all.
+    assert "nicu" not in _capi._SETTINGS_DEFAULTS
+    assert "use_dat" not in _capi._SETTINGS_DEFAULTS
+
+
+def test_omitted_settings_fields_use_auto07ps_own_defaults():
+    """Confirms bifpy.auto.run actually applies Auto-07p's own default
+    for a settings field the caller omits, not just that the default
+    dict itself holds the right numbers (the test above) - several of
+    the fields left out here (mxbf, ilp, isp, dsmax, jac, ntst, ncol,
+    iad) previously fell back to ctypes' own zero-fill instead (0 for
+    every one of these - wrong for most: e.g. dsmax=0 makes no
+    progress at all against a positive dsmin). Still finds the same
+    closed-form sqrt(p) branch as the fully-specified settings above.
+    """
+    settings = dict(nmx=50, rl0=0.0, rl1=10.0)
+    result = auto.run(_func, _stpnt, settings, icu=[1])
+
+    assert len(result.branches) == 1
+    branch = result.branches[0]
+    assert len(branch.points) > 5
+    for point in branch.points:
+        assert math.isclose(point.state[0], math.sqrt(point.parameters[0]), rel_tol=1e-6)
+
+
+def test_icu_defaults_to_the_first_parameter():
+    """icu itself defaults the same way every settings field does
+    (Auto-07p's own real ICP default is [1]) - omitting it entirely
+    from auto.run should behave exactly like passing icu=[1] explicitly.
+    """
+    settings = dict(_default_settings(), nmx=20)
+    with_explicit_icu = auto.run(_func, _stpnt, settings, icu=[1])
+    with_default_icu = auto.run(_func, _stpnt, settings)
+
+    assert len(with_default_icu.branches) == len(with_explicit_icu.branches) == 1
+    explicit_points = with_explicit_icu.branches[0].points
+    default_points = with_default_icu.branches[0].points
+    assert len(default_points) == len(explicit_points)
+    for default_point, explicit_point in zip(default_points, explicit_points):
+        assert math.isclose(default_point.parameters[0], explicit_point.parameters[0], rel_tol=1e-9)

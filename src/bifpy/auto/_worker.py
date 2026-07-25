@@ -907,7 +907,11 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     func and stpnt are required and follow the conventions documented
     in this module's docstring. settings is a dict with exactly the
     fields of bifpy.auto._capi.BifpySettings (in particular, settings["ips"]
-    selects which kind of problem this is - see bifpy.auto._capi.IPS_*).
+    selects which kind of problem this is - see bifpy.auto._capi.IPS_*) -
+    always complete by the time it reaches this function, since
+    bifpy.auto._process.run (the only real caller - see above) has
+    already merged in Auto-07p's own default for any field the
+    original caller omitted before ever calling this one.
     icu is the list of parameter indices to continue in, the first
     being the active (primary) continuation parameter. Always
     1-based, matching Auto-07p's own PAR/ICP numbering directly (not

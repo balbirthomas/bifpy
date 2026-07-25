@@ -484,6 +484,41 @@ class BifpySettings(ctypes.Structure):
     """Mirrors the bind(c) derived type `bifpy_settings` in
     auto/capi/bifpy_capi.f90. Field names, order and types must
     match that definition exactly - see it for what each field means.
+
+    **Which AUTO-constants belong here, vs. their own separate keyword
+    argument on bifpy.auto.run/restart**: a scalar (int/double)
+    AUTO-constant set once per run belongs here, as a plain ctypes
+    struct field.
+    Anything variable-length or dict-shaped instead (icu, uzr, uzstop,
+    thl, thu, ifixed, ipsi, irev, stop, parnames, unames) gets its own
+    run()/restart() keyword argument, flattened via its own
+    count+array marshaling, because a ctypes struct cannot hold a
+    variable-length array. A callback (func, stpnt, bcnd, icnd, fopt,
+    pvls, and the *_jac analytic-derivative variants) likewise gets
+    its own keyword argument, becoming a ctypes function-pointer
+    trampoline - a struct cannot hold a Python function either. A
+    handful of keyword arguments (dat, restart_point, source_ips, isw,
+    keep_output) are bifpy's own inventions with no direct Auto-07p
+    AUTO-constant equivalent at all, needed only because bifpy's own
+    Python-callable, no-file-system-labels calling convention differs
+    from Auto-07p's own (see AGENTS.md's "Literal port compatibility"
+    section). nicu/use_dat are this struct's own one documented
+    exception to "every field here is caller-facing": both are always
+    derived automatically (from len(icu) and dat is not None
+    respectively, by bifpy.auto._process/_worker) and never set
+    directly by a bifpy.auto caller.
+
+    Every field here defaults, when omitted from a settings dict passed
+    to bifpy.auto.run/restart, to exactly the value Auto-07p's own
+    manual gives in its "Default AUTO Constants file" listing
+    (doc/auto.tex, "Description of AUTO-Constants" chapter, "The
+    AUTO-Constants File" section) - see _SETTINGS_DEFAULTS below,
+    merged into settings by bifpy.auto._process.run/restart before this
+    struct is ever constructed. No field is exempted from this,
+    including ones (ndim, npar, ips) whose own default value is rarely
+    useful in practice - the goal is behaving the same as a real c.*
+    file that omits the same key, not curating which omissions are
+    "sensible" to allow.
     """
 
     _fields_ = [
@@ -524,7 +559,63 @@ class BifpySettings(ctypes.Structure):
         ("epsl", ctypes.c_double),
         ("epsu", ctypes.c_double),
         ("epss", ctypes.c_double),
+        ("iis", ctypes.c_int),
     ]
+
+
+# Every BifpySettings field's own default value, exactly matching
+# Auto-07p's own manual ("Default AUTO Constants file", doc/auto.tex,
+# "Description of AUTO-Constants" chapter) - see BifpySettings's own
+# class docstring above for the policy this implements. Merged into a
+# caller's own settings dict (caller-supplied values always win) by
+# bifpy.auto._process.run/restart, once, before any other code reads
+# settings[...] - never applied here directly, since this module is
+# not itself where a caller's settings dict is first seen.
+#
+# rl0/rl1/a0/a1 use sys.float_info.max (Python's own exact equivalent
+# of Fortran's HUGE(1.0D0)) rather than an approximation like 1e300 -
+# the two behave identically for every real result (nothing legitimate
+# ever continues anywhere near either bound), but bifpy.auto's own
+# stated compatibility goal calls for the exact value Auto-07p itself
+# uses as a default, not merely a numerically-close stand-in.
+_SETTINGS_DEFAULTS = {
+    "ips": IPS_EQUILIBRIUM,
+    "ndim": 2,
+    "npar": NPARX,
+    "nbc": 0,
+    "nint": 0,
+    "nmx": 0,
+    "npr": 0,
+    "ntst": 20,
+    "ncol": 4,
+    "iad": 3,
+    "ilp": 1,
+    "isp": 2,
+    "mxbf": 10,
+    "iads": 1,
+    "itmx": 9,
+    "itnw": 5,
+    "nwtn": 3,
+    "jac": 0,
+    "iid": 2,
+    "iplt": 0,
+    "nunstab": -1,
+    "nstab": -1,
+    "iequib": 1,
+    "itwist": 0,
+    "istart": 5,
+    "ds": 0.01,
+    "dsmin": 0.005,
+    "dsmax": 0.1,
+    "rl0": -sys.float_info.max,
+    "rl1": sys.float_info.max,
+    "a0": -sys.float_info.max,
+    "a1": sys.float_info.max,
+    "epsl": 1e-7,
+    "epsu": 1e-7,
+    "epss": 1e-5,
+    "iis": 3,
+}
 
 
 class UserFunctionList(ctypes.Structure):

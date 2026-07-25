@@ -32,3 +32,22 @@ def test_fortran_library_is_bundled_and_loadable():
     # fields to register Python functions as an Auto-07p model.
     # Looking it up here confirms this hook survived the build.
     ctypes.c_void_p.in_dll(library, "user")
+
+
+def test_bifpysettings_fields_are_all_plain_scalars():
+    """Enforces the struct half of BifpySettings's own struct-vs-
+    keyword-argument policy (see its own class docstring): every field
+    of this struct must be a plain ctypes scalar (c_int/c_double), never
+    an array or pointer type - anything variable-length belongs on
+    bifpy.auto.run/restart as its own keyword argument instead, not as
+    a BifpySettings field. Catches a future accidental violation
+    mechanically, the same way the rest of this file catches a broken
+    build mechanically rather than relying on someone remembering to
+    check.
+    """
+    for name, ctype in _capi.BifpySettings._fields_:
+        assert ctype in (ctypes.c_int, ctypes.c_double), (
+            f"BifpySettings.{name} is {ctype!r}, not a plain scalar - "
+            "variable-length AUTO-constants belong on run()/restart() "
+            "as their own keyword argument, not as a struct field."
+        )
