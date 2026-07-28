@@ -1,7 +1,8 @@
 """Finding the libration points of the circular restricted three-body
-problem (CR3BP), then branch-switching onto its own Lagrange, Vertical
-and Halo periodic-orbit families - the first three stages of
-Auto-07p's own "r3b" demo, with bifpy's Auto Python API (bifpy.auto).
+problem (CR3BP), branch-switching onto its own Lagrange, Vertical and
+Halo periodic-orbit families, then computing the Halo family's own
+unstable manifold - the first four stages of Auto-07p's own "r3b"
+demo, with bifpy's Auto Python API (bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -95,7 +96,15 @@ Debian package) running r3b.auto's own first three stages unmodified,
 to full precision (period and `E` matching to 10 significant figures
 throughout; `x`/`y`/`z`/`fm` to 8-9; `lambda`, always near-zero here,
 to 5-6 - the same near-machine-precision sensitivity already
-documented for other ports in this directory).
+documented for other ports in this directory). Stage 4's own Floquet
+eigenfunction matches to full precision too (`fm`/`rho` to 10
+significant figures); its own `man.H1a.0`/`man.H1a.1` runs (verified
+against real Auto-07p's own output for the exact same starting values,
+not the reference CLUI directly - see the module's own "Staged plan"
+entry for stage 4, below, for why) match to at least 6 significant
+figures throughout, the display precision the real installed
+package's own terminal output itself was limited to for this
+particular cross-check.
 
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
@@ -142,21 +151,60 @@ this is this session's own best understanding, subject to revision):
    other problem types. Needed no `ty=` (only a Hopf-type restart needs
    it) and no new bifpy code change - matches the real demo to full
    precision throughout, on the first attempt.
-4. NOT YET INVESTIGATED: `H1a`+`H1aX` (halo-family unstable-manifold
-   computation via a second model, `man.f90`, plus additional
-   heteroclinic-connection-detection runs), `H1b`+`H1bX` (likewise, a
-   different halo orbit, one extra run), `H1c` (likewise, no extra
-   run), `L1a`+`L1aX` (the Lagrange family's own manifold), `V1a` and
-   `V1b`+`V1bX` (the Vertical family's own manifold, two different
-   orbits) - each of these follows the same overall pattern (per the
-   reference clone's own README): extract a specific labelled orbit
-   and its own critical Floquet eigenfunction (`ext.py`/`flq`/`data.py`
-   in the reference clone), then a multi-run `man.f90` continuation
-   that grows the corresponding invariant manifold in time. All six
-   are individually roughly `fnc`-or-smaller sized (a handful of runs
-   each) and were not investigated in any depth this session - a
-   reasonable guess for splitting them into further stages once (2)
-   is resolved, to be confirmed by actually reading each script first.
+4. DONE (this file, stage 4): `H1a` (`compute_floquet_eigenfunction`,
+   `build_manifold_starting_data`, `compute_h1a_manifold_seed`,
+   `compute_h1a_manifold`) - the Halo family's own unstable manifold,
+   built in three parts: (a) the Halo orbit's own critical Floquet
+   eigenfunction (`r3b.flq`, a doubled, NDIM=12 general-BVP restart of
+   `H1`'s own 7th labeled point - the real demo's own `H1(7)`); (b) a
+   hand-built starting *point* for a second, genuinely separate model
+   (`man.f90` - the same equations of motion, undamped, with no
+   relationship to `r3b.f90` beyond that), perturbing the orbit along
+   its own eigenfunction (the real demo's own `data.py`, function
+   `get`); (c) `man.H1a.0`/`man.H1a.1`, an ordinary cold run then an
+   ordinary restart (no `ty=` needed by either - see each function's
+   own docstring) that grows the actual manifold piece.
+
+   A first attempt this session got the Floquet eigenfunction
+   restart's own *starting point* exactly right (matched real Auto-07p
+   to 9+ digits) but diverged on its very first predicted step, with
+   residuals orders of magnitude too large to converge - genuinely
+   looked, at first, like a deep bifpy.auto architectural question
+   (how the extended-system predictor handles a restart whose own new
+   free parameter starts at a genuinely singular value, `rho=0`).
+   Comparing bifpy's own `fort.9` diagnostics against real Auto-07p's
+   own (which converges cleanly in 2 iterations from the identical
+   point) ruled that out directly: real Auto-07p's own `r3b.f90` FUNC
+   returns *before* its own final "F = F*PAR(11)" line when NDIM==6
+   (which is why `restricted_three_body_equations` above, correctly,
+   never scales by the period at all) but *reaches* that line, and so
+   scales *every* one of its twelve components by the period T=PAR(11)
+   uniformly, whenever NDIM==12 - the first attempt's own doubled
+   equations never applied this scaling to any of its twelve
+   components at all. This matched the starting point regardless (a
+   solution's own residual is ~0 regardless of an overall scale
+   factor) but not the very next Newton correction, which needs the
+   correctly-scaled Jacobian to make any progress at all - a genuine,
+   ordinary transcription bug once the actual FUNC's own control flow
+   was compared line by line against real Auto-07p's own diagnostic
+   output, not an unresolved bifpy limitation. Fixed, this stage now
+   matches real Auto-07p throughout (verified by feeding bifpy's own
+   computed starting values directly into a real, minimal Auto-07p
+   script, sidestepping a genuine, separate bug in the reference
+   installation's own Python CLUI - the same category of pre-existing
+   lazy-attribute-read issue already documented for `fnc`'s own port -
+   that blocks the real demo's own `data.py`/`H1a.auto` from running
+   through the reference CLUI unmodified at all).
+
+   `H1aX` (locating an actual heteroclinic connection along this same
+   manifold, `man.H1a.2`) was not attempted this stage - a reasonable
+   next unit, now that this stage's own model/technique is fully
+   verified. `H1b`+`H1bX` (a different Halo orbit, one extra run),
+   `H1c` (likewise, no extra run), `L1a`+`L1aX` (the Lagrange family's
+   own manifold), `V1a` and `V1b`+`V1bX` (the Vertical family's own
+   manifold, two different orbits) all follow this exact same overall
+   pattern (per the reference clone's own README) and are not yet
+   attempted.
 
 Run this example with:
 
@@ -446,6 +494,411 @@ def continue_halo_family(lagrange_result):
     )
 
 
+FLOQUET_PARNAMES = {1: "lambda", 2: "mu", 3: "E", 4: "fm", 5: "rho", 6: "eps"}
+
+
+def floquet_eigenfunction_equations(state, parameters):
+    """The CR3BP's own equations of motion, doubled to also carry a
+    Floquet eigenfunction (v, vp) alongside the orbit itself
+    (x,y,z,xp,yp,zp) - matching Auto-07p's own r3b demo's own FUNC
+    when called with NDIM=12 (its own "IF(NDIM==6)RETURN" early exit
+    is exactly what makes `restricted_three_body_equations` above the
+    right, simpler model for every plain-orbit run instead). The
+    linearization below (`cx`..`ez`) is of the undamped gravitational
+    acceleration only, with no `lambda`-derivative cross term, matching
+    the real demo's own FUNC verbatim - not an approximation, since
+    `lambda` is already essentially exactly 0 at every Halo-family
+    point this run ever restarts from (see stage 3's own docstring).
+    """
+    x, y, z, xp, yp, zp, vx, vy, vz, vxp, vyp, vzp = state
+    mu = parameters[1]
+    base = restricted_three_body_equations([x, y, z, xp, yp, zp], parameters)
+
+    distance_to_primary = math.sqrt((x + mu) ** 2 + y ** 2 + z ** 2)
+    distance_to_secondary = math.sqrt((x - 1 + mu) ** 2 + y ** 2 + z ** 2)
+    primary_mass_fraction = 1 - mu
+    inverse_cubed_primary = 1 / distance_to_primary ** 3
+    inverse_cubed_secondary = 1 / distance_to_secondary ** 3
+    inverse_fifth_primary = 1 / distance_to_primary ** 5
+    inverse_fifth_secondary = 1 / distance_to_secondary ** 5
+
+    d_primary_x = -3 * (x + mu) * inverse_fifth_primary
+    d_primary_y = -3 * y * inverse_fifth_primary
+    d_primary_z = -3 * z * inverse_fifth_primary
+    d_secondary_x = -3 * (x - 1 + mu) * inverse_fifth_secondary
+    d_secondary_y = -3 * y * inverse_fifth_secondary
+    d_secondary_z = -3 * z * inverse_fifth_secondary
+
+    cx = (1 - primary_mass_fraction * inverse_cubed_primary - primary_mass_fraction * (x + mu) * d_primary_x
+          - mu * inverse_cubed_secondary - mu * (x - 1 + mu) * d_secondary_x)
+    cy = -primary_mass_fraction * (x + mu) * d_primary_y - mu * (x - 1 + mu) * d_secondary_y
+    cz = -primary_mass_fraction * (x + mu) * d_primary_z - mu * (x - 1 + mu) * d_secondary_z
+
+    dx = -primary_mass_fraction * y * d_primary_x - mu * y * d_secondary_x
+    dy = (1 - primary_mass_fraction * inverse_cubed_primary - primary_mass_fraction * y * d_primary_y
+          - mu * inverse_cubed_secondary - mu * y * d_secondary_y)
+    dz = -primary_mass_fraction * y * d_primary_z - mu * y * d_secondary_z
+
+    ex = -primary_mass_fraction * z * d_primary_x - mu * z * d_secondary_x
+    ey = -primary_mass_fraction * z * d_primary_y - mu * z * d_secondary_y
+    ez = (-primary_mass_fraction * inverse_cubed_primary - primary_mass_fraction * z * d_primary_z
+          - mu * inverse_cubed_secondary - mu * z * d_secondary_z)
+
+    # r3b.f90's own FUNC returns *before* its own "F = F*PAR(11)" line
+    # when NDIM==6 (restricted_three_body_equations above, correctly,
+    # never scales by the period at all) - but reaches it, and so
+    # scales *every* one of its 12 components uniformly by the period
+    # T=PAR(11) (not just these last six), whenever NDIM==12. Omitting
+    # this for the whole vector (not just this run's own new
+    # components) matches the real formula only at a solution itself
+    # (where every component is already ~0 regardless of an overall
+    # scale factor) - Newton's own correction needs the correctly
+    # scaled Jacobian to make any progress from there at all, which is
+    # exactly why this run's very first predicted step previously
+    # diverged (T is genuinely not 1 here, ~2.44 at this orbit's own
+    # restart point) despite the restart point itself matching real
+    # Auto-07p exactly.
+    period = parameters[10]
+    return [
+        period * value
+        for value in base + [
+            vxp,
+            vyp,
+            vzp,
+            cx * vx + cy * vy + cz * vz + 2 * vyp,
+            dx * vx + dy * vy + dz * vz - 2 * vxp,
+            ex * vx + ey * vy + ez * vz,
+        ]
+    ]
+
+
+def floquet_eigenfunction_starting_point(state, parameters, normalized_time):
+    """Only the doubled eigenfunction components (indices 6:12) of
+    this actually matter: this run always restarts from an existing
+    Halo-family orbit (a genuine `bifpy.auto.restart`, not a cold
+    `run`), and `restart`'s own docstring already explains why - a
+    restart whose own target state dimension (12) is larger than the
+    restart point's own (6) calls `stpnt` only to fill in exactly the
+    new, extra components, discarding anything it sets for the
+    existing ones. Matching Auto-07p's own r3b demo's own STPNT
+    exactly (its own array constructor only ever supplies 6 of the 12
+    values `U` needs here - the remaining six silently keep whatever
+    Auto-07p's own restart-extension already zero-filled them to)
+    means leaving state[6:12] at bifpy's own equivalent zero default -
+    this callback does not need to set them at all.
+    """
+
+
+def floquet_eigenfunction_energy(state, parameters, extras):
+    """PVLS restricted to just the energy term - matching r3b.f90's
+    own PVLS, which returns immediately after setting PAR(3) whenever
+    NDIM==12 (the doubled extension this run uses): the eigenvalue-
+    diagnostic loop `equilibrium_and_orbit_diagnostics` performs for
+    the plain 6-state runs does not apply here, and PAR(5)/PAR(6) mean
+    something else entirely for this run (`rho`/`eps`, not `ev1`/`ev2`
+    - see FLOQUET_PARNAMES above) - reusing that callback here would
+    silently overwrite them.
+    """
+    point = state[0] if state.ndim == 2 else state
+    mu = parameters[1]
+    x, y, z, xp, yp, zp = point[0], point[1], point[2], point[3], point[4], point[5]
+    distance_to_primary = math.sqrt((x + mu) ** 2 + y ** 2 + z ** 2)
+    if distance_to_primary == 0:
+        return
+    distance_to_secondary = math.sqrt((x - 1 + mu) ** 2 + y ** 2 + z ** 2)
+    potential_energy = (x ** 2 + y ** 2) / 2 + (1 - mu) / distance_to_primary + mu / distance_to_secondary
+    parameters[2] = (xp ** 2 + yp ** 2 + zp ** 2) / 2 - potential_energy - mu * (1 - mu) / 2
+
+
+def floquet_eigenfunction_boundary_conditions(state_at_left, state_at_right, parameters):
+    """Periodicity for the orbit's own first six components, plus the
+    Floquet eigenvalue relation for the doubled eigenfunction
+    components (U1(7:12) = fm*U0(7:12)) - matching r3b.f90's own BCND
+    exactly.
+    """
+    fm = parameters[3]
+    return (
+        [state_at_left[i] - state_at_right[i] for i in range(6)]
+        + [state_at_right[6 + i] - fm * state_at_left[6 + i] for i in range(6)]
+    )
+
+
+def floquet_eigenfunction_integral_conditions(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters):
+    """The orbit's own phase condition (against the previous step's
+    own tangent) plus the eigenfunction's own normalization (its
+    squared norm equals `rho`, PAR(5)) - matching r3b.f90's own ICND
+    exactly.
+    """
+    rho = parameters[4]
+    phase = sum(state[i] * tangent_at_previous_step[i] for i in range(6))
+    norm_squared = sum(state[6 + i] ** 2 for i in range(6))
+    return [phase, norm_squared - rho]
+
+
+def compute_floquet_eigenfunction(halo_orbit_point):
+    """Restarts from the Halo family's own labeled point 7 (real
+    Auto-07p's own `H1(7)`) into a doubled (NDIM=12) general BVP that
+    computes that orbit's own critical Floquet eigenfunction - matching
+    the real demo's own `flq=run(H1(7),c='r3b.flq',sv='flq')` exactly.
+    Not a locus or Hopf-type restart: `source_ips=auto.IPS_PERIODIC_ORBIT`
+    (the same "restart a periodic orbit as a general BVP instead"
+    technique `enzyme_periodic_orbit_phase_shift_continuation.py`'s own
+    Run 3 already establishes, there without doubling the state) with
+    an explicit periodicity boundary condition (general BVP does not
+    impose it automatically the way `IPS_PERIODIC_ORBIT` does).
+
+    `rho` (PAR(5), the eigenfunction's own squared norm) starts
+    exactly 0 - a genuinely singular point of this extended system
+    (every eigenvector of the orbit's own monodromy matrix satisfies
+    it trivially there), the same kind of degenerate starting point a
+    fold/Hopf locus continuation already begins from elsewhere in this
+    project - Auto-07p's own extended-system machinery (not any
+    explicit nonzero seed this module supplies) is what actually picks
+    out the correct eigenfunction direction and grows `rho` away from
+    0 towards 1 (`UZSTOP={'rho': 1.0}`).
+    """
+    settings = dict(
+        ips=auto.IPS_GENERAL_BVP, ndim=12, npar=16,
+        nbc=12, nint=2,
+        ntst=50, ncol=4, iad=3,
+        ilp=0, isp=2, mxbf=5,
+        iads=1,
+        itmx=9, itnw=7, nwtn=3, jac=0,
+        ds=0.01, dsmin=1e-5, dsmax=100.0,
+        epsl=1e-6, epsu=1e-6, epss=1e-5,
+        iid=3, iplt=0,
+        nmx=30, npr=500,
+    )
+    return auto.restart(
+        floquet_eigenfunction_equations, settings,
+        icu=["lambda", "fm", "rho"],
+        restart_point=halo_orbit_point, isw=-1, source_ips=auto.IPS_PERIODIC_ORBIT,
+        stpnt=floquet_eigenfunction_starting_point,
+        bcnd=floquet_eigenfunction_boundary_conditions,
+        icnd=floquet_eigenfunction_integral_conditions,
+        pvls=floquet_eigenfunction_energy,
+        thl={auto.PERIOD_INDEX: 0.0}, uzstop={"rho": 1.0},
+        parnames=FLOQUET_PARNAMES, unames=UNAMES,
+    )
+
+
+def build_manifold_starting_data(floquet_point, eps=-1e-3):
+    """Perturbs the Floquet eigenfunction's own orbit, at normalized
+    time 0, along the eigenfunction itself by `eps`, and packages the
+    result the way `man.f90`'s own model needs it - matching the real
+    demo's own `data.py`, function `get(solution, eps)`, exactly
+    (`solution(0)` there is this same normalized-time-0 mesh point,
+    `bifpy.results.BoundaryValueSolution.state[0]`).
+
+    Returns `(perturbed_state, fixed_parameters)`: `perturbed_state`
+    is the new orbit's own starting point (six components - `man.f90`'s
+    own model, unlike the doubled one above, is never itself extended);
+    `fixed_parameters` is a dict of the PAR values `man.f90`'s own
+    `BCND` needs already fixed before the run even starts - the
+    orbit's own mass ratio (PAR(2)) and target energy (PAR(3), copied
+    unchanged from the Floquet eigenfunction's own restart point),
+    `eps` itself (PAR(6)), the arclength-speed phase condition's own
+    starting value (PAR(12), 0), the perturbed starting point's own
+    first three coordinates (PAR(21:23) - `man.f90`'s own `BCND` pins
+    the orbit's own *other* endpoint to these), and the whole 12-value
+    mesh point this perturbation was computed from (PAR(25:36),
+    `USTART`/`VSTART` - `man.f90`'s own `BCND` pins the orbit's own
+    starting point to `USTART + eps*VSTART`, reconstructing the same
+    perturbation these parameters were built from, but now as an
+    ordinary boundary condition the continuation can move away from).
+    """
+    mesh_point = floquet_point.boundary_value_solution.state[0]
+    perturbed_state = [mesh_point[i] + eps * mesh_point[6 + i] for i in range(6)]
+    fixed_parameters = {2: floquet_point.all_parameters[1], 3: floquet_point.all_parameters[2], 6: eps, 12: 0.0}
+    for i in range(3):
+        fixed_parameters[21 + i] = perturbed_state[i]
+    for i in range(12):
+        fixed_parameters[25 + i] = mesh_point[i]
+    return perturbed_state, fixed_parameters
+
+
+def manifold_orbit_equations(state, parameters):
+    """The CR3BP's own equations of motion, undamped (`man.f90`'s own
+    model has no `lambda` term at all, unlike `r3b.f90` above) -
+    matching `man.f90`'s own FUNC exactly, including its own
+    unconditional `F = T*F` scaling by the orbit's own fixed physical
+    duration T=PAR(11) (this model is never itself extended the way
+    `floquet_eigenfunction_equations` above is, so there is no early-
+    return case to mirror here - every one of its six components is
+    always scaled).
+    """
+    x, y, z, xp, yp, zp = state
+    mu = parameters[1]
+    period = parameters[10]
+    distance_to_primary = math.sqrt((x + mu) ** 2 + y ** 2 + z ** 2)
+    distance_to_secondary = math.sqrt((x - 1 + mu) ** 2 + y ** 2 + z ** 2)
+    primary_mass_fraction = 1 - mu
+    inverse_cubed_primary = 1 / distance_to_primary ** 3
+    inverse_cubed_secondary = 1 / distance_to_secondary ** 3
+    field = [
+        xp,
+        yp,
+        zp,
+        2 * yp + x
+        - primary_mass_fraction * inverse_cubed_primary * (x + mu)
+        - mu * inverse_cubed_secondary * (x - 1 + mu),
+        -2 * xp + y
+        - primary_mass_fraction * inverse_cubed_primary * y
+        - mu * inverse_cubed_secondary * y,
+        -primary_mass_fraction * inverse_cubed_primary * z
+        - mu * inverse_cubed_secondary * z,
+    ]
+    return [period * value for value in field]
+
+
+def make_manifold_orbit_starting_point(perturbed_state, fixed_parameters):
+    """Builds `man.f90`'s own `stpnt` - a *uniform* starting guess
+    (the same `perturbed_state` at every mesh point, ignoring
+    `normalized_time` entirely) plus every one of
+    `build_manifold_starting_data`'s own fixed parameter values.
+    Matches Auto-07p's own real "point solution" convention exactly
+    (the manual's own `configure`/`load` documentation: "for a point
+    solution as `[x, y, z, ...]`", the real demo's own
+    `run(startman,...)` call, `startman` built by `data.get` above) -
+    `man.f90`'s own `STPNT` is deliberately empty, since its own
+    `BCND` (see `manifold_orbit_boundary_conditions` below) is what
+    actually pins the orbit's own starting point, not this callback;
+    this only needs to supply *a* reasonable guess for Newton's own
+    first iteration, uniformly across the mesh.
+    """
+    def starting_point(state, parameters, normalized_time):
+        state[:] = perturbed_state
+        for index, value in fixed_parameters.items():
+            parameters[index - 1] = value
+
+    return starting_point
+
+
+def manifold_orbit_boundary_conditions(state_at_left, state_at_right, parameters):
+    """Pins the orbit's own starting point to `USTART + eps*VSTART`
+    (PAR(25:30)/PAR(31:36), `eps` itself PAR(6)) and its own endpoint's
+    first three coordinates to PAR(21:23) - matching `man.f90`'s own
+    BCND exactly. The endpoint's own fourth condition (the target
+    energy PAR(3)) is `manifold_orbit_energy_condition` below, kept
+    separate since it needs this same model's own equations of motion
+    (evaluated at the endpoint alone) rather than a plain difference.
+    """
+    eps = parameters[5]
+    ustart = parameters[24:30]
+    vstart = parameters[30:36]
+    start_pin = [state_at_left[i] - (ustart[i] + eps * vstart[i]) for i in range(6)]
+    end_pin = [state_at_right[i] - parameters[20 + i] for i in range(3)]
+    return start_pin + end_pin + manifold_orbit_energy_condition(state_at_right, parameters)
+
+
+def manifold_orbit_energy_condition(state_at_right, parameters):
+    """The orbit's own endpoint energy must equal the target PAR(3)
+    (copied, unchanged, from the Floquet eigenfunction's own restart
+    point - see `build_manifold_starting_data`) - matching `man.f90`'s
+    own BCND, its own last boundary condition, exactly.
+    """
+    x, y, z, xp, yp, zp = state_at_right
+    mu = parameters[1]
+    distance_to_primary = math.sqrt((x + mu) ** 2 + y ** 2 + z ** 2)
+    distance_to_secondary = math.sqrt((x - 1 + mu) ** 2 + y ** 2 + z ** 2)
+    potential_energy = (x ** 2 + y ** 2) / 2 + (1 - mu) / distance_to_primary + mu / distance_to_secondary
+    energy = (xp ** 2 + yp ** 2 + zp ** 2) / 2 - potential_energy - mu * (1 - mu) / 2
+    return [parameters[2] - energy]
+
+
+def manifold_orbit_integral_conditions(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters):
+    """The orbit's own arclength-speed phase condition - its own
+    velocity magnitude (in `manifold_orbit_equations`'s own already-
+    period-scaled units) must equal PAR(12), the free parameter that
+    controls how far the manifold has grown - matching `man.f90`'s own
+    ICND exactly.
+    """
+    field = manifold_orbit_equations(state, parameters)
+    speed = math.sqrt(field[0] ** 2 + field[1] ** 2 + field[2] ** 2)
+    return [speed - parameters[11]]
+
+
+def _manifold_orbit_base_settings():
+    """Settings shared by both `man.H1a.0`/`man.H1a.1` below - matching
+    `c.man.H1a.0`/`c.man.H1a.1` exactly, which differ from each other
+    only in `icu`, `isw`/whether this is a cold run or a restart, `ds`,
+    `dsmax`, `epsl`/`epsu`, `nmx`/`npr` (see each function's own call
+    site). `npar` is 36 here, not the real constants files' own
+    literal 16 - `USTART`/`VSTART` occupy PAR(25:36), so Auto-07p's
+    own real NPAR gets silently widened well past what `c.man.H1a.0`/
+    `c.man.H1a.1` themselves declare (the same "a real c.* file's own
+    NPAR need not already cover every PAR slot actually used" already
+    documented for `PARNAMES`/`ev1`-`ev3` above); bifpy enforces this
+    explicitly rather than silently widening it the way reading an
+    actual restart file might.
+    """
+    return dict(
+        ips=auto.IPS_GENERAL_BVP, ndim=6, npar=36,
+        nbc=10, nint=1,
+        ntst=200, ncol=4, iad=3,
+        ilp=0, isp=0, mxbf=5,
+        iads=1,
+        itmx=8, itnw=7, nwtn=3, jac=0,
+        dsmin=1e-5,
+        iid=3, iplt=0,
+    )
+
+
+def compute_h1a_manifold_seed(floquet_point):
+    """`man.H1a.0` - the real demo's own
+    `run(startman,e='man',c='man.H1a.0',sv='startH1a')`: an ordinary
+    cold `run` (not a restart - `man.f90`'s own model has no
+    relationship to `r3b.f90`'s at all beyond sharing the same
+    equations of motion) of the perturbed orbit
+    `build_manifold_starting_data` builds, growing it via the
+    arclength-speed phase condition (`PAR(12)`) while its own endpoint
+    stays pinned to the target energy - recording five `UZR` snapshots
+    of the endpoint's own x-coordinate (PAR(21)).
+    """
+    perturbed_state, fixed_parameters = build_manifold_starting_data(floquet_point)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.01, dsmax=5.0, epsl=1e-6, epsu=1e-6, epss=1e-4,
+        nmx=400, npr=900,
+    )
+    return auto.run(
+        manifold_orbit_equations, make_manifold_orbit_starting_point(perturbed_state, fixed_parameters), settings,
+        icu=[11, 12, 3, 21, 22, 23],
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+        uzr={21: [-0.5, -0.25, 0.0, 0.25, 0.5]},
+    )
+
+
+def compute_h1a_manifold(seed_result):
+    """`man.H1a.1` - the real demo's own
+    `H1a=run(startUZ,c='man.H1a.1')`, restarting from whichever of
+    `compute_h1a_manifold_seed`'s own five `UZR` snapshots has PAR(21)
+    (the endpoint's own x-coordinate) closest to 0 - the real demo's
+    own `H1a.auto` picks this by hand (`abs(s.PAR(21)) < abs(startUZ.PAR(21))`),
+    reproduced directly. An ordinary restart (`isw=1`, not a locus or
+    Hopf-type restart - no `ty=` needed), with `icu` genuinely
+    reconfigured (PAR(6)=`eps` freed, PAR(21) no longer free - the
+    manifold's own perturbation itself grows now, instead of a
+    specific endpoint coordinate) to build the actual H1a manifold
+    piece.
+    """
+    uz_points = [point for point in seed_result.branches[0].points if point.point_type == auto.PointType.USER_SPECIFIED_VALUE]
+    closest_to_zero = min(uz_points, key=lambda point: abs(point.all_parameters[20]))
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=-0.1, dsmax=0.1, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=90, npr=1,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=closest_to_zero, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
 def print_periodic_orbit_points(points):
     for point in points:
         if point.point_type.name == "REGULAR":
@@ -485,6 +938,32 @@ def main():
     print("\nBranch-switching onto the Halo family H1 (from L1's own first branch point)...")
     halo_result = continue_halo_family(lagrange_result)
     print_periodic_orbit_points(halo_result.branches[0].points)
+
+    halo_labeled_points = [point for point in halo_result.branches[0].points if point.point_type.name != "REGULAR"]
+    seventh_halo_point = halo_labeled_points[6]
+    print(f"\nThe 7th labeled point above (label {seventh_halo_point.label}) is the real demo's own "
+          "H1(7) - the starting point for this orbit's own Floquet eigenfunction below.")
+
+    print("\nComputing the Halo family's own critical Floquet eigenfunction...")
+    floquet_result = compute_floquet_eigenfunction(seventh_halo_point)
+    floquet_point = floquet_result.branches[0].points[-1]
+    print(f"  reached rho={floquet_point.all_parameters[4]:.6f} "
+          f"(fm={floquet_point.all_parameters[3]:.6f}, lambda={floquet_point.all_parameters[0]:.6e})")
+
+    print("\nGrowing the unstable manifold's own initial orbit (man.H1a.0)...")
+    seed_result = compute_h1a_manifold_seed(floquet_point)
+    for point in seed_result.branches[0].points:
+        if point.point_type.name == "REGULAR":
+            continue
+        print(f"  {point.point_type.name:<21}  label={point.label:<3}  "
+              f"PAR(21)={point.all_parameters[20]:10.6f}")
+
+    print("\nContinuing the unstable manifold itself (man.H1a.1)...")
+    h1a_result = compute_h1a_manifold(seed_result)
+    final_point = h1a_result.branches[0].points[-1]
+    print(f"  {final_point.point_type.name}  label={final_point.label}  "
+          f"eps={final_point.all_parameters[5]:.6f}  T={final_point.all_parameters[10]:.6f}  "
+          f"PAR(22)={final_point.all_parameters[21]:.6f}  PAR(23)={final_point.all_parameters[22]:.6f}")
 
 
 if __name__ == "__main__":
