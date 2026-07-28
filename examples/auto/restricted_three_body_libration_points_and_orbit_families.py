@@ -1,7 +1,7 @@
 """Finding the libration points of the circular restricted three-body
-problem (CR3BP), then branch-switching onto its own Lagrange and
-Vertical periodic-orbit families - the first two stages of Auto-07p's
-own "r3b" demo, with bifpy's Auto Python API (bifpy.auto).
+problem (CR3BP), then branch-switching onto its own Lagrange, Vertical
+and Halo periodic-orbit families - the first three stages of
+Auto-07p's own "r3b" demo, with bifpy's Auto Python API (bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -79,12 +79,23 @@ internally by Auto-07p itself) needs to pick a specific row
 (`state[0]`, normalized time 0) rather than reading `state[0:6]` as if
 they were six separate scalar components.
 
+**Stage 3**: `continue_halo_family`, the real demo's own
+`run(L1('BP1'),c='r3b.H1')` - an *ordinary* branch-point-to-periodic-
+orbit-locus switch (`isw=-1` at a genuine `BRANCH_POINT`, the first one
+found along the Lagrange family above) rather than another Hopf-type
+restart, the same well-established technique
+`enzyme_hopf_fold_locus_isola_continuation.py`/
+`plant_growth_branch_point_locus_continuation.py` already use for other
+problem types - no `ty=` needed here at all (unlike stage 2, since
+there is no coincident-eigenvalue ambiguity to resolve at an ordinary
+branch point).
+
 Every value below matches the real installed Auto-07p (the auto-07p
-Debian package) running r3b.auto's own first two stages unmodified, to
-full precision (period and `E` matching to 10 significant figures
-throughout; `x`/`y`/`z` to 8-9; `lambda`, always near-zero here, to
-5-6 - the same near-machine-precision sensitivity already documented
-for other ports in this directory).
+Debian package) running r3b.auto's own first three stages unmodified,
+to full precision (period and `E` matching to 10 significant figures
+throughout; `x`/`y`/`z`/`fm` to 8-9; `lambda`, always near-zero here,
+to 5-6 - the same near-machine-precision sensitivity already
+documented for other ports in this directory).
 
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
@@ -122,14 +133,15 @@ this is this session's own best understanding, subject to revision):
    Once both pieces were in place, both families matched the real
    installed Auto-07p to full precision throughout (not just their own
    first point).
-3. Needs (2) implemented first: the Halo family H1
-   (`run(L1('BP1'), c='r3b.H1')`) - an ordinary branch-point-to-
-   periodic-orbit-locus switch from L1's own first branch point, the
-   same well-established technique
+3. DONE (this file, stage 3): the Halo family H1
+   (`continue_halo_family`, `run(L1('BP1'), c='r3b.H1')`) - an ordinary
+   branch-point-to-periodic-orbit-locus switch from L1's own first
+   branch point, the same well-established technique
    `enzyme_hopf_fold_locus_isola_continuation.py`/
    `plant_growth_branch_point_locus_continuation.py` already use for
-   other problem types - not independently investigated yet, since it
-   needs L1 to exist first.
+   other problem types. Needed no `ty=` (only a Hopf-type restart needs
+   it) and no new bifpy code change - matches the real demo to full
+   precision throughout, on the first attempt.
 4. NOT YET INVESTIGATED: `H1a`+`H1aX` (halo-family unstable-manifold
    computation via a second model, `man.f90`, plus additional
    heteroclinic-connection-detection runs), `H1b`+`H1bX` (likewise, a
@@ -406,6 +418,34 @@ def continue_vertical_family(libration_point):
     )
 
 
+def continue_halo_family(lagrange_result):
+    """Branch-switches from the Lagrange family's own *first* branch
+    point onto the Halo family H1 - matching the real demo's own
+    `run(L1('BP1'),c='r3b.H1')` exactly. Unlike `continue_lagrange_family`/
+    `continue_vertical_family` above, this is an *ordinary* branch-
+    point-to-periodic-orbit-locus switch (`isw=-1` at a genuine
+    `BRANCH_POINT`, not a Hopf point) - the same well-established
+    technique `enzyme_hopf_fold_locus_isola_continuation.py`/
+    `plant_growth_branch_point_locus_continuation.py` already use for
+    other problem types, needing no `ty=` at all (that argument only
+    matters for a restart landing on a Hopf-type point - see its own
+    docstring).
+    """
+    first_branch_point = next(
+        point for point in lagrange_result.branches[0].points
+        if point.point_type.name == "BRANCH_POINT"
+    )
+    settings = dict(_orbit_family_base_settings(), itnw=5, nmx=137, npr=2)
+    return auto.restart(
+        restricted_three_body_equations, settings,
+        icu=["lambda", auto.PERIOD_INDEX, "E", "fm"],
+        restart_point=first_branch_point, isw=-1,
+        pvls=equilibrium_and_orbit_diagnostics,
+        thl={auto.PERIOD_INDEX: 0.0},
+        parnames=PARNAMES, unames=UNAMES,
+    )
+
+
 def print_periodic_orbit_points(points):
     for point in points:
         if point.point_type.name == "REGULAR":
@@ -441,6 +481,10 @@ def main():
     print("\nBranch-switching onto the Vertical family V1 (ty='HB6')...")
     vertical_result = continue_vertical_family(seventh_uzr_point)
     print_periodic_orbit_points(vertical_result.branches[0].points)
+
+    print("\nBranch-switching onto the Halo family H1 (from L1's own first branch point)...")
+    halo_result = continue_halo_family(lagrange_result)
+    print_periodic_orbit_points(halo_result.branches[0].points)
 
 
 if __name__ == "__main__":
