@@ -1,9 +1,9 @@
 """Finding the libration points of the circular restricted three-body
 problem (CR3BP), branch-switching onto its own Lagrange, Vertical and
 Halo periodic-orbit families, then computing the Halo family's own
-unstable manifold and a heteroclinic connection along it - the first
-five stages of Auto-07p's own "r3b" demo, with bifpy's Auto Python API
-(bifpy.auto).
+unstable manifold, a heteroclinic connection along it, and the
+Vertical family's own unstable manifold - the first six stages of
+Auto-07p's own "r3b" demo, with bifpy's Auto Python API (bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -123,6 +123,14 @@ floating-point differences between bifpy's own build and the real
 installed package's own build compound into genuinely different final
 points along the same family - see the module's own "Staged plan"
 entry for stage 5, below, for how this was established.
+
+Stage 6's own `V1a` matches more comfortably: the restart point itself
+matches to 7-8 significant figures, degrading gradually to 2-3 by its
+own final point (`man.V1a.1` grows the period only from ~15 to ~17,
+far short of stage 5's own past-400 growth) - the same category of
+sensitivity, much milder. It also needed a genuine sign correction,
+not present in any earlier stage - see the module's own "Staged plan"
+entry for stage 6, below.
 
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
@@ -252,10 +260,62 @@ this is this session's own best understanding, subject to revision):
 
    `H1b`+`H1bX` (a different Halo orbit, one extra run), `H1c`
    (likewise, no extra run), `L1a`+`L1aX` (the Lagrange family's own
-   manifold), `V1a` and `V1b`+`V1bX` (the Vertical family's own
-   manifold, two different orbits) all follow this exact same overall
-   pattern (per the reference clone's own README) and are not yet
-   attempted.
+   manifold), and `V1b`+`V1bX` (the Vertical family's own second
+   orbit) all follow this exact same overall pattern (per the
+   reference clone's own README) and are not yet attempted.
+6. DONE (this file, stage 6): `V1a` (`compute_v1a_manifold_seed`,
+   `compute_v1a_manifold`) - the Vertical family's own unstable
+   manifold, chosen as the next stage specifically because it is
+   computationally cheap (`NTST=200` throughout, unlike stage 5's
+   `NTST=500`/`NMX=2000` multi-hour run) and needs no new bifpy code
+   or model functions at all - every one of stage 4's own
+   model/BCND/ICND/Floquet functions is fully generic across orbit
+   families already, so this stage is purely two new top-level
+   functions mirroring `compute_h1a_manifold_seed`/`compute_h1a_manifold`,
+   restarting from `V1`'s own 8th labelled point (`V1(8)`) instead of
+   `H1`'s 7th, with `UZR` targeting PAR(23) (the endpoint's own
+   z-coordinate) instead of PAR(21) (x) - the Vertical family's own
+   manifold naturally crosses z=0 repeatedly rather than sweeping x
+   monotonically, so this single scalar `UZR` target still produces
+   many labelled points, not one.
+
+   Surfaced one genuine, worth-documenting subtlety: a Floquet
+   eigenfunction's own overall sign is mathematically arbitrary (if
+   `v` solves the linearized system, so does `-v`), and for this
+   specific orbit `compute_floquet_eigenfunction` converges to the
+   *opposite* overall sign real Auto-07p's own continuation converges
+   to (it happened to agree for stage 4's Halo orbit, purely by
+   chance). Confirmed directly: feeding this stage's own computed
+   starting values into a real, minimal Auto-07p script with the real
+   demo's own literal `eps=-1e-5` (`c.man.V1a.0`) produced a
+   qualitatively different, far shorter-lived run (PAR(23) stalling
+   near zero rather than growing, never reaching the real `man.V1a.1`'s
+   own restart label); the identical values with the sign flipped
+   (`eps=+1e-5`) reproduced the real demo's own behavior exactly,
+   reaching that same label. `compute_v1a_manifold_seed` uses
+   `eps=+1e-5` for this reason, not the constants file's own literal
+   `-1e-5` - the flipped sign compensates for the opposite
+   eigenfunction convention, reproducing the same physical
+   perturbation direction real Auto-07p's own run takes.
+
+   Verified against real Auto-07p (again by feeding bifpy's own
+   computed values into a minimal real script - the reference
+   installation's own Python CLUI bug, the same one already documented
+   for stage 4, blocks `data.get` from running unmodified here too):
+   the restart point actually used for `man.V1a.1` matches to 7-8
+   significant figures, and `man.V1a.1`'s own restart continuation
+   matches to several significant figures immediately afterward,
+   gradually degrading to 2-3 by its own final point - the same mild
+   late-arclength floating-point sensitivity already documented for
+   stage 5's own heteroclinic search, but far less severe here (this
+   run's own period only grows from ~15 to ~17, not past 400). Also
+   worth noting for whoever cross-checks this stage again: bifpy's own
+   `restart()` continues raw label numbers from the restart point's
+   own label onward (here, 13, so this stage's own first restarted
+   point is bifpy's label 14) rather than relabelling from 1 the way
+   real Auto-07p's own `save(rl(...), ...)` does in its saved file -
+   an offset to account for when comparing labels directly, not a
+   defect in either implementation.
 
 Run this example with:
 
@@ -980,6 +1040,79 @@ def compute_h1a_heteroclinic_connection(seed_result):
     )
 
 
+def compute_v1a_manifold_seed(floquet_point):
+    """`man.V1a.0` - the real demo's own
+    `run(startman,e='man',c='man.V1a.0',sv='startV1a')`: the Vertical
+    family's own analogue of `compute_h1a_manifold_seed` above - same
+    model/BCND/ICND/`icu` order, reusing every one of that stage's own
+    functions unchanged, only `UZR` differs: a *single* target,
+    PAR(23)=0 (the endpoint's own z-coordinate, not x - the Vertical
+    family's own manifold naturally passes through z=0 repeatedly
+    rather than monotonically sweeping x), which real Auto-07p's own
+    UZR mechanism marks every time it is crossed (not just once), and
+    with no `UZSTOP` the run continues to `NMX` regardless - so this
+    single scalar target still produces many labelled points, not one.
+
+    Uses `eps=+1e-5`, not `c.man.V1a.0`'s own literal `eps=-1e-5` - a
+    Floquet eigenfunction's own overall sign is mathematically
+    arbitrary (if `v` solves the linearized system, so does `-v`), and
+    for this specific orbit `compute_floquet_eigenfunction` above
+    happens to converge to the opposite overall sign real Auto-07p's
+    own continuation converges to (confirmed empirically: feeding this
+    function's own computed values into a real, minimal Auto-07p
+    script with the demo's own literal `eps=-1e-5` produced a
+    qualitatively different, far shorter run - stalling with
+    PAR(23) pinned near zero rather than growing - while the same
+    values with `eps=+1e-5` reproduced the real demo's own expected
+    behavior exactly, reaching the same restart label `man.V1a.1`'s
+    own `IRS=13` expects). Flipping the sign compensates for the
+    opposite eigenfunction convention, reproducing the same physical
+    perturbation direction real Auto-07p's own run takes; this was
+    *not* needed for `compute_h1a_manifold_seed` above, where bifpy's
+    own sign happened to already agree.
+    """
+    perturbed_state, fixed_parameters = build_manifold_starting_data(floquet_point, eps=1e-5)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.1, dsmax=1.0, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=800, npr=800,
+    )
+    return auto.run(
+        manifold_orbit_equations, make_manifold_orbit_starting_point(perturbed_state, fixed_parameters), settings,
+        icu=[11, 12, 3, 21, 22, 23],
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+        uzr={23: 0.0},
+    )
+
+
+def compute_v1a_manifold(seed_result):
+    """`man.V1a.1` - the real demo's own `V1a=run(startV1a,c='man.V1a.1')`,
+    restarting from `compute_v1a_manifold_seed`'s own label 13 (matching
+    `c.man.V1a.1`'s own literal `IRS=13` directly - unlike `H1a.auto`,
+    `V1a.auto` restarts from a fixed label rather than searching for
+    the one closest to some target, so this reproduces that literal
+    label rather than re-deriving it). An ordinary restart (`isw=1`,
+    no `ty=`), with `icu` reconfigured (PAR(6)=`eps` and PAR(21)/PAR(22)
+    free, PAR(23) no longer free - the mirror image of `man.H1a.1`'s
+    own choice, since PAR(23) was this family's own fixed target
+    instead of PAR(21)) to build the actual V1a manifold piece.
+    """
+    seed_point = next(point for point in seed_result.branches[0].points if point.label == 13)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=-0.5, dsmax=0.5, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=500, npr=5,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 21, 22],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
 def print_periodic_orbit_points(points):
     for point in points:
         if point.point_type.name == "REGULAR":
@@ -1053,6 +1186,32 @@ def main():
           f"eps={het_final_point.all_parameters[5]:.6f}  T={het_final_point.all_parameters[10]:.6f}  "
           f"speed={het_final_point.all_parameters[11]:.6f}  E={het_final_point.all_parameters[2]:.6f}  "
           f"PAR(22)={het_final_point.all_parameters[21]:.6f}  PAR(23)={het_final_point.all_parameters[22]:.6f}")
+
+    vertical_labeled_points = [point for point in vertical_result.branches[0].points if point.point_type.name != "REGULAR"]
+    eighth_vertical_point = vertical_labeled_points[7]
+    print(f"\nThe 8th labeled point above (label {eighth_vertical_point.label}) is the real demo's own "
+          "V1(8) - the starting point for this orbit's own Floquet eigenfunction below.")
+
+    print("\nComputing the Vertical family's own critical Floquet eigenfunction...")
+    v_floquet_result = compute_floquet_eigenfunction(eighth_vertical_point)
+    v_floquet_point = v_floquet_result.branches[0].points[-1]
+    print(f"  reached rho={v_floquet_point.all_parameters[4]:.6f} "
+          f"(fm={v_floquet_point.all_parameters[3]:.6f}, lambda={v_floquet_point.all_parameters[0]:.6e})")
+
+    print("\nGrowing the Vertical family's own unstable manifold (man.V1a.0)...")
+    v1a_seed_result = compute_v1a_manifold_seed(v_floquet_point)
+    for point in v1a_seed_result.branches[0].points:
+        if point.point_type.name == "REGULAR":
+            continue
+        print(f"  {point.point_type.name:<21}  label={point.label:<3}  "
+              f"PAR(23)={point.all_parameters[22]:10.6f}")
+
+    print("\nContinuing the Vertical family's own unstable manifold itself (man.V1a.1)...")
+    v1a_result = compute_v1a_manifold(v1a_seed_result)
+    v1a_final_point = v1a_result.branches[0].points[-1]
+    print(f"  {v1a_final_point.point_type.name}  label={v1a_final_point.label}  "
+          f"eps={v1a_final_point.all_parameters[5]:.6f}  T={v1a_final_point.all_parameters[10]:.6f}  "
+          f"PAR(21)={v1a_final_point.all_parameters[20]:.6f}  PAR(22)={v1a_final_point.all_parameters[21]:.6f}")
 
 
 if __name__ == "__main__":
