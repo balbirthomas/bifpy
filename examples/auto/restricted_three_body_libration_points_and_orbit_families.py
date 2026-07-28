@@ -60,58 +60,37 @@ scripts before starting each stage, not assumed from this note alone -
 this is this session's own best understanding, subject to revision):
 
 1. DONE (this file, this stage): libration points (Run 1 above).
-2. BLOCKED, investigated at length this session, not solved:
-   the Lagrange family L1 and Vertical family V1 - both restart from
-   the *same* labelled equilibrium point (`r1('UZ7')`, the libration
-   point at mu=0.063), each a genuine Hopf-to-periodic-orbit branch
-   switch (`bifpy.auto.ISW_HOPF_TO_PERIODIC_ORBIT`), but this specific
+2. UNBLOCKED, not yet implemented in this file: the Lagrange family L1
+   and Vertical family V1 - both restart from the *same* labelled
+   equilibrium point (`r1('UZ7')`, the libration point at mu=0.063),
+   each a genuine Hopf-to-periodic-orbit branch switch
+   (`bifpy.auto.ISW_HOPF_TO_PERIODIC_ORBIT`), but this specific
    equilibrium is a genuine *simultaneous double-Hopf* point (two
    purely-imaginary eigenvalue pairs at once, periods ~2.469 and
    ~2.530 - exactly `ev1`/`ev2` above) - real Auto-07p needs to be told
    which of the two to branch-switch onto, via each run's own
-   constants file setting `LAB`/`TY` (`c.r3b.L1` uses `TY='HB5'`,
-   `c.r3b.V1` uses `TY='HB6', both restarting from the identical
-   point). Multiple attempts to reproduce this through bifpy.auto's
-   existing, documented restart() mechanism - overriding the restart
-   point's own PAR(11) (its stored "Hopf period estimate", see
-   bifpy.results.SolutionPoint.all_parameters's own docstring) with
-   either PAR(5) or PAR(6)'s own value before restarting, with and
-   without every other icu/settings combination this module's own
-   author could think of - all diverge within one or two points
-   (Auto-07p's own real ABNORMAL_TERMINATION), even though the
-   restart point's own state/tangent/parameter data was verified to
-   match the real installed Auto-07p's own computed values exactly at
-   the source point. A kept fort.9 from one such attempt shows a
-   revealing symptom: the very first computed point's own Floquet
-   multipliers span from 3.17e-4 to 3.15e3 (multipliers this far from
-   1 are not expected for a small-amplitude orbit freshly born from a
-   Hopf point) and its own computed tangent direction has a *zero*
-   period-component - consistent with a genuinely ill-conditioned
-   bordered-system linearization at this exact double-degenerate
-   point, not a simple wrong-value mistake. Reading Auto-07p's own
-   vendored `auto/src/periodic.f90` (`INITPS`/`STPNPS`) and
-   `auto/src/toolboxbv.f90` (`STPNBV1`) directly did not turn up
-   anywhere a restart point's own "HBn" sub-index would be read to
-   disambiguate between two simultaneous eigenmodes for this specific
-   (IPS_EQUILIBRIUM -> IPS_PERIODIC_ORBIT, ISW=1) transition, nor any
-   place bifpy's own restart() implementation inspects the restart
-   point's own recorded point_type at all (confirmed empirically too:
-   a real Auto-07p run *does* start from a flat, zero-amplitude
-   profile here, same as bifpy's own naive restart record, ruling out
-   "the real CLUI synthesizes a nontrivial starting mesh itself" as
-   the explanation) - the actual mechanism real Auto-07p's own
-   compiled binary uses to resolve this double-Hopf degeneracy
-   remains unidentified. This is squarely a "stop and report, don't
-   guess further" situation, not a mechanical porting gap - needs
-   either substantially more Fortran-source investigation (most
-   likely in `auto/src/equilibrium.f90`'s own Hopf-adjacent code,
-   not yet read this session) or a design discussion about whether
-   bifpy.auto needs a new mechanism entirely (a way to seed a restart
-   with a specific eigenvector, not just a scalar period estimate)
-   before this can proceed.
-3. BLOCKED BY (2): the Halo family H1 (`run(L1('BP1'), c='r3b.H1')`) -
-   an ordinary branch-point-to-periodic-orbit-locus switch from L1's
-   own first branch point, the same well-established technique
+   constants file setting `TY` (`c.r3b.L1` uses `TY='HB5'`, `c.r3b.V1`
+   uses `TY='HB6'`, both restarting from the identical point). A first
+   investigation this session could not reproduce this through
+   bifpy.auto's existing restart() mechanism at all (every attempt
+   diverged within one or two points) - traced afterwards to two
+   missing pieces working together, not one: `TY` is a real, if
+   obscure, documented Auto-07p AUTO-constant (the manual's own
+   `doc/auto.tex`, section `TY`, literally cites `r3b` as its own
+   worked example) that both declares a restart point's own type (from
+   a two-letter prefix, "HB", overriding whatever it was natively
+   labeled - here, a plain UZ point) *and* copies a chosen `PAR(*)`
+   value into the period slot (the trailing digit) - `bifpy.auto.restart`
+   now has a `ty=` argument for exactly this (see its own docstring),
+   verified directly against this same double-Hopf restart scenario:
+   `ty='HB5'`/`ty='HB6'` now reproduce the real installed Auto-07p's
+   own L1/V1 periods (~2.469/~2.530) digit for digit through bifpy.
+   Resuming this stage is now a matter of writing the L1/V1 runs
+   themselves with this argument, not further investigation.
+3. Needs (2) implemented first: the Halo family H1
+   (`run(L1('BP1'), c='r3b.H1')`) - an ordinary branch-point-to-
+   periodic-orbit-locus switch from L1's own first branch point, the
+   same well-established technique
    `enzyme_hopf_fold_locus_isola_continuation.py`/
    `plant_growth_branch_point_locus_continuation.py` already use for
    other problem types - not independently investigated yet, since it
