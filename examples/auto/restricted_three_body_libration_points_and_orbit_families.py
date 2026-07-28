@@ -1,9 +1,10 @@
 """Finding the libration points of the circular restricted three-body
 problem (CR3BP), branch-switching onto its own Lagrange, Vertical and
 Halo periodic-orbit families, then computing the Halo family's own
-unstable manifold, a heteroclinic connection along it, and the
-Vertical family's own unstable manifold - the first six stages of
-Auto-07p's own "r3b" demo, with bifpy's Auto Python API (bifpy.auto).
+unstable manifold, a heteroclinic connection along it, the Vertical
+family's own unstable manifold, and the Lagrange family's own unstable
+manifold - the first seven stages of Auto-07p's own "r3b" demo, with
+bifpy's Auto Python API (bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -131,6 +132,15 @@ far short of stage 5's own past-400 growth) - the same category of
 sensitivity, much milder. It also needed a genuine sign correction,
 not present in any earlier stage - see the module's own "Staged plan"
 entry for stage 6, below.
+
+Stage 7's own `L1a`/`L1aX` needed the same sign correction as stage 6
+but shows *no* late-arclength degradation at all - both match real
+Auto-07p to 7-9 significant figures throughout, including at
+`man.L1a.2`'s own final point 500 steps after its own restart. This
+orbit's own manifold is evidently far less numerically sensitive than
+either stage 5's heteroclinic search or stage 6's own Vertical-family
+manifold - see the module's own "Staged plan" entry for stage 7,
+below.
 
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
@@ -316,6 +326,46 @@ this is this session's own best understanding, subject to revision):
    real Auto-07p's own `save(rl(...), ...)` does in its saved file -
    an offset to account for when comparing labels directly, not a
    defect in either implementation.
+7. DONE (this file, stage 7): `L1a`+`L1aX`
+   (`compute_l1a_manifold_seed`, `compute_l1a_manifold`,
+   `compute_l1a_winding_orbit`) - the Lagrange family's own unstable
+   manifold, plus a further, longer-lived orbit on it. Reuses stage
+   4's own model/BCND/ICND unchanged, restarting from `L1`'s own 3rd
+   labelled point (`L1(3)`) instead of `H1(7)`/`V1(8)`. `man.L1a.0`'s
+   own `UZR` targets *two* endpoint coordinates at once (PAR(22)=0 and
+   PAR(21) in `[-0.25, 0.25]`, unlike either earlier stage's single
+   target) plus a genuine `UZSTOP` (PAR(21)=0.75) that ends the seed
+   run early. `man.L1a.1` (`compute_l1a_manifold`) restarts from the
+   seed's own label 8; `man.L1a.2`/`L1aX` (`compute_l1a_winding_orbit`,
+   the real demo's own "wind up a longer-lived orbit on the unstable
+   manifold") restarts from the *same* seed branch's own label 10
+   instead - not a restart of `compute_l1a_manifold`'s own result,
+   mirroring `man.H1a.2`'s own relationship to `man.H1a.0`/`man.H1a.1`
+   from stage 5.
+
+   The same Floquet-eigenfunction sign ambiguity documented for stage
+   6 above recurred here too, and was resolved the same way:
+   `compute_l1a_manifold_seed` uses `eps=+1e-5`, not the real demo's
+   own literal `eps=-1e-5` - confirmed empirically (feeding this
+   stage's own computed values into a real, minimal Auto-07p script,
+   the real demo's own sign hits its own `UZSTOP` after only 6
+   labelled points, never reaching either `man.L1a.1`'s own `IRS=8` or
+   `man.L1a.2`'s own `IRS=10`; the flipped sign reaches label 26,
+   comfortably covering both).
+
+   Verified the same way as stages 4-6 (feeding bifpy's own computed
+   values into a minimal real script): unlike stages 5 and 6, this
+   stage shows *no* meaningful late-arclength degradation at all -
+   `man.L1a.1` matches real Auto-07p to 7-9 significant figures at
+   both its own restart point and its own final point (53 steps
+   later), and `man.L1a.2` matches just as well at its own final point
+   (500 steps later: `eps`, `T`, `speed` and PAR(21) all to 7-9
+   significant figures, `E` to 11). This orbit's own manifold is
+   evidently far less numerically sensitive than either the Halo
+   family's heteroclinic search (stage 5) or the Vertical family's own
+   manifold (stage 6) - a genuine, useful data point about which parts
+   of this demo are fragile and which are not, not something to have
+   assumed either way in advance.
 
 Run this example with:
 
@@ -1113,6 +1163,95 @@ def compute_v1a_manifold(seed_result):
     )
 
 
+def compute_l1a_manifold_seed(floquet_point):
+    """`man.L1a.0` - the real demo's own
+    `run(startman,e='man',c='man.L1a.0',sv='startL1a')`: the Lagrange
+    family's own analogue of `compute_h1a_manifold_seed`/
+    `compute_v1a_manifold_seed` above - same model/BCND/ICND/`icu`
+    order, reusing every one of those stages' own functions unchanged.
+    `UZR` targets *two* endpoint coordinates at once here (PAR(22)=0
+    and PAR(21) in `[-0.25, 0.25]`, unlike H1a's single list-valued
+    PAR(21) or V1a's single scalar-valued PAR(23)) plus a genuine
+    `UZSTOP` (PAR(21)=0.75) that ends the run early, well before
+    `NMX`.
+
+    Uses `eps=+1e-5`, not `c.man.L1a.0`'s own literal `eps=-1e-5` -
+    the same Floquet-eigenfunction sign ambiguity already documented
+    for `compute_v1a_manifold_seed` above (confirmed the same way:
+    feeding this function's own computed values into a real, minimal
+    Auto-07p script with the demo's own literal `eps=-1e-5` hits the
+    real `UZSTOP` after only 6 labelled points, never reaching either
+    of `man.L1a.1`/`man.L1a.2`'s own restart labels 8/10; the sign
+    flipped reaches label 26 before `NMX`, comfortably covering both).
+    """
+    perturbed_state, fixed_parameters = build_manifold_starting_data(floquet_point, eps=1e-5)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.1, dsmax=1.0, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=700, npr=700,
+    )
+    return auto.run(
+        manifold_orbit_equations, make_manifold_orbit_starting_point(perturbed_state, fixed_parameters), settings,
+        icu=[11, 12, 3, 21, 22, 23],
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+        uzr={22: 0.0, 21: [-0.25, 0.25]}, uzstop={21: 0.75},
+    )
+
+
+def compute_l1a_manifold(seed_result):
+    """`man.L1a.1` - the real demo's own `L1a=run(startL1a,c='man.L1a.1')`,
+    restarting from `compute_l1a_manifold_seed`'s own label 8 (matching
+    `c.man.L1a.1`'s own literal `IRS=8`, the same "restart from a fixed
+    label" technique already established for `man.V1a.1` - not the
+    dynamic "closest to zero" search `man.H1a.1` alone uses). An
+    ordinary restart (`isw=1`, no `ty=`), with `icu` reconfigured
+    (PAR(6)=`eps` and PAR(21)/PAR(23) free, PAR(22) no longer free -
+    the one endpoint coordinate `compute_l1a_manifold_seed`'s own
+    `UZR` pinned to exactly 0) to build the actual L1a manifold piece.
+    """
+    seed_point = next(point for point in seed_result.branches[0].points if point.label == 8)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.05, dsmax=0.05, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=53, npr=1,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 21, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
+def compute_l1a_winding_orbit(seed_result):
+    """`man.L1a.2` (`L1aX.auto`'s own `L1a2 = run(startL1a,c='man.L1a.2')`)
+    - "winding up" a longer-lived orbit on the same unstable manifold:
+    restarts from `compute_l1a_manifold_seed`'s own label 10 (matching
+    `c.man.L1a.2`'s own literal `IRS=10` - a *different*, later label
+    of the *same* seed branch `compute_l1a_manifold` above restarts
+    from, not a restart of `compute_l1a_manifold`'s own result -
+    mirroring `man.H1a.2`'s own relationship to `man.H1a.0`/`man.H1a.1`
+    exactly). Identical model/BCND/ICND/`icu`/`thl` to
+    `compute_l1a_manifold` above, run further (`NMX=500`, `NPR=5`
+    instead of `NMX=53`, `NPR=1`).
+    """
+    seed_point = next(point for point in seed_result.branches[0].points if point.label == 10)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.05, dsmax=0.05, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=500, npr=5,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 21, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
 def print_periodic_orbit_points(points):
     for point in points:
         if point.point_type.name == "REGULAR":
@@ -1212,6 +1351,39 @@ def main():
     print(f"  {v1a_final_point.point_type.name}  label={v1a_final_point.label}  "
           f"eps={v1a_final_point.all_parameters[5]:.6f}  T={v1a_final_point.all_parameters[10]:.6f}  "
           f"PAR(21)={v1a_final_point.all_parameters[20]:.6f}  PAR(22)={v1a_final_point.all_parameters[21]:.6f}")
+
+    lagrange_labeled_points = [point for point in lagrange_result.branches[0].points if point.point_type.name != "REGULAR"]
+    third_lagrange_point = lagrange_labeled_points[2]
+    print(f"\nThe 3rd labeled point above (label {third_lagrange_point.label}) is the real demo's own "
+          "L1(3) - the starting point for this orbit's own Floquet eigenfunction below.")
+
+    print("\nComputing the Lagrange family's own critical Floquet eigenfunction...")
+    l_floquet_result = compute_floquet_eigenfunction(third_lagrange_point)
+    l_floquet_point = l_floquet_result.branches[0].points[-1]
+    print(f"  reached rho={l_floquet_point.all_parameters[4]:.6f} "
+          f"(fm={l_floquet_point.all_parameters[3]:.6f}, lambda={l_floquet_point.all_parameters[0]:.6e})")
+
+    print("\nGrowing the Lagrange family's own unstable manifold (man.L1a.0)...")
+    l1a_seed_result = compute_l1a_manifold_seed(l_floquet_point)
+    for point in l1a_seed_result.branches[0].points:
+        if point.point_type.name == "REGULAR":
+            continue
+        print(f"  {point.point_type.name:<21}  label={point.label:<3}  "
+              f"PAR(21)={point.all_parameters[20]:10.6f}  PAR(22)={point.all_parameters[21]:10.6f}")
+
+    print("\nContinuing the Lagrange family's own unstable manifold itself (man.L1a.1)...")
+    l1a_result = compute_l1a_manifold(l1a_seed_result)
+    l1a_final_point = l1a_result.branches[0].points[-1]
+    print(f"  {l1a_final_point.point_type.name}  label={l1a_final_point.label}  "
+          f"eps={l1a_final_point.all_parameters[5]:.6f}  T={l1a_final_point.all_parameters[10]:.6f}  "
+          f"PAR(21)={l1a_final_point.all_parameters[20]:.6f}")
+
+    print("\nWinding up a longer-lived orbit on the manifold (man.L1a.2)...")
+    l1a2_result = compute_l1a_winding_orbit(l1a_seed_result)
+    l1a2_final_point = l1a2_result.branches[0].points[-1]
+    print(f"  {l1a2_final_point.point_type.name}  label={l1a2_final_point.label}  "
+          f"eps={l1a2_final_point.all_parameters[5]:.6f}  T={l1a2_final_point.all_parameters[10]:.6f}  "
+          f"PAR(21)={l1a2_final_point.all_parameters[20]:.6f}")
 
 
 if __name__ == "__main__":
