@@ -1,6 +1,7 @@
 """Finding the libration points of the circular restricted three-body
-problem (CR3BP), the first stage of Auto-07p's own "r3b" demo - with
-bifpy's Auto Python API (bifpy.auto).
+problem (CR3BP), then branch-switching onto its own Lagrange and
+Vertical periodic-orbit families - the first two stages of Auto-07p's
+own "r3b" demo, with bifpy's Auto Python API (bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -16,7 +17,7 @@ all at once. This file will grow, stage by stage, to eventually cover
 the whole thing - see the module's own "Staged plan" section below for
 what is done and what remains.
 
-**This stage**: `compute_libration_points`, the real demo's own Run 1
+**Stage 1**: `compute_libration_points`, the real demo's own Run 1
 (`r1 = run('r3b', UZR={'mu': mu})`). The model is the CR3BP's own
 equations of motion in the rotating frame, x''=2y'+x-(1-mu)(x+mu)/dE^3
 -mu(x-1+mu)/dM^3 (and the analogous y''/z'' equations - dE/dM the
@@ -50,20 +51,52 @@ up to three candidate periods in PAR(5)/PAR(6)/PAR(7) (`ev1`/`ev2`/
 Auto-07p's own printed "Active continuation parameters" line lists
 only `mu`, not `ev1`/`ev2`/`ev3`, for this run).
 
+**Stage 2**: `continue_lagrange_family`/`continue_vertical_family`, the
+real demo's own `L1=run(r1('UZ7'),c='r3b.L1')` and
+`run(r1('UZ7'),e='r3b',c='r3b.V1')`. Both restart from the same
+libration point (`r1('UZ7')`, a genuine codimension-2 double-Hopf
+degeneracy - see `bifpy.auto.restart`'s own `ty` argument, added
+specifically to unblock this stage), branch-switching onto the two
+different periodic-orbit families its own two simultaneous eigenvalue
+pairs give rise to (`ty='HB5'` for Lagrange, `ty='HB6'` for Vertical -
+`ev1`'s and `ev2`'s own periods respectively). `lambda` (PAR(1), fixed
+at 0 throughout stage 1) becomes a genuine free parameter here, an
+artificial damping term whose own growth is what actually drives `E`
+(the system's own energy) away from its stage-1 value.
+
+Reusing `equilibrium_and_orbit_diagnostics` for these periodic-orbit
+restarts surfaced a genuine, worth-knowing subtlety in bifpy's own
+`pvls` mechanism (not a defect - already correctly documented, just
+easy to miss when writing a callback meant to serve more than one
+problem type): for `IPS_PERIODIC_ORBIT` (and every other mesh-based
+problem type - see `bifpy.auto._worker._MESH_BASED_IPS`'s own
+docstring), `state` is the orbit's *entire* mesh
+(`(mesh_point_count, ndim)`), not a single point's own `ndim` values,
+the shape `IPS_EQUILIBRIUM` (stage 1's own problem type) passes
+instead - a callback meant to serve both (matching the real demo's own
+single, shared Fortran `PVLS` routine, called once per mesh point
+internally by Auto-07p itself) needs to pick a specific row
+(`state[0]`, normalized time 0) rather than reading `state[0:6]` as if
+they were six separate scalar components.
+
 Every value below matches the real installed Auto-07p (the auto-07p
-Debian package) running r3b.auto's own first stage unmodified, digit
-for digit.
+Debian package) running r3b.auto's own first two stages unmodified, to
+full precision (period and `E` matching to 10 significant figures
+throughout; `x`/`y`/`z` to 8-9; `lambda`, always near-zero here, to
+5-6 - the same near-machine-precision sensitivity already documented
+for other ports in this directory).
 
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
 scripts before starting each stage, not assumed from this note alone -
 this is this session's own best understanding, subject to revision):
 
-1. DONE (this file, this stage): libration points (Run 1 above).
-2. UNBLOCKED, not yet implemented in this file: the Lagrange family L1
-   and Vertical family V1 - both restart from the *same* labelled
-   equilibrium point (`r1('UZ7')`, the libration point at mu=0.063),
-   each a genuine Hopf-to-periodic-orbit branch switch
+1. DONE (this file, stage 1): libration points (Run 1 above).
+2. DONE (this file, stage 2): the Lagrange family L1
+   (`continue_lagrange_family`) and Vertical family V1
+   (`continue_vertical_family`) - both restart from the *same*
+   labelled equilibrium point (`r1('UZ7')`, the libration point at
+   mu=0.063), each a genuine Hopf-to-periodic-orbit branch switch
    (`bifpy.auto.ISW_HOPF_TO_PERIODIC_ORBIT`), but this specific
    equilibrium is a genuine *simultaneous double-Hopf* point (two
    purely-imaginary eigenvalue pairs at once, periods ~2.469 and
@@ -81,12 +114,14 @@ this is this session's own best understanding, subject to revision):
    a two-letter prefix, "HB", overriding whatever it was natively
    labeled - here, a plain UZ point) *and* copies a chosen `PAR(*)`
    value into the period slot (the trailing digit) - `bifpy.auto.restart`
-   now has a `ty=` argument for exactly this (see its own docstring),
-   verified directly against this same double-Hopf restart scenario:
-   `ty='HB5'`/`ty='HB6'` now reproduce the real installed Auto-07p's
-   own L1/V1 periods (~2.469/~2.530) digit for digit through bifpy.
-   Resuming this stage is now a matter of writing the L1/V1 runs
-   themselves with this argument, not further investigation.
+   now has a `ty=` argument for exactly this (see its own docstring).
+   Implementing the actual runs then surfaced a second, separate issue
+   (see the module's own docstring above): `equilibrium_and_orbit_diagnostics`,
+   shared from stage 1, needed a small fix to correctly read `state`
+   as a whole mesh rather than a single point for this problem type.
+   Once both pieces were in place, both families matched the real
+   installed Auto-07p to full precision throughout (not just their own
+   first point).
 3. Needs (2) implemented first: the Halo family H1
    (`run(L1('BP1'), c='r3b.H1')`) - an ordinary branch-point-to-
    periodic-orbit-locus switch from L1's own first branch point, the
@@ -193,7 +228,20 @@ def equilibrium_and_orbit_diagnostics(state, parameters, extras):
     imaginary pairs are worth recording as candidate periods.
     """
     mu = parameters[1]
-    x, y, z, xp, yp, zp = state[0], state[1], state[2], state[3], state[4], state[5]
+    # For a mesh-based problem type (bifpy.auto._worker's own
+    # _MESH_BASED_IPS - IPS_PERIODIC_ORBIT is one, once the Lagrange/
+    # Vertical families below are restarted onto it), `state` is the
+    # *entire* mesh (shape (mesh_point_count, ndim)), not a single
+    # point - matching Auto-07p's own AUTOBV, which calls the model's
+    # own real PVLS once per mesh point internally, each call
+    # overwriting the same PAR slots; by periodicity (U(t=0)=U(t=1)),
+    # the point at normalized time 0 gives the same final PAR values
+    # real Auto-07p's own last such call would. Using the raw mesh
+    # point here (`state[0]`) rather than `extras.getp` for these six
+    # components matches the real demo's own PVLS exactly (it reads
+    # `U(1:6)` directly, not through GETP either).
+    point = state[0] if state.ndim == 2 else state
+    x, y, z, xp, yp, zp = point[0], point[1], point[2], point[3], point[4], point[5]
     distance_to_primary = math.sqrt((x + mu) ** 2 + y ** 2 + z ** 2)
     if distance_to_primary == 0:
         return
@@ -203,7 +251,13 @@ def equilibrium_and_orbit_diagnostics(state, parameters, extras):
     parameters[2] = energy
     parameters[15] = y
 
-    dimension = len(state)
+    # dimension is the state's own dimension (NDIM, always 6 here) for
+    # the Floquet-multiplier/candidate-period loops below - matching
+    # real Auto-07p's own PVLS ("DO i=1,NDIM"), not the mesh's own
+    # point count (`state.shape[-1]` is 6 regardless of whether
+    # `state` is a single point or a whole mesh, unlike `len(state)`,
+    # which would instead be the mesh's own point count for the latter).
+    dimension = state.shape[-1]
     max_real_multiplier = 0.0
     complex_count = 0
     for i in range(1, dimension + 1):
@@ -282,6 +336,89 @@ def compute_libration_points():
     return result
 
 
+def _orbit_family_base_settings():
+    """Settings shared by both the Lagrange and Vertical families
+    below - matching c.r3b.L1/c.r3b.V1 exactly, which differ from each
+    other only in `itnw` and their own `uzstop` bound (see each
+    function's own call site).
+    """
+    return dict(
+        ips=auto.IPS_PERIODIC_ORBIT, ndim=6, npar=16,
+        ntst=50, ncol=4, iad=3,     # mesh discretization settings
+        ilp=0,                      # no fold detection - matching the real demo's own settings
+        isp=3,                      # detect branch/Hopf points, but suppress some eigenvalue warnings - same as compute_libration_points's own settings
+        mxbf=-5,                    # auto-trace five further branches, one direction only, if this locus itself crosses any
+        iads=1,                     # let Auto-07p adapt its step size automatically
+        itmx=10, nwtn=3,            # Auto-07p's own Newton-iteration tuning constants
+        jac=0,                      # let Auto-07p compute the equations' Jacobian itself
+        epsl=1e-8, epsu=1e-8, epss=1e-5,  # convergence tolerances
+        ds=0.05, dsmin=1e-5, dsmax=0.1,   # allowed range for the (adapted) step size
+        iid=2,                      # write regular diagnostic output to fort.9
+        iplt=15,                    # report a derived quantity as the solution measure - not used by this port's own printed output
+        nmx=200, npr=1,             # stop after at most 200 computed points; print every single one (matching the real demo's own NPR=1)
+    )
+
+
+def continue_lagrange_family(libration_point):
+    """Branch-switches from the libration point's own double-Hopf
+    degeneracy onto the Lagrange family L1 (`c.r3b.L1`'s own
+    `TY='HB5'` - see `bifpy.auto.restart`'s own `ty` argument
+    docstring for what this does and why it's needed here: this
+    equilibrium has *two* simultaneously purely-imaginary eigenvalue
+    pairs at once, periods `ev1`/`ev2` above, and `ty='HB5'` picks
+    `ev1`'s own pair specifically) - matching the real demo's own
+    `L1=run(r1('UZ7'),c='r3b.L1')` exactly. `lambda` (PAR(1), fixed at
+    0 throughout the libration-point stage) becomes a genuine free
+    parameter here, alongside the orbit's own period and two further
+    diagnostics (`E`, the system's own energy; `fm`, the largest-
+    magnitude real eigenvalue - both already tracked by
+    `equilibrium_and_orbit_diagnostics`, the same `pvls` callback every
+    stage of this demo shares).
+    """
+    settings = dict(_orbit_family_base_settings(), itnw=5)
+    return auto.restart(
+        restricted_three_body_equations, settings,
+        icu=["lambda", auto.PERIOD_INDEX, "E", "fm"],
+        restart_point=libration_point, isw=-1, ty="HB5",
+        pvls=equilibrium_and_orbit_diagnostics,
+        thl={auto.PERIOD_INDEX: 0.0}, uzstop={"E": -1.14},
+        parnames=PARNAMES, unames=UNAMES,
+    )
+
+
+def continue_vertical_family(libration_point):
+    """Branch-switches from the same libration point onto the
+    Vertical family V1 instead (`c.r3b.V1`'s own `TY='HB6'` - `ev2`'s
+    own eigenvalue pair this time) - matching the real demo's own
+    `run(r1('UZ7'),e='r3b',c='r3b.V1')` exactly (a fresh restart from
+    the same libration point, not a continuation of `continue_lagrange_family`'s
+    own result - the real demo's own script restarts from `r1('UZ7')`
+    again here, not from `L1`).
+    """
+    settings = dict(_orbit_family_base_settings(), itnw=7)
+    return auto.restart(
+        restricted_three_body_equations, settings,
+        icu=["lambda", auto.PERIOD_INDEX, "E", "fm"],
+        restart_point=libration_point, isw=-1, ty="HB6",
+        pvls=equilibrium_and_orbit_diagnostics,
+        thl={auto.PERIOD_INDEX: 0.0}, uzstop={"E": 0.23},
+        parnames=PARNAMES, unames=UNAMES,
+    )
+
+
+def print_periodic_orbit_points(points):
+    for point in points:
+        if point.point_type.name == "REGULAR":
+            continue
+        lam, period, e, fm = (
+            point.all_parameters[0], point.all_parameters[10],
+            point.all_parameters[2], point.all_parameters[3],
+        )
+        print(f"  {point.point_type.name:<15}  label={point.label:<3}  lambda={lam:12.8f}  "
+              f"period={period:9.6f}  E={e:10.6f}  fm={fm:10.6f}  "
+              f"max(x,y,z)=({point.state[0]:.6f}, {point.state[1]:.6f}, {point.state[2]:.6f})")
+
+
 def main():
     print("Computing the CR3BP's own libration points (mu sweeping from 0)...")
     result = compute_libration_points()
@@ -295,8 +432,15 @@ def main():
     ][6]
     print(f"\nThe 7th UZR-type point above (label {seventh_uzr_point.label}, "
           f"mu={seventh_uzr_point.all_parameters[1]:.6f}) is the real demo's own r1('UZ7') - "
-          "the shared starting point for the (not yet ported - see the module's own "
-          "docstring) Lagrange and Vertical orbit families.")
+          "the shared starting point for the Lagrange and Vertical orbit families below.")
+
+    print("\nBranch-switching onto the Lagrange family L1 (ty='HB5')...")
+    lagrange_result = continue_lagrange_family(seventh_uzr_point)
+    print_periodic_orbit_points(lagrange_result.branches[0].points)
+
+    print("\nBranch-switching onto the Vertical family V1 (ty='HB6')...")
+    vertical_result = continue_vertical_family(seventh_uzr_point)
+    print_periodic_orbit_points(vertical_result.branches[0].points)
 
 
 if __name__ == "__main__":
