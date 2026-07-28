@@ -93,7 +93,7 @@ module bifpy_capi
   ! Auto-07p - already updating the same memory GETP reads, with no
   ! separate re-synchronization step needed anywhere, at any point
   ! during the run.
-  use support, only: ap => av, autostop, nameidx
+  use support, only: ap => av, autostop, nameidx, lbtype
 
   implicit none
   private
@@ -378,7 +378,7 @@ contains
   ! Fails via Auto-07p's own AUTOSTOP() (see bifpy_run's docstring for
   ! what that means for bifpy's subprocess-per-run design) if no
   ! record for label irs is found in fort.3.
-  subroutine bifpy_restart(settings, icu_text, irs, isw, uzr_count, uzr_indices_text, uzr_values, &
+  subroutine bifpy_restart(settings, icu_text, irs, isw, has_ty, ty_text, uzr_count, uzr_indices_text, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, irev_count, irev_values, &
        thl_count, thl_indices_text, thl_values, thu_count, thu_indices_text, thu_values, &
        stop_count, stop_indices, stop_values, &
@@ -389,6 +389,8 @@ contains
     character(c_char), intent(in) :: icu_text(13, settings%nicu)
     integer(c_int), intent(in), value :: irs
     integer(c_int), intent(in), value :: isw
+    integer(c_int), intent(in), value :: has_ty
+    character(c_char), intent(in) :: ty_text(13)
     integer(c_int), intent(in), value :: uzr_count
     character(c_char), intent(in) :: uzr_indices_text(13, uzr_count)
     real(c_double), intent(in) :: uzr_values(uzr_count)
@@ -428,6 +430,7 @@ contains
     call populate_ac_unames(unames_count, unames_indices, unames_text)
     icu = resolve_icu(icu_text, settings%nicu)
     call populate_ac_icu(settings%nicu, icu_text)
+    call populate_ac_ty(has_ty, ty_text)
     call populate_ac_uzr(uzr_count, uzr_indices_text, uzr_values)
     call populate_ac_thl(thl_count, thl_indices_text, thl_values)
     call populate_ac_thu(thu_count, thu_indices_text, thu_values)
@@ -1093,12 +1096,53 @@ contains
     end do
   end subroutine populate_ac_stop
 
+  ! Populates AUTO_CONSTANTS::TY - the manual's own "TY" AUTO-constant
+  ! (doc/auto.tex, section TY): "modifies the type from the restart
+  ! solution". This alone only makes the raw string available to two
+  ! separate downstream consumers, both needed together for a restart
+  ! whose own native point type is not already Hopf (the r3b demo's
+  ! own scenario - see init1's own docstring for the other half):
+  !
+  !   - init1 (this module) reads TY's own two-letter prefix ("HB") to
+  !     override AP%ITP itself, mirroring upstream's own INIT1
+  !     (src/main.f90) - "declaring a regular point to be a Hopf
+  !     bifurcation point", the manual's own words.
+  !   - auto/src/equilibrium.f90's FFHBX
+  !     ("IF(LEN_TRIM(TY)>2) THEN; READ(TY(3:),'(I5)')I; PAR(11)=PAR(I)")
+  !     reads TY's own optional trailing digits as a literal PAR(*)
+  !     index, copying that PAR's own value into PAR(11) (the period
+  !     slot) before Auto-07p's own Hopf-to-periodic-orbit branch
+  !     switch builds its own starting guess - letting a caller pick
+  !     which of several simultaneously near-zero eigenvalue pairs at
+  !     one restart point to use (the manual's own worked example is
+  !     exactly this: a genuine codimension-2 double-Hopf point in the
+  !     r3b demo, whose own PVLS precomputes each candidate period
+  !     into its own PAR slot).
+  !
+  ! has_ty is 0 when the caller supplied no ty at all - AUTO_CONSTANTS::TY
+  ! is left at init_constants_module's own blank reset in that case
+  ! (already the correct "no override" default for both consumers
+  ! above), rather than risking a ctypes buffer whose own padding
+  ! bytes are not guaranteed blank when unused.
+  subroutine populate_ac_ty(has_ty, ty_text)
+    integer(c_int), intent(in) :: has_ty
+    character(c_char), intent(in) :: ty_text(13)
+
+    if (has_ty /= 0) then
+       ty = char13(ty_text)
+    end if
+  end subroutine populate_ac_ty
+
   ! Allocates and initializes the AUTO_CONSTANTS module state that
   ! Auto-07p's internals expect to already be set up, mirroring what
   ! Auto-07p's own front end (PROGRAM AUTO's internal INIT subroutine)
-  ! does when reading a fresh (non-restart) constants file. bifpy does
-  ! not use any of Auto-07p's named-parameter or restart-file features
-  ! yet, so everything here is set to "none of these are in use".
+  ! does when reading a fresh (non-restart) constants file. Everything
+  ! here is set to "none of these are in use" by default - ty's own
+  ! blank reset is the one exception a caller can then turn back on,
+  ! via populate_ac_ty, called separately for bifpy_restart only (see
+  ! that subroutine's own docstring); bifpy does not use any of
+  ! Auto-07p's own restart-file features (efile/sfile/svfile/datfile)
+  ! at all.
   subroutine init_constants_module
     if (allocated(ac_icu)) deallocate(ac_icu)
     if (allocated(ivuzr)) deallocate(ivuzr)
@@ -1183,6 +1227,7 @@ contains
     double precision, parameter :: hmach = 1.0d-7
     type(autoparameters), intent(inout) :: ap
     double precision :: ds, dsmin, fc
+    integer :: i
 
     ds = ap%ds
     dsmin = ap%dsmin
@@ -1195,6 +1240,36 @@ contains
     ap%dsmax = fc * ap%dsmax
     ap%npari = 0
     if (.not. allocated(ivthl)) allocate(ivthl(0))
+
+    ! Translate TY constant to typecode in AP%ITP - mirrors upstream's
+    ! own INIT1 (src/main.f90) exactly. This is the other half of the
+    ! manual's own "TY" AUTO-constant (see populate_ac_ty's own
+    ! docstring for the rest): TY='HB' (or 'HB<n>') declares the
+    ! restart point to *be* a Hopf-bifurcation-type point regardless
+    ! of what it was natively labeled as (for example, a plain UZ
+    ! point that also happens to sit exactly on a Hopf crossing - the
+    ! r3b demo's own restart scenario). Without this, FINDLB's own
+    ! "IF(AP%ITP==0)AP%ITP=ITP" (auto/src/io.f90) would leave AP%ITP at
+    ! the point's own native type instead, and FFHBX's own
+    ! "IF(AP%ITP==3)" gate (equilibrium.f90) would never even run -
+    ! this must happen before FINDLB, not after, so that FINDLB's own
+    ! zero-check sees AP%ITP already set and leaves it alone.
+    if (len_trim(ty) >= 2) then
+       do i = -9, 9
+          if (lbtype(i) == ty(1:2)) then
+             ap%itp = i
+             exit
+          end if
+       end do
+       if (ty(1:2) == 'GH') ap%itp = -32
+       if (.not. (ap%ips <= 1 .or. ap%ips == 5 .or. ap%ips == 11)) then
+          if (ap%itp == 1) then
+             ap%itp = 6
+          else if (ap%itp == 2) then
+             ap%itp = 5
+          end if
+       end if
+    end if
   end subroutine init1
 
 end module bifpy_capi

@@ -1177,7 +1177,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
             uzr=None, ifixed=None, ipsi=None, irev=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-            thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None):
+            thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None, ty=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -1234,6 +1234,10 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     stop follows the same convention as run()'s own.
 
+    ty, when given, is Auto-07p's own real "TY" AUTO-constant string
+    (e.g. "HB5") - see bifpy.auto._process.restart's own docstring for
+    what it does and when it matters.
+
     Raises RuntimeError if libbifpy.so itself reports that it could
     not perform the run for a reason other than Auto-07p's own
     AUTOSTOP error path (in practice, this should not happen, since
@@ -1283,6 +1287,8 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     # nicu is never taken from settings - see run's own identical comment.
     c_settings = _capi.BifpySettings(**settings, nicu=len(icu))
     c_icu_text = _pack_text_entries(icu)
+    has_ty = ty is not None
+    c_ty_text = _pack_text_entries([ty] if has_ty else [])
     uzr_count, c_uzr_indices_text, c_uzr_values = _flatten_uzr(uzr, uzstop)
     ifixed_count, c_ifixed_values = _flatten_int_list(ifixed)
     ipsi_count, c_ipsi_values = _flatten_int_list(ipsi)
@@ -1295,6 +1301,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     lib.bifpy_restart(
         ctypes.byref(c_settings), c_icu_text,
         ctypes.c_int(irs), ctypes.c_int(isw),
+        ctypes.c_int(int(has_ty)), c_ty_text,
         ctypes.c_int(uzr_count), c_uzr_indices_text, c_uzr_values,
         ctypes.c_int(ifixed_count), c_ifixed_values,
         ctypes.c_int(ipsi_count), c_ipsi_values,

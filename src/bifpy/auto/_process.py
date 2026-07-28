@@ -915,7 +915,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
             stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
             ifixed=None, ipsi=None, irev=None, source_ips=None, keep_output=False,
             jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-            uzstop=None, stop=None, parnames=None, unames=None):
+            uzstop=None, stop=None, parnames=None, unames=None, ty=None):
     """Restarts an Auto-07p continuation from a point a previous
     run (or restart) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -1117,6 +1117,35 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
 
     stop follows the same convention as run's own - see its docstring.
 
+    ty, when given, is Auto-07p's own real "TY" AUTO-constant (manual,
+    section "TY": "This constant modifies the type from the restart
+    solution"), passed through verbatim as a plain string (e.g.
+    "HB5") - not resolved against parnames the way icu/uzr/uzstop/thl/
+    thu accept a name in place of a raw index, since real Auto-07p
+    itself only ever reads a literal PAR(*) index out of this string
+    (a Fortran formatted integer read, auto/src/equilibrium.f90's
+    FFHBX: "READ(TY(3:),'(I5)')I; PAR(11)=PAR(I)"), never a name
+    lookup - inventing name resolution here would be a bifpy-only
+    convenience real Auto-07p cannot actually do, not matching it.
+    The one case bifpy has driven end-to-end (and the manual's own
+    worked example, the r3b demo): restarting into
+    bifpy.auto.ISW_HOPF_TO_PERIODIC_ORBIT from an equilibrium that
+    has *more than one* simultaneously purely-imaginary eigenvalue
+    pair (a genuine codimension-2 double-Hopf point) is otherwise
+    ambiguous - Auto-07p picks one pair by its own internal default
+    with no way to ask for the other. ty="HB<n>" resolves this by
+    copying PAR(n)'s own value (typically a period a model's own pvls
+    callback has already precomputed for each candidate pair, mirroring
+    r3b's own PVLS) into the period slot (bifpy.auto.PERIOD_INDEX)
+    before the branch-switch builds its own starting guess, letting a
+    caller pick which pair to use. Auto-07p's manual also documents a
+    plain, digit-free form (ty="HB", ty="BP", ...: "declaring a regular
+    point to be" that type) - bifpy has not itself exercised this form
+    end-to-end, so no claim is made about it here either way. Left as
+    None (Auto-07p's own real default - equivalent to never mentioning
+    TY in a c.* file at all) has no effect on any restart that is not
+    itself this specific double-Hopf-disambiguation scenario.
+
     keep_output follows the same convention as run's own
     - see its docstring.
 
@@ -1197,7 +1226,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
         args=(
             func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
             ifixed, ipsi, irev, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames, ty,
         ),
     )
     _run_process(process, output_dir)
@@ -1317,7 +1346,7 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
                                 ifixed, ipsi, irev, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
-                                thl, thu, uzstop, stop, parnames, unames):
+                                thl, thu, uzstop, stop, parnames, unames, ty):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy.auto._worker.restart instead of bifpy.auto._worker.run.
     sys.stdout.flush()
@@ -1330,5 +1359,5 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
             func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
             uzr=uzr, ifixed=ifixed, ipsi=ipsi, irev=irev,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
-            thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames,
+            thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames, ty=ty,
         )

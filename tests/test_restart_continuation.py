@@ -454,6 +454,118 @@ def test_restart_switches_from_hopf_point_to_periodic_orbits():
                 assert math.isclose(x ** 2 + y ** 2, p, abs_tol=1e-3)
 
 
+_DOUBLE_HOPF_OMEGA1, _DOUBLE_HOPF_OMEGA2 = 2.0, 3.0
+
+
+def _double_hopf_normal_form_func(state, parameters):
+    """Two decoupled copies of _hopf_normal_form_func's own normal
+    form, at two different (fixed) angular frequencies - both cross
+    the imaginary axis at the exact same parameter value p=0, a
+    genuine codimension-2 double-Hopf point, needed to test
+    bifpy.auto.restart's own ty= argument (see
+    test_restart_switches_from_hopf_point_to_periodic_orbits_ty_picks_which_hopf_pair
+    below).
+    """
+    x1, y1, x2, y2 = state
+    p = parameters[0]
+    return [
+        p * x1 - _DOUBLE_HOPF_OMEGA1 * y1 - x1 * (x1 ** 2 + y1 ** 2),
+        _DOUBLE_HOPF_OMEGA1 * x1 + p * y1 - y1 * (x1 ** 2 + y1 ** 2),
+        p * x2 - _DOUBLE_HOPF_OMEGA2 * y2 - x2 * (x2 ** 2 + y2 ** 2),
+        _DOUBLE_HOPF_OMEGA2 * x2 + p * y2 - y2 * (x2 ** 2 + y2 ** 2),
+    ]
+
+
+def _double_hopf_normal_form_stpnt(state, parameters, normalized_time):
+    state[0] = state[1] = state[2] = state[3] = 0.0
+    parameters[0] = -1.0
+
+
+def _double_hopf_normal_form_pvls(state, parameters, extras):
+    """Precomputes each candidate pair's own period into its own PAR
+    slot - PAR(4) for the omega1 pair, PAR(5) for omega2 - exactly the
+    role the r3b demo's own PVLS plays for bifpy.auto.restart's ty=
+    argument (see that argument's own docstring): both frequencies are
+    fixed constants here (not state-dependent, unlike r3b's own
+    genuine eigenvalue computation), so this is honest to write
+    unconditionally rather than actually recomputing an eigenvalue.
+    """
+    parameters[3] = 2 * math.pi / _DOUBLE_HOPF_OMEGA1
+    parameters[4] = 2 * math.pi / _DOUBLE_HOPF_OMEGA2
+
+
+def _double_hopf_normal_form_equilibrium_settings():
+    return dict(
+        ips=auto.IPS_EQUILIBRIUM,
+        ndim=4, npar=5, nmx=50,
+        ntst=20, ncol=4, iad=3,
+        ilp=1, isp=2, mxbf=10, iads=1, itmx=9, itnw=5, nwtn=3, jac=0,
+        ds=0.1, dsmin=0.001, dsmax=0.3,
+        rl0=-1.0, rl1=1.0, a0=-1e300, a1=1e300,
+        epsl=1e-7, epsu=1e-7, epss=1e-5,
+    )
+
+
+def test_restart_switches_from_hopf_point_to_periodic_orbits_ty_picks_which_hopf_pair():
+    equilibrium_settings = _double_hopf_normal_form_equilibrium_settings()
+    equilibrium_result = auto.run(
+        _double_hopf_normal_form_func, _double_hopf_normal_form_stpnt, equilibrium_settings,
+        icu=[1], pvls=_double_hopf_normal_form_pvls,
+    )
+
+    hopf = next(
+        point
+        for branch in equilibrium_result.branches
+        for point in branch.points
+        if point.point_type == auto.PointType.HOPF_BIFURCATION
+    )
+    assert math.isclose(hopf.parameters[0], 0.0, abs_tol=1e-6)
+    period_omega1 = 2 * math.pi / _DOUBLE_HOPF_OMEGA1
+    period_omega2 = 2 * math.pi / _DOUBLE_HOPF_OMEGA2
+    assert math.isclose(hopf.all_parameters[3], period_omega1, rel_tol=1e-9)
+    assert math.isclose(hopf.all_parameters[4], period_omega2, rel_tol=1e-9)
+
+    periodic_orbit_settings = dict(equilibrium_settings, ips=auto.IPS_PERIODIC_ORBIT, rl0=-1e300, rl1=1e300)
+    icu = [1, auto.PERIOD_INDEX]
+
+    # ty="HB4" copies PAR(4) (the omega1 pair's own period) into the
+    # period slot before the branch-switch; ty="HB5" the omega2 pair's
+    # - each restart's own growing orbit should stay confined to that
+    # pair's own two state components, the other pair staying exactly
+    # 0 throughout (the two normal forms are fully decoupled).
+    for ty, period, grows in [("HB4", period_omega1, (0, 1)), ("HB5", period_omega2, (2, 3))]:
+        orbits = auto.restart(
+            _double_hopf_normal_form_func, periodic_orbit_settings, icu=icu,
+            restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+            pvls=_double_hopf_normal_form_pvls, ty=ty,
+        )
+        branch = orbits.branches[0]
+        assert len(branch.points) > 2
+        stays_zero = tuple(i for i in range(4) if i not in grows)
+        for point in branch.points:
+            p = point.parameters[0]
+            assert math.isclose(point.parameters[1], period, rel_tol=1e-9)
+            for i in stays_zero:
+                assert math.isclose(point.state[i], 0.0, abs_tol=1e-6)
+            if p > 1e-3:
+                for i in grows:
+                    assert math.isclose(point.state[i], math.sqrt(p), abs_tol=1e-3)
+
+    # Auto-07p's own real default (ty=None, equivalent to never
+    # mentioning TY at all): for this specific model it happens to
+    # match the omega2 pair - confirmed empirically against bifpy
+    # itself (this is exactly the kind of default this project's own
+    # r3b investigation found is not predictable a priori and must be
+    # checked, not assumed).
+    default_orbits = auto.restart(
+        _double_hopf_normal_form_func, periodic_orbit_settings, icu=icu,
+        restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+        pvls=_double_hopf_normal_form_pvls,
+    )
+    default_point = default_orbits.branches[0].points[0]
+    assert math.isclose(default_point.parameters[1], period_omega2, rel_tol=1e-9)
+
+
 _PEN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "pen.dat"
 
 
