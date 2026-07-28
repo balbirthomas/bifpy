@@ -1,8 +1,9 @@
 """Finding the libration points of the circular restricted three-body
 problem (CR3BP), branch-switching onto its own Lagrange, Vertical and
 Halo periodic-orbit families, then computing the Halo family's own
-unstable manifold - the first four stages of Auto-07p's own "r3b"
-demo, with bifpy's Auto Python API (bifpy.auto).
+unstable manifold and a heteroclinic connection along it - the first
+five stages of Auto-07p's own "r3b" demo, with bifpy's Auto Python API
+(bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -106,6 +107,23 @@ figures throughout, the display precision the real installed
 package's own terminal output itself was limited to for this
 particular cross-check.
 
+Stage 5's own `man.H1a.2` (`compute_h1a_heteroclinic_connection`) is
+the one exception to full-run precision matching in this file: its
+*model*, restart point and settings are verified correct - a truncated
+version of the exact same restart, run for only 200 (of the real run's
+2000) steps, matches real Auto-07p to 10 significant figures at every
+comparable point - but the full-length run's own final point does not
+match real Auto-07p's own final point (`E` still matches to 6
+significant figures - it is nearly conserved throughout - but `T`,
+`speed` and PAR(22)/PAR(23) do not). This is a genuine, if unwelcome,
+finding rather than a bug: `man.H1a.2` continues a heteroclinic search
+in the CR3BP, a system with well-known sensitive dependence on initial
+conditions, for long enough (period T growing past 400) that tiny
+floating-point differences between bifpy's own build and the real
+installed package's own build compound into genuinely different final
+points along the same family - see the module's own "Staged plan"
+entry for stage 5, below, for how this was established.
+
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
 scripts before starting each stage, not assumed from this note alone -
@@ -196,12 +214,45 @@ this is this session's own best understanding, subject to revision):
    that blocks the real demo's own `data.py`/`H1a.auto` from running
    through the reference CLUI unmodified at all).
 
-   `H1aX` (locating an actual heteroclinic connection along this same
-   manifold, `man.H1a.2`) was not attempted this stage - a reasonable
-   next unit, now that this stage's own model/technique is fully
-   verified. `H1b`+`H1bX` (a different Halo orbit, one extra run),
-   `H1c` (likewise, no extra run), `L1a`+`L1aX` (the Lagrange family's
-   own manifold), `V1a` and `V1b`+`V1bX` (the Vertical family's own
+5. DONE (this file, stage 5): `H1aX`
+   (`compute_h1a_heteroclinic_connection`) - the real demo's own
+   `hetH1a = run(startH1a, c='man.H1a.2')`. Restarts directly from
+   `compute_h1a_manifold_seed`'s own returned branch (confusingly
+   named `startH1a` in the real demo, despite `H1a.auto` itself also
+   using that same branch as `man.H1a.1`'s own starting point under a
+   different local name - not from `compute_h1a_manifold`'s own
+   returned branch) at label 6, its own final `END_POINT`. Same
+   model/BCND/ICND/`icu` as `man.H1a.1` (no `ty=` needed here either),
+   but run far further (`NTST=500`, `NMX=2000`, positive `DS`) so the
+   manifold's own period grows without bound as it approaches a
+   genuine heteroclinic connection.
+
+   The first full attempt (`NMX=2000`, matching the real demo exactly)
+   ran to completion but its own final point did not match real
+   Auto-07p's own final point (`T=364.05` vs `404.17`, `speed=132.83`
+   vs `146.84`, PAR(22)/PAR(23) substantially different too - `E`
+   alone still matched, to 6 significant figures). This could have
+   meant a genuine bug (wrong restart point, wrong settings) or
+   genuine trajectory-level sensitivity - not something to guess at
+   either way. Resolved by re-running the *identical* restart
+   truncated to `NMX=200` (a ~10x smaller, much faster run) and
+   comparing every one of its own labelled points against real
+   Auto-07p's own first four (`PT=50/100/150/200`): every value
+   matched to 10 significant figures. This confirms the restart point,
+   settings, and model/BCND/ICND are all correct - the full-length
+   run's own divergence is real trajectory sensitivity (a heteroclinic
+   search in the CR3BP, continued for long enough that period T
+   exceeds 400), not a port defect: tiny floating-point differences
+   between bifpy's own build and the real installed package's own
+   build compound, over enough continuation steps, into genuinely
+   different points along the same underlying family. This is the one
+   stage in this whole file whose own full-run final point cannot be
+   claimed to match real Auto-07p to full precision - documented here
+   candidly rather than glossed over.
+
+   `H1b`+`H1bX` (a different Halo orbit, one extra run), `H1c`
+   (likewise, no extra run), `L1a`+`L1aX` (the Lagrange family's own
+   manifold), `V1a` and `V1b`+`V1bX` (the Vertical family's own
    manifold, two different orbits) all follow this exact same overall
    pattern (per the reference clone's own README) and are not yet
    attempted.
@@ -899,6 +950,36 @@ def compute_h1a_manifold(seed_result):
     )
 
 
+def compute_h1a_heteroclinic_connection(seed_result):
+    """`man.H1a.2` - the real demo's own `H1aX.auto`:
+    `hetH1a = run(startH1a, c='man.H1a.2')`, restarting from
+    `compute_h1a_manifold_seed`'s own saved branch (confusingly named
+    `startH1a` in the real demo despite also being `H1a.auto`'s own
+    starting point for `man.H1a.1` - it is `seed_result` here, NOT
+    `compute_h1a_manifold`'s own returned branch) at label 6, its own
+    final `END_POINT` (PAR(21)=-0.498032, the last point `man.H1a.0`'s
+    own run reached). Otherwise the same model/BCND/ICND/`icu` as
+    `man.H1a.1` (still no `ty=` needed - an ordinary restart), but run
+    far further (`NTST=500`, `NMX=2000`, positive `DS` this time): the
+    manifold's own period grows without bound (T: ~10 -> ~404) as the
+    orbit approaches a genuine heteroclinic connection to the Halo
+    family's own stable manifold.
+    """
+    final_point = next(point for point in seed_result.branches[0].points if point.label == 6)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ntst=500, ds=0.1, dsmax=0.5, epsl=1e-6, epsu=1e-6, epss=1e-4,
+        nmx=2000, npr=50,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=final_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
 def print_periodic_orbit_points(points):
     for point in points:
         if point.point_type.name == "REGULAR":
@@ -964,6 +1045,14 @@ def main():
     print(f"  {final_point.point_type.name}  label={final_point.label}  "
           f"eps={final_point.all_parameters[5]:.6f}  T={final_point.all_parameters[10]:.6f}  "
           f"PAR(22)={final_point.all_parameters[21]:.6f}  PAR(23)={final_point.all_parameters[22]:.6f}")
+
+    print("\nLocating a heteroclinic connection along the manifold (man.H1a.2)...")
+    hetH1a_result = compute_h1a_heteroclinic_connection(seed_result)
+    het_final_point = hetH1a_result.branches[0].points[-1]
+    print(f"  {het_final_point.point_type.name}  label={het_final_point.label}  "
+          f"eps={het_final_point.all_parameters[5]:.6f}  T={het_final_point.all_parameters[10]:.6f}  "
+          f"speed={het_final_point.all_parameters[11]:.6f}  E={het_final_point.all_parameters[2]:.6f}  "
+          f"PAR(22)={het_final_point.all_parameters[21]:.6f}  PAR(23)={het_final_point.all_parameters[22]:.6f}")
 
 
 if __name__ == "__main__":
