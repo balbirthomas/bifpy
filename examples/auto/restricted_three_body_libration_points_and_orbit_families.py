@@ -2,9 +2,10 @@
 problem (CR3BP), branch-switching onto its own Lagrange, Vertical and
 Halo periodic-orbit families, then computing the Halo family's own
 unstable manifold, a heteroclinic connection along it, the Vertical
-family's own unstable manifold, and the Lagrange family's own unstable
-manifold - the first seven stages of Auto-07p's own "r3b" demo, with
-bifpy's Auto Python API (bifpy.auto).
+family's own unstable manifold, the Lagrange family's own unstable
+manifold, and a second Halo orbit's own unstable manifold - the first
+eight stages of Auto-07p's own "r3b" demo, with bifpy's Auto Python
+API (bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -141,6 +142,16 @@ orbit's own manifold is evidently far less numerically sensitive than
 either stage 5's heteroclinic search or stage 6's own Vertical-family
 manifold - see the module's own "Staged plan" entry for stage 7,
 below.
+
+Stage 8's own `H1c` needed *no* sign correction at all - confirmed by
+directly parsing the reference installation's own raw `s.flq`
+solution file rather than inferring it from downstream behavior (this
+orbit's own seed run has no `UZR`/`UZSTOP` to discriminate a wrong
+sign empirically the way stages 6/7 could). Matches real Auto-07p to
+8-9 significant figures throughout, including at its own final point
+500 steps after its own restart - no late-arclength degradation here
+either, matching stage 7's own result rather than stages 5/6's - see
+the module's own "Staged plan" entry for stage 8, below.
 
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
@@ -366,6 +377,40 @@ this is this session's own best understanding, subject to revision):
    manifold (stage 6) - a genuine, useful data point about which parts
    of this demo are fragile and which are not, not something to have
    assumed either way in advance.
+8. DONE (this file, stage 8): `H1c` (`compute_h1c_manifold_seed`,
+   `compute_h1c_manifold`) - a *second* Halo orbit's own unstable
+   manifold, restarting from `H1(68)` (far along the family) instead
+   of `H1a`'s own `H1(7)`, with a perturbation two orders of magnitude
+   larger (`eps=-1e-2`). Same model/BCND/ICND as every earlier stage;
+   `man.H1c.0`'s own `UZR` is empty (a plain cold run to `NMX`, no
+   target snapshot at all) and `man.H1c.1` shares `H1a.1`'s own `icu`
+   exactly (PAR(22)/PAR(23) free, PAR(21) fixed) - the same family, so
+   the same coordinate stays fixed. Per the reference clone's own
+   README, this orbit's own further run is "left out" entirely (no
+   `H1cX.auto` exists) - `compute_h1c_manifold` is the last function
+   needed for it.
+
+   Needed no sign correction - but this could not be checked
+   empirically the way stages 6/7 were (`man.H1c.0` has no
+   `UZR`/`UZSTOP` at all to discriminate a wrong sign; both signs ran
+   an ordinary, unremarkable `NMX=700` in a real Auto-07p test). Used
+   a different, more direct technique instead: the reference
+   installation's own raw `s.flq` solution file (a fixed-width text
+   format) was parsed by hand, entirely bypassing the CLUI's own
+   lazy-attribute-read bug rather than working around it - its own
+   twelve raw `u`-values at the mesh's first point matched this
+   stage's own computed `mesh_point` to 9 significant figures, sign
+   included, directly confirming agreement rather than inferring it
+   from downstream behavior.
+
+   Verified against real Auto-07p the same way as stages 4-7: matches
+   to 8-9 significant figures throughout, including at `man.H1c.1`'s
+   own final point 500 steps after its own restart - no late-arclength
+   degradation here either, matching stage 7's own Lagrange-family
+   result rather than stage 5's Halo-family heteroclinic search or
+   stage 6's Vertical-family manifold. Real Auto-07p output for this
+   stage is sitting in
+   `/tmp/claude-1000/-home-bt-work-src-python-packages-bifpy/ebde6f0d-d668-41c8-9093-5c2155f6a61a/scratchpad/r3b_stage8/`.
 
 Run this example with:
 
@@ -1252,6 +1297,73 @@ def compute_l1a_winding_orbit(seed_result):
     )
 
 
+def compute_h1c_manifold_seed(floquet_point):
+    """`man.H1c.0` - the real demo's own
+    `run(startman,e='man',c='man.H1c.0',sv='startH1c')`: a second Halo
+    orbit's own unstable manifold (`H1(68)`, far along the family H1a
+    above restarts from `H1(7)`'s own start), with a *much* larger
+    perturbation (`eps=-1e-2`, two orders of magnitude past H1a's own
+    `-1e-3`). Same model/BCND/ICND/`icu` order as every earlier seed
+    function above; `UZR` is empty here - a plain cold run to `NMX`,
+    with no target coordinate/energy snapshot needed at all (unlike
+    every earlier stage's own seed run).
+
+    Uses `eps=-1e-2`, matching `c.man.H1c.0`'s own literal value
+    directly - *no* sign flip needed here, unlike `compute_v1a_manifold_seed`/
+    `compute_l1a_manifold_seed` above. Confirmed directly, not
+    guessed: `man.H1c.0` has no `UZR`/`UZSTOP` to empirically
+    discriminate a wrong sign the way V1a/L1a's own did (both signs
+    ran a full, ordinary `NMX=700` here), so this time the real
+    installation's own raw `s.flq` solution file was read directly (a
+    fixed-width text format, parseable by hand, sidestepping the
+    reference CLUI's own lazy-attribute-read bug entirely rather than
+    working around it) - its own twelve `u`-values at the mesh's first
+    point matched this function's own computed `mesh_point` to 9
+    significant figures, sign included, confirming bifpy's own
+    Floquet eigenfunction agrees with real Auto-07p's own here.
+    """
+    perturbed_state, fixed_parameters = build_manifold_starting_data(floquet_point, eps=-1e-2)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.1, dsmax=5.0, epsl=1e-6, epsu=1e-6, epss=1e-4,
+        nmx=700, npr=100,
+    )
+    return auto.run(
+        manifold_orbit_equations, make_manifold_orbit_starting_point(perturbed_state, fixed_parameters), settings,
+        icu=[11, 12, 3, 21, 22, 23],
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
+def compute_h1c_manifold(seed_result):
+    """`man.H1c.1` - the real demo's own `H1c=run(startH1c,c='man.H1c.1')`,
+    restarting from `compute_h1c_manifold_seed`'s own label 7 (matching
+    `c.man.H1c.1`'s own literal `IRS=7`, its seed's own final point -
+    `NMX=700`/`NPR=100` gives exactly 7 labelled points). Same `icu`
+    (PAR(22)/PAR(23) free, PAR(21) fixed) as `man.H1a.1` - this is the
+    *same* family (Halo), so the same coordinate stays fixed, unlike
+    the Lagrange/Vertical families' own distinct choices. The real
+    demo's own README notes this family's own further run
+    (`man.H1c.2`, `IRS=6`) is "left out" - `H1cX.auto` does not exist,
+    unlike `H1aX.auto`/`L1aX.auto` above - so this is the last function
+    for this particular orbit.
+    """
+    seed_point = next(point for point in seed_result.branches[0].points if point.label == 7)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=-0.1, dsmax=0.1, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=500, npr=5,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
 def print_periodic_orbit_points(points):
     for point in points:
         if point.point_type.name == "REGULAR":
@@ -1384,6 +1496,31 @@ def main():
     print(f"  {l1a2_final_point.point_type.name}  label={l1a2_final_point.label}  "
           f"eps={l1a2_final_point.all_parameters[5]:.6f}  T={l1a2_final_point.all_parameters[10]:.6f}  "
           f"PAR(21)={l1a2_final_point.all_parameters[20]:.6f}")
+
+    sixty_eighth_halo_point = halo_labeled_points[67]
+    print(f"\nThe 68th labeled point above (label {sixty_eighth_halo_point.label}) is the real demo's own "
+          "H1(68) - the starting point for a second Halo orbit's own Floquet eigenfunction below.")
+
+    print("\nComputing this second Halo orbit's own critical Floquet eigenfunction...")
+    h1c_floquet_result = compute_floquet_eigenfunction(sixty_eighth_halo_point)
+    h1c_floquet_point = h1c_floquet_result.branches[0].points[-1]
+    print(f"  reached rho={h1c_floquet_point.all_parameters[4]:.6f} "
+          f"(fm={h1c_floquet_point.all_parameters[3]:.6f}, lambda={h1c_floquet_point.all_parameters[0]:.6e})")
+
+    print("\nGrowing this second Halo orbit's own unstable manifold (man.H1c.0)...")
+    h1c_seed_result = compute_h1c_manifold_seed(h1c_floquet_point)
+    for point in h1c_seed_result.branches[0].points:
+        if point.point_type.name == "REGULAR":
+            continue
+        print(f"  {point.point_type.name:<21}  label={point.label:<3}  "
+              f"T={point.all_parameters[10]:10.6f}")
+
+    print("\nContinuing this second Halo orbit's own unstable manifold itself (man.H1c.1)...")
+    h1c_result = compute_h1c_manifold(h1c_seed_result)
+    h1c_final_point = h1c_result.branches[0].points[-1]
+    print(f"  {h1c_final_point.point_type.name}  label={h1c_final_point.label}  "
+          f"eps={h1c_final_point.all_parameters[5]:.6f}  T={h1c_final_point.all_parameters[10]:.6f}  "
+          f"PAR(22)={h1c_final_point.all_parameters[21]:.6f}  PAR(23)={h1c_final_point.all_parameters[22]:.6f}")
 
 
 if __name__ == "__main__":
