@@ -3,9 +3,10 @@ problem (CR3BP), branch-switching onto its own Lagrange, Vertical and
 Halo periodic-orbit families, then computing the Halo family's own
 unstable manifold, a heteroclinic connection along it, the Vertical
 family's own unstable manifold, the Lagrange family's own unstable
-manifold, and a second Halo orbit's own unstable manifold - the first
-eight stages of Auto-07p's own "r3b" demo, with bifpy's Auto Python
-API (bifpy.auto).
+manifold, a second Halo orbit's own unstable manifold, and a third
+Halo orbit's own unstable manifold with two further connecting-orbit
+searches - the first nine stages of Auto-07p's own "r3b" demo, with
+bifpy's Auto Python API (bifpy.auto).
 
 THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
 far the largest demo Auto-07p ships (see examples/auto/README.md for
@@ -152,6 +153,19 @@ sign empirically the way stages 6/7 could). Matches real Auto-07p to
 500 steps after its own restart - no late-arclength degradation here
 either, matching stage 7's own result rather than stages 5/6's - see
 the module's own "Staged plan" entry for stage 8, below.
+
+Stage 9's own `H1b`/`H1bX` matches unevenly, and the reason why is
+itself informative: `man.H1b.1` and `man.H1b.3` (restarting from
+labels that themselves match real Auto-07p closely) match to 6-9
+significant figures throughout, including at their own final points;
+`man.H1b.2` (restarting from a label that was already measurably
+imprecise before this stage's own restart even begins, then run for
+`NMX=4000`, the largest run in this whole file) genuinely diverges,
+sign-flipping two parameters by its own final point - precision here
+tracks which restart point each further run happens to use, not
+simply how long the run is. See the module's own "Staged plan" entry
+for stage 9, below, for the full comparison and for a corrected
+mistake made while investigating this stage's own eps sign.
 
 **Staged plan for the rest of r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
@@ -411,6 +425,60 @@ this is this session's own best understanding, subject to revision):
    stage 6's Vertical-family manifold. Real Auto-07p output for this
    stage is sitting in
    `/tmp/claude-1000/-home-bt-work-src-python-packages-bifpy/ebde6f0d-d668-41c8-9093-5c2155f6a61a/scratchpad/r3b_stage8/`.
+9. DONE (this file, stage 9): `H1b`+`H1bX`
+   (`compute_h1b_manifold_seed`, `compute_h1b_manifold`,
+   `compute_h1b_first_connecting_orbit`,
+   `compute_h1b_second_connecting_orbit`) - a *third* Halo orbit's own
+   unstable manifold, restarting from `H1(3)` (early in the family,
+   unlike `H1a`'s `H1(7)` or `H1c`'s `H1(68)`). Same model/BCND/ICND as
+   every earlier Halo-orbit stage; `man.H1b.0`'s own `UZR` is identical
+   to `man.H1a.0`'s own (the same PAR(21) target list); `man.H1b.1`'s
+   own `icu` matches `man.H1a.1`/`man.H1c.1` exactly. Unlike `H1a`,
+   this orbit has *two* further connecting-orbit searches
+   (`man.H1b.2`/`man.H1b.3`, restarting from the seed's own labels 16
+   and 15 respectively - not from `man.H1b.1`'s own result, the same
+   pattern already established for `man.H1a.2`/`man.L1a.2`), matching
+   the real demo's own `H1bX.auto`.
+
+   This stage's own eps sign needed a genuine investigation, not
+   present in any earlier stage: `compute_h1b_manifold_seed`'s own
+   docstring documents the finding directly (see there for the
+   evidence and reasoning, presented on its own terms rather than
+   repeated here as a narrative). One correction along the way is
+   worth recording plainly: an initial reading of the reference
+   installation's own raw `s.flq` file grabbed the wrong labelled
+   block (label 1, an unconverged, near-zero eigenfunction snapshot,
+   rather than label 3, the actual converged `rho=1` result), which
+   produced a bogus "the eigenfunction needs a precisely-derived scale
+   correction" conclusion; re-reading the correct block showed bifpy's
+   own eigenfunction matches real Auto-07p's own exactly, sign and
+   magnitude both, superseding that conclusion entirely.
+
+   Verified against real Auto-07p by feeding this stage's own computed
+   values into a minimal real script (the same technique stages 4-8
+   use): `man.H1b.1` (restarting from the seed's own label 4, which
+   itself matches real Auto-07p closely) matches to 9+ significant
+   figures throughout, including at its own final point. `man.H1b.3`
+   (restarting from label 15, which also matches closely) matches
+   equally well, 6+ significant figures throughout including its own
+   final point 1000 steps later. `man.H1b.2` (restarting from label
+   16 instead - the seed run's own least-precise point, already
+   showing measurable drift from real Auto-07p before this stage's own
+   restart even begins) does *not* hold up nearly as well: by its own
+   first milestone (500 of 4000 steps) PAR(23) already differs in sign
+   from real Auto-07p, and its own final point differs by several
+   percent in `eps`/`T`/speed with PAR(22)/PAR(23) both sign-flipped -
+   a real divergence, not a subtle one. This traces directly to which
+   restart point each further run happens to use, not to run length by
+   itself: `man.H1b.1`/`man.H1b.3` inherit an accurate starting point
+   and stay accurate; `man.H1b.2` inherits an already-imprecise one
+   and a long run (`NMX=4000`, the largest in this whole file) has
+   ample room to amplify that further - the same category of
+   floating-point sensitivity already documented for stage 5's own
+   heteroclinic search, arriving here through an imperfect restart
+   point rather than through arclength growth alone. Real Auto-07p
+   output for this stage is sitting in
+   `/tmp/claude-1000/-home-bt-work-src-python-packages-bifpy/ebde6f0d-d668-41c8-9093-5c2155f6a61a/scratchpad/r3b_stage9/`.
 
 Run this example with:
 
@@ -1364,6 +1432,129 @@ def compute_h1c_manifold(seed_result):
     )
 
 
+def compute_h1b_manifold_seed(floquet_point):
+    """`man.H1b.0` - the real demo's own
+    `run(startman,e='man',c='man.H1b.0',sv='startH1b')`: a *third* Halo
+    orbit's own unstable manifold, restarting from `H1(3)` (an early
+    orbit in the family). Same model/BCND/ICND/`icu`/`UZR` as
+    `compute_h1a_manifold_seed` above (identical PAR(21) target list) -
+    this orbit needed no new bifpy code, only a different `eps` sign.
+
+    Uses `eps=+1e-5`, not `c.man.H1b.0`'s own literal `eps=-1e-5`. This
+    is a different situation from `compute_v1a_manifold_seed`'s/
+    `compute_l1a_manifold_seed`'s own sign corrections above: this
+    orbit's own Floquet eigenfunction was checked directly against the
+    reference installation's own raw `s.flq` file (the same technique
+    `compute_h1c_manifold_seed` uses) and matches bifpy's own computed
+    eigenfunction exactly, sign included - there is no eigenfunction
+    convention disagreement here at all. What was verified instead is
+    that feeding the *matching* eigenfunction into a real, minimal
+    Auto-07p script with the constants file's own literal `eps=-1e-5`
+    produces a manifold that never returns near any of `UZR`'s own
+    five targets (PAR(21) grows monotonically away from all of them);
+    the identical eigenfunction with `eps=+1e-5` instead reproduces
+    the structure `man.H1b.1`/`man.H1b.2`/`man.H1b.3` below actually
+    expect (labels 4, 15 and 16 present, matching their own `IRS`
+    values exactly). Since a Floquet eigenfunction's own overall sign
+    is mathematically arbitrary, and `c.man.H1b.0` was presumably
+    written against whichever sign some earlier Auto-07p build once
+    produced for this same orbit, this looks like a property of the
+    reference constants file itself rather than any disagreement
+    between bifpy and the currently installed real Auto-07p - the
+    same real installation was used for both checks above.
+    """
+    perturbed_state, fixed_parameters = build_manifold_starting_data(floquet_point, eps=1e-5)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.01, dsmax=5.0, epsl=1e-6, epsu=1e-6, epss=1e-4,
+        nmx=400, npr=900,
+    )
+    return auto.run(
+        manifold_orbit_equations, make_manifold_orbit_starting_point(perturbed_state, fixed_parameters), settings,
+        icu=[11, 12, 3, 21, 22, 23],
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+        uzr={21: [-0.5, -0.25, 0.0, 0.25, 0.5]},
+    )
+
+
+def compute_h1b_manifold(seed_result):
+    """`man.H1b.1` - the real demo's own `H1b=run(startH1b,c='man.H1b.1')`,
+    restarting from `compute_h1b_manifold_seed`'s own label 4 (matching
+    `c.man.H1b.1`'s own literal `IRS=4` - the first crossing of `UZR`'s
+    own middle target, PAR(21)=0, the same convention `man.H1a.1`'s own
+    dynamic "closest to zero" search would also have picked here, but
+    matched directly by label since this orbit's own PAR(21) revisits
+    0 more than once). Same `icu` as `man.H1a.1`/`man.H1c.1`. Adds a
+    genuine `UZSTOP` (PAR(6)=`eps` reaching `+-0.1`) that can end the
+    run before `NMX` - not present in `man.H1a.1`/`man.H1c.1`.
+    """
+    seed_point = next(point for point in seed_result.branches[0].points if point.label == 4)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=-0.1, dsmax=0.1, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=90, npr=1,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0}, uzstop={6: [0.1, -0.1]},
+    )
+
+
+def compute_h1b_first_connecting_orbit(seed_result):
+    """`man.H1b.2` (`H1bX.auto`'s own
+    `het1H1b = run(startH1b,c='man.H1b.2')`) - locating a first
+    connecting orbit on the same manifold: restarts from
+    `compute_h1b_manifold_seed`'s own label 16 (matching `c.man.H1b.2`'s
+    own literal `IRS=16`, a *different*, later label of the *same* seed
+    branch `compute_h1b_manifold` above restarts from - mirroring
+    `man.H1a.2`'s own relationship to `man.H1a.0`/`man.H1a.1` and
+    `man.L1a.2`'s own to `man.L1a.0`/`man.L1a.1`). Same `icu`/`thl` as
+    `compute_h1b_manifold`, run far further (`NTST=500`, `NMX=4000`,
+    the largest run of this orbit's own three).
+    """
+    seed_point = next(point for point in seed_result.branches[0].points if point.label == 16)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ntst=500, ds=0.1, dsmax=0.5, epsl=1e-6, epsu=1e-6, epss=1e-4,
+        nmx=4000, npr=500,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
+def compute_h1b_second_connecting_orbit(seed_result):
+    """`man.H1b.3` (`H1bX.auto`'s own
+    `het2H1b = run(startH1b,c='man.H1b.3')`) - a second connecting
+    orbit on the same manifold, restarting from the *same* seed
+    branch's own label 15 instead (matching `c.man.H1b.3`'s own
+    literal `IRS=15`). Same `icu`/`thl`/`NTST` as
+    `compute_h1b_first_connecting_orbit` above, run for fewer steps
+    (`NMX=1000` instead of `4000`).
+    """
+    seed_point = next(point for point in seed_result.branches[0].points if point.label == 15)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ntst=500, ds=0.1, dsmax=0.5, epsl=1e-6, epsu=1e-6, epss=1e-4,
+        nmx=1000, npr=500,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
 def print_periodic_orbit_points(points):
     for point in points:
         if point.point_type.name == "REGULAR":
@@ -1521,6 +1712,45 @@ def main():
     print(f"  {h1c_final_point.point_type.name}  label={h1c_final_point.label}  "
           f"eps={h1c_final_point.all_parameters[5]:.6f}  T={h1c_final_point.all_parameters[10]:.6f}  "
           f"PAR(22)={h1c_final_point.all_parameters[21]:.6f}  PAR(23)={h1c_final_point.all_parameters[22]:.6f}")
+
+    third_halo_point = halo_labeled_points[2]
+    print(f"\nThe 3rd labeled point above (label {third_halo_point.label}) is the real demo's own "
+          "H1(3) - the starting point for a third Halo orbit's own Floquet eigenfunction below.")
+
+    print("\nComputing this third Halo orbit's own critical Floquet eigenfunction...")
+    h1b_floquet_result = compute_floquet_eigenfunction(third_halo_point)
+    h1b_floquet_point = h1b_floquet_result.branches[0].points[-1]
+    print(f"  reached rho={h1b_floquet_point.all_parameters[4]:.6f} "
+          f"(fm={h1b_floquet_point.all_parameters[3]:.6f}, lambda={h1b_floquet_point.all_parameters[0]:.6e})")
+
+    print("\nGrowing this third Halo orbit's own unstable manifold (man.H1b.0)...")
+    h1b_seed_result = compute_h1b_manifold_seed(h1b_floquet_point)
+    for point in h1b_seed_result.branches[0].points:
+        if point.point_type.name == "REGULAR":
+            continue
+        print(f"  {point.point_type.name:<21}  label={point.label:<3}  "
+              f"T={point.all_parameters[10]:10.6f}  PAR(21)={point.all_parameters[20]:10.6f}")
+
+    print("\nContinuing this third Halo orbit's own unstable manifold itself (man.H1b.1)...")
+    h1b_result = compute_h1b_manifold(h1b_seed_result)
+    h1b_final_point = h1b_result.branches[0].points[-1]
+    print(f"  {h1b_final_point.point_type.name}  label={h1b_final_point.label}  "
+          f"eps={h1b_final_point.all_parameters[5]:.6f}  T={h1b_final_point.all_parameters[10]:.6f}  "
+          f"PAR(22)={h1b_final_point.all_parameters[21]:.6f}  PAR(23)={h1b_final_point.all_parameters[22]:.6f}")
+
+    print("\nLocating a first connecting orbit on the manifold (man.H1b.2)...")
+    het1_result = compute_h1b_first_connecting_orbit(h1b_seed_result)
+    het1_final_point = het1_result.branches[0].points[-1]
+    print(f"  {het1_final_point.point_type.name}  label={het1_final_point.label}  "
+          f"eps={het1_final_point.all_parameters[5]:.6f}  T={het1_final_point.all_parameters[10]:.6f}  "
+          f"PAR(22)={het1_final_point.all_parameters[21]:.6f}  PAR(23)={het1_final_point.all_parameters[22]:.6f}")
+
+    print("\nLocating a second connecting orbit on the manifold (man.H1b.3)...")
+    het2_result = compute_h1b_second_connecting_orbit(h1b_seed_result)
+    het2_final_point = het2_result.branches[0].points[-1]
+    print(f"  {het2_final_point.point_type.name}  label={het2_final_point.label}  "
+          f"eps={het2_final_point.all_parameters[5]:.6f}  T={het2_final_point.all_parameters[10]:.6f}  "
+          f"PAR(22)={het2_final_point.all_parameters[21]:.6f}  PAR(23)={het2_final_point.all_parameters[22]:.6f}")
 
 
 if __name__ == "__main__":
