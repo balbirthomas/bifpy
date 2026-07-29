@@ -46,7 +46,7 @@ its own model to.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/bistable_front_continuation.py
+    python examples/manual/bistable_front_continuation.py
 """
 
 import math

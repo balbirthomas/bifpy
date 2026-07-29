@@ -38,7 +38,7 @@ solution (a single decaying Fourier mode) can be checked directly:
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/heat_equation_time_evolution.py
+    python examples/manual/heat_equation_time_evolution.py
 """
 
 import math

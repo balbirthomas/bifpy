@@ -30,7 +30,7 @@ algebraic equation.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/periodic_orbit_continuation.py
+    python examples/manual/periodic_orbit_continuation.py
 """
 
 import math

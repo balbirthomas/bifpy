@@ -40,7 +40,7 @@ switch is working correctly.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/hopf_branch_switching.py
+    python examples/manual/hopf_branch_switching.py
 """
 
 import math

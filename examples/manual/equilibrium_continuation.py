@@ -40,7 +40,7 @@ only labeled ones.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/equilibrium_continuation.py
+    python examples/manual/equilibrium_continuation.py
 """
 
 from bifpy import auto

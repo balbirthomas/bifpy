@@ -43,7 +43,7 @@ equation.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/brusselator_hopf_locus_continuation.py
+    python examples/manual/brusselator_hopf_locus_continuation.py
 """
 
 from bifpy import auto

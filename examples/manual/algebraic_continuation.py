@@ -25,7 +25,7 @@ correctly.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/algebraic_continuation.py
+    python examples/manual/algebraic_continuation.py
 """
 
 from bifpy import auto

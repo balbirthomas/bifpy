@@ -49,7 +49,7 @@ or an equilibrium.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/bautin_fold_of_orbits_continuation.py
+    python examples/manual/bautin_fold_of_orbits_continuation.py
 """
 
 import math

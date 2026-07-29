@@ -15,7 +15,7 @@ case.
 
 IPS_PARABOLIC_WAVES dispatches through the same AUTOAE/AUTODS-family
 machinery equilibria and maps use (see
-examples/auto/parabolic_wave_equilibrium_continuation.py's own
+examples/manual/parabolic_wave_equilibrium_continuation.py's own
 docstring), so - like maps, unlike periodic orbits/general BVP - this
 needs only a single restart call, no "generating starting
 data" sub-run first.
@@ -24,7 +24,7 @@ The model is deliberately simple and exactly solvable: a reaction
 f(u) = r - u**2 (the standard saddle-node/fold normal form), whose
 spatially-homogeneous solutions are just u = +/-sqrt(r) for r >= 0 -
 these are the wave ODE's own algebraic equilibria (see
-examples/auto/parabolic_wave_equilibrium_continuation.py's own
+examples/manual/parabolic_wave_equilibrium_continuation.py's own
 docstring for why: Auto-07p continues the wave ODE's own equilibria,
 independent of the wave speed c or diffusion D, since neither enters
 this reaction at all). The fold - where the two branches merge - is

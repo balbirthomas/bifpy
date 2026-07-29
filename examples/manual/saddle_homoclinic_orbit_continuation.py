@@ -54,7 +54,7 @@ period-doubling threshold in logistic_map_period_doubling.py.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/saddle_homoclinic_orbit_continuation.py
+    python examples/manual/saddle_homoclinic_orbit_continuation.py
 """
 
 import math

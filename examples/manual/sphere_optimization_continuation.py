@@ -35,7 +35,7 @@ is a genuine check that the whole system is working correctly.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/sphere_optimization_continuation.py
+    python examples/manual/sphere_optimization_continuation.py
 """
 
 import math

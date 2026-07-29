@@ -37,7 +37,7 @@ computed profile against, point for point.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/pendulum_wave_train_continuation.py
+    python examples/manual/pendulum_wave_train_continuation.py
 """
 
 import math

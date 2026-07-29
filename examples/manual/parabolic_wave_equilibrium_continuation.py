@@ -40,7 +40,7 @@ and to show how they change as r is continued.
 Run this example with:
 
     source .venv/bin/activate
-    python examples/auto/parabolic_wave_equilibrium_continuation.py
+    python examples/manual/parabolic_wave_equilibrium_continuation.py
 """
 
 import cmath
