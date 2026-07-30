@@ -172,15 +172,16 @@ fold/branch-point-locus continuation, are not yet verified):
 `um3` (ported above), `bvp` (ported above), `int` (ported above)
 
 **HomCont** (`IPS` 9) - every real demo for this problem type is now
-ported (`cir`, `fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `she` - see
-above), including restart, family continuation, twisted orbits,
+ported (`cir`, `fhh`, `fnb`, `kdv`, `kpr`, `rev`, `san`, `sib`, `she` -
+see above), including restart, family continuation, twisted orbits,
 heteroclinic orbits, every `iequib` value (`0`/`-1` supplying the
 equilibrium/equilibria directly via `pvls`; `1`/`-2` continuing it/them
 instead; `2` for homoclinic orbits to a saddle-node), `irev`
 (reversible systems), `ifixed` (continuing a codimension-two locus),
-homoclinic branch-switching (negative `ISTART`), and `jac=-1` (state
-derivatives only, parameter derivatives finite-differenced by
-Auto-07p itself).
+homoclinic branch-switching (both negative `ISTART` for N-homoclinic
+families and `ISTART=4` for restarting a periodic orbit directly as a
+homoclinic one), and `jac=-1` (state derivatives only, parameter
+derivatives finite-differenced by Auto-07p itself).
 
 **Maps** (`IPS` -1) - all three of Auto-07p's own real demos for this
 problem type are now ported (`log`, `hen`, `dd2` - see above).
