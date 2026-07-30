@@ -222,9 +222,15 @@ TIME_INDEX = 14
 #   - parameters[HOMCONT_EQUILIBRIUM_STATE_INDEX - 1]
 #     through that plus ndim - 1 (PAR(12) through PAR(11+NDIM)) to the
 #     coordinates of the saddle equilibrium the orbit leaves from and
-#     returns to - only required when settings["iequib"] is 0 (the
-#     equilibrium held fixed rather than itself continued, the only
-#     mode bifpy has been tested against)
+#     returns to - required both when settings["iequib"] is 0 (the
+#     equilibrium held fixed, via a pvls callback, rather than itself
+#     continued) and when it is 1 (Auto-07p's own default: these are
+#     then only this module's own initial guess, and the equilibrium's
+#     own coordinates become genuine continuation unknowns solved for
+#     alongside the orbit - see
+#     examples/auto/fitzhugh_nagumo_shilnikov_branch_switching_continuation.py's
+#     own docstring for a worked iequib=1 example, verified end-to-end
+#     against the real installed Auto-07p)
 #
 # and settings["npar"] must be at least
 # HOMCONT_EQUILIBRIUM_STATE_INDEX - 1 + ndim even if
