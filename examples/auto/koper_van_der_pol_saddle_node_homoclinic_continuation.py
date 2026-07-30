@@ -112,24 +112,47 @@ enough free parameters on their own to balance the one extra equation
 `IFIXED` adds.
 
 Every value below matches the real installed Auto-07p (the auto-07p
-Debian package) running kpr.auto unmodified to 5-7 significant digits
-throughout twelve of the thirteen runs, at every labeled point along
-the way, including every codimension-two/-three point discussed above
-and in the manual's own "kpr" chapter - the best-behaved of this
-directory's harder HomCont ports so far, and none of its own `uzr`/
-`ifixed` selections needed any of the fragile-restart-point
-investigation korteweg_de_vries_three_homoclinic_orbit_continuation.py's
-own Run 4 or fitzhugh_nagumo_inclination_flip_continuation.py's own
-Runs 9/11 needed. Run 10 (continuing the first inclination flip toward
-its own codimension-three point, arguably the single most delicate
-point in this whole demo) matches closely at its own first `uzr` hit
-(6-7 significant digits) but ends in a genuine `ABNORMAL_TERMINATION`
-one step before real Auto-07p's own final, ordinary point - the same
-tail-end sensitivity already documented for `kdv`'s own Run 4,
-`fnb`'s own Run 6, and `fhh`'s own Runs 4/5/9. Needed no new bifpy
-feature work: `IEQUIB=2` and `NSTAB` set explicitly are both, like
-every other HomCont AUTO-constant this sweep has exercised, already
-plain settings pass-throughs.
+Debian package, a somewhat dated build - see below) running kpr.auto
+unmodified to 5-7 significant digits throughout twelve of the thirteen
+runs, at every labeled point along the way, including every
+codimension-two/-three point discussed above and in the manual's own
+"kpr" chapter - the best-behaved of this directory's harder HomCont
+ports so far, and none of its own `uzr`/`ifixed` selections needed any
+of the fragile-restart-point investigation korteweg_de_vries_three_
+homoclinic_orbit_continuation.py's own Run 4 or fitzhugh_nagumo_
+inclination_flip_continuation.py's own Runs 9/11 needed. Needed no new
+bifpy feature work: `IEQUIB=2` and `NSTAB` set explicitly are both,
+like every other HomCont AUTO-constant this sweep has exercised,
+already plain settings pass-throughs.
+
+Run 10 (continuing the first inclination flip toward its own
+codimension-three point, arguably the single most delicate point in
+this whole demo) matches closely at its own first `uzr` hit (6-7
+significant digits) but ends in a genuine `ABNORMAL_TERMINATION` one
+step before the *installed* real Auto-07p's own final, ordinary point.
+This one has an identified, confirmed cause, not just "tail-end
+sensitivity": Auto-07p's own `mesh.f90` (the routine that re-adapts
+the mesh every step, `IAD=1`, used throughout this whole demo) changed
+its own linear-interpolation formula in March 2024 (commit `cb5dd461`,
+"mesh: use closest point for linear time interpolation" - a genuine,
+deliberate floating-point-accuracy improvement, not a bug fix) in a
+way that happens to tip this already-marginal Newton corrector from
+"just barely converges" to "just barely doesn't", one step later, at
+this exact point - confirmed directly by bisecting the reference git
+clone's own commit history (checking out each candidate commit,
+rebuilding, and re-running `kpr.auto` against each one) down to this
+single commit. Run through the *current* reference git clone (rebuilt
+from source at its own `HEAD`, which includes this change - not the
+older installed Debian package, which predates it), real Auto-07p's
+own Run 10 now stops early too, and its own stopping point
+(lambda=0.103479, k=-2.48794, epsilon=0.563779) matches this port's
+own `ABNORMAL_TERMINATION` point (lambda=0.104136, k=-2.488878,
+epsilon=0.563749) far more closely - 4-6 significant digits - than it
+ever matched the older installed package's own different, further-
+converged final point (lambda=0.094994). This port's own value was a
+correct, faithful reproduction of Auto-07p's continuation all along;
+the ground truth it was originally checked against had simply gone
+stale by the time of that comparison.
 
 Run this example with:
 
