@@ -11,12 +11,19 @@ It shares its model with
 fitzhugh_nagumo_shilnikov_branch_switching_continuation.py's own `fnb`
 (see that module's own docstring for the model itself and for
 `IEQUIB=1`, used identically here) - this demo's own thing is
-Auto-07p's `IFIXED` AUTO-constant: fixing one already-activated HomCont
-test function's own value at exactly zero (an extra boundary
-condition, needing a genuine extra free parameter to compensate),
-letting the *rest* of the free parameters trace out a whole locus of
-that codimension-two singularity, rather than just detecting a single
-point of it once.
+Auto-07p's `IFIXED` AUTO-constant: holding one already-activated
+HomCont test function's own value fixed at whatever it already was at
+the restart point (an extra boundary condition, needing a genuine
+extra free parameter to compensate) - not literally re-driven to exact
+zero. When the restart point genuinely is (very nearly) a zero of that
+test function already, this traces out a whole locus of that
+codimension-two singularity (Run 10's own use of `IFIXED=[2]` below,
+continuing the genuine Belyakov point Run 5 already found); when it is
+not, the fixed value just stays pinned wherever it started while the
+*other* free parameters are left to find something else entirely (Run
+8's own use of `IFIXED=[13]`, restarting from a point that only looks
+close to the inclination flip - see that run's own docstring
+paragraph below for why it is not).
 
 The real demo's own `fnb.auto` script (`fhn.auto` here - the same
 demo's own file name in both directories) reuses and reassigns a
@@ -79,26 +86,31 @@ manual's own "Inclination Flip" chapter, which covers the closely
 related `san` demo's own use of the same test function in depth) -
 `uzr` is set on all four of their own reserved parameters (`PAR(22)`,
 `PAR(29)`, `PAR(30)`, `PAR(33)`) at once, and this run's own single
-`uzr` hit is *not* a zero of the inclination-flip test function itself
-(`PAR(33)` is nowhere near zero there) - it is close enough to that
-singularity, though, that Run 8 can converge onto the exact
-inclination flip from it directly.
+`uzr` hit is *not* a zero of any of the four (none of `PAR(22)`,
+`PAR(29)`, `PAR(30)`, `PAR(33)` reads anywhere near zero there) - a
+value like `PAR(33)`, which swings from roughly -4e10 to +6e9 across
+the three steps surrounding this one, is evidently passing through a
+pole rather than a clean zero, which is consistent with a naive root-
+finder locating a spurious "crossing" near it.
 
-Run 8 restarts from that point and uses Auto-07p's own `IFIXED=[13]`
-(see the manual's own "IFIXED" section: "one can compute a locus in
-one extra parameter of a singularity defined by test function
-`PSI(n)=0`") to *fix* the inclination-flip test function at exactly
-zero as a new, extra boundary condition, needing the extra free
-parameter `icu` already widens to include (`PAR(22)`, the Belyakov
-test function, now just monitored via `ipsi=[2, 9, 10]` rather than
-fixed) to compensate - `icu=[3, 1, 2, 22]` (epsilon, c, a, and that
-compensating parameter) traces the inclination-flip locus in three
-real model parameters at once, stopping as soon as the Belyakov test
-function itself reaches zero too (`uzstop={22: 0.0}` - a second,
-different codimension-two point on this same locus). Run 9 restarts
-from Run 8's own first point (not a `uzr` hit - see this module's own
-docstring header on `some_result()[0]`) and retraces the same locus in
-the opposite direction, without the `uzstop` bound this time.
+Run 8 restarts from that point anyway and uses Auto-07p's own
+`IFIXED=[13]` (see the manual's own "IFIXED" section: "one can compute
+a locus in one extra parameter of a singularity defined by test
+function `PSI(n)=0`") to hold the inclination-flip test function fixed
+at whatever value it already had there - `PAR(33)=53.39`, confirmed to
+stay at exactly that value for every point of this run, not driven
+toward zero at all, since Run 7's own restart point was never
+genuinely on the inclination-flip locus in the first place (see
+above). `icu=[3, 1, 2, 22]` (epsilon, c, a, and `PAR(22)`, the Belyakov
+test function - now just monitored via `ipsi=[2, 9, 10]` rather than
+fixed) instead converges onto a *different* codimension-two point
+along the way: the Belyakov point (`uzstop={22: 0.0}`) `PAR(33)`
+being pinned at a physically meaningless constant here does not
+prevent the other three free parameters from finding it. Run 9
+restarts from Run 8's own first point (not a `uzr` hit - see this
+module's own docstring header on `some_result()[0]`) and retraces the
+same branch in the opposite direction, without the `uzstop` bound this
+time.
 
 Run 10 restarts from the very same Belyakov point Runs 4 and 5 already
 used (this module's own Run 4's first `uzr` hit) and, symmetrically to
@@ -129,9 +141,9 @@ implementation does label) - a fold-detection threshold difference
 right at a region both implementations are evidently close to some
 kind of degeneracy in regardless, since real Auto-07p's own last two
 points there barely move at all either. Run 7's own single `uzr` hit -
-by design, not a
-genuine zero (see this module's own docstring above) - matches real
-Auto-07p closely in `a` and `c` (6 significant digits) but only to
+by design, not a genuine zero (see this module's own docstring above)
+- matches real Auto-07p closely in `a` and `c` (6 significant digits)
+but only to
 2-3 in the wildly-swinging test-function value itself
 (`PAR(33)`, in the billions one step earlier and one step later),
 consistent with a test function passing through a pole rather than a
