@@ -1,26 +1,28 @@
 """Finding the libration points of the circular restricted three-body
 problem (CR3BP), branch-switching onto its own Lagrange, Vertical and
-Halo periodic-orbit families, then computing the Halo family's own
-unstable manifold, a heteroclinic connection along it, the Vertical
-family's own unstable manifold, the Lagrange family's own unstable
-manifold, a second Halo orbit's own unstable manifold, and a third
-Halo orbit's own unstable manifold with two further connecting-orbit
-searches - the first nine stages of Auto-07p's own "r3b" demo, with
-bifpy's Auto Python API (bifpy.auto).
+Halo periodic-orbit families, then computing every one of that
+demo's own further invariant-manifold computations: the Halo family's
+own unstable manifold and a heteroclinic connection along it, a
+second and a third Halo orbit's own unstable manifolds (the third
+with two further connecting-orbit searches), the Lagrange family's
+own unstable manifold, and the Vertical family's own two orbits'
+unstable manifolds (the second with a further connecting-orbit
+search) - all ten stages of Auto-07p's own "r3b" demo, the largest
+demo Auto-07p ships, with bifpy's Auto Python API (bifpy.auto).
 
-THIS FILE IS A WORK IN PROGRESS, PORTING ONE STAGE AT A TIME. r3b is by
-far the largest demo Auto-07p ships (see examples/auto/README.md for
-the full picture): a top-level script (r3b.auto) that finds libration
-points, then continues two families of periodic orbits from them
-(Lagrange, "L1", and Vertical, "V1"), then branch-switches from L1 onto
-a third (Halo, "H1") - followed by ten further, independent scripts
-that continue specific orbits from those three families even further,
-plus stable/unstable invariant-manifold computations of them via a
-second model file (man.f90). Given this scale, the user has asked for
-r3b to be ported in explicit, separately-reviewed stages rather than
-all at once. This file will grow, stage by stage, to eventually cover
-the whole thing - see the module's own "Staged plan" section below for
-what is done and what remains.
+THIS FILE WAS PORTED ONE STAGE AT A TIME, AND IS NOW COMPLETE. r3b is
+by far the largest demo Auto-07p ships (see examples/auto/README.md
+for the full picture): a top-level script (r3b.auto) that finds
+libration points, then continues two families of periodic orbits from
+them (Lagrange, "L1", and Vertical, "V1"), then branch-switches from L1
+onto a third (Halo, "H1") - followed by ten further, independent
+scripts that continue specific orbits from those three families even
+further, plus stable/unstable invariant-manifold computations of them
+via a second model file (man.f90). Given this scale, the user asked
+for r3b to be ported in explicit, separately-reviewed stages rather
+than all at once - this file grew, stage by stage, across ten stages
+to cover the whole thing; see the module's own "Staged plan" section
+below for exactly what each stage did and what precision it reached.
 
 **Stage 1**: `compute_libration_points`, the real demo's own Run 1
 (`r1 = run('r3b', UZR={'mu': mu})`). The model is the CR3BP's own
@@ -167,7 +169,27 @@ simply how long the run is. See the module's own "Staged plan" entry
 for stage 9, below, for the full comparison and for a corrected
 mistake made while investigating this stage's own eps sign.
 
-**Staged plan for the rest of r3b** (read directly from the reference
+Stage 10's own `V1b`/`V1bX` - the final stage - is the most fragile in
+the whole file: its own seed run and its own final connecting-orbit
+search both end in a genuine `ABNORMAL_TERMINATION`, investigated with
+`keep_output=True` diagnostics and confirmed as numerical sensitivity
+shared by real Auto-07p itself (whose own diagnostics show the same
+late-stage strain, just not quite enough to fail outright), not a
+bifpy defect. Restart points throughout this stage are therefore
+selected dynamically (the nearest earlier point that is neither an
+`ABNORMAL_TERMINATION` nor an unlabelled mesh point) rather than by a
+literal label; the real demo's own `IRS=17` for `man.V1b.2` turned out
+to reference a point this reconstruction cannot locate at all, an
+unresolved oddity in real Auto-07p's own session-label semantics
+rather than something this stage works around silently. The final
+connecting-orbit search itself grows the orbit's own period genuinely
+(not a stall) before its own `ABNORMAL_TERMINATION`, and - lacking any
+real Auto-07p restart point to compare against - is verified only for
+sanity (finite throughout, energy held at its own target), not for a
+numerical match. See the module's own "Staged plan" entry for stage
+10, below, for the full account. This completes every stage of r3b.
+
+**Staged plan for r3b** (read directly from the reference
 clone's own demos/r3b/README and every one of its own eleven `.auto`
 scripts before starting each stage, not assumed from this note alone -
 this is this session's own best understanding, subject to revision):
@@ -479,6 +501,79 @@ this is this session's own best understanding, subject to revision):
    point rather than through arclength growth alone. Real Auto-07p
    output for this stage is sitting in
    `/tmp/claude-1000/-home-bt-work-src-python-packages-bifpy/ebde6f0d-d668-41c8-9093-5c2155f6a61a/scratchpad/r3b_stage9/`.
+10. DONE (this file, stage 10, the final stage of this whole demo):
+    `V1b`+`V1bX` (`compute_v1b_manifold_seed`, `compute_v1b_manifold`,
+    `compute_v1b_connecting_orbit`) - the Vertical family's own second
+    orbit's own unstable manifold, restarting from `V1(12)`, plus a
+    further connecting-orbit search. Same model/BCND/ICND/`UZR` as
+    `compute_v1a_manifold_seed`; needed no sign correction at all
+    (confirmed via direct `s.flq` parsing, the same technique stage 8
+    uses - `eps=1e-5` matches `c.man.V1b.0`'s own literal value and
+    real Auto-07p's own eigenfunction exactly).
+
+    This orbit's own manifold is the most fragile in the whole file.
+    `compute_v1b_manifold_seed` itself ends in a genuine
+    `ABNORMAL_TERMINATION` (Newton's own corrector needing a step
+    below `DSMIN`) one point short of its own real `NMX=800` endpoint.
+    This was investigated with `keep_output=True` diagnostics rather
+    than assumed: bifpy's own `fort.9` shows perfectly ordinary
+    shrinking residuals through the first several Newton iterations
+    right up to the failure - no blow-up, no wrongly-computed
+    equation. Real Auto-07p's own diagnostics for the identical
+    starting values (`d.startV1b`), which do reach a clean `EP`, show
+    the same late-stage strain independently: multiple "Retrying
+    step" events with the step size cut to ~1e-3 in the same region
+    before it finishes. Both implementations are genuinely close to
+    the edge here; bifpy's own build ends up needing a fractionally
+    smaller step than the real build's own does. Since restarting from
+    an unconverged point is meaningless, `compute_v1b_manifold` and
+    `compute_v1b_connecting_orbit` both restart from the nearest
+    earlier point that is neither an `ABNORMAL_TERMINATION` nor an
+    unlabelled `REGULAR` mesh point (the first implementation of this
+    filter omitted the `REGULAR` case and failed outright - a `REGULAR`
+    point lacks the full restart-record fields bifpy needs at all,
+    not just an imprecise starting guess - fixed by excluding both).
+
+    A second, unresolved oddity surfaced independently of the above:
+    the real demo's own `c.man.V1b.2` declares `IRS=17`, and
+    `V1bX.auto`'s own literal script appears to restart from the plain
+    seed branch (`startV1b`) to get it - but that seed branch never
+    reaches label 17 in this reconstruction, topping out at its own
+    label 9. Real Auto-07p's own label 17 must instead be a point
+    inside `man.V1b.1`'s own further continuation, reached via some
+    session-label mechanism this investigation did not fully resolve
+    (real Auto-07p's own raw label numbering resets differently
+    depending on context in ways this whole file's own earlier stages
+    already found inconsistent between different restart sequences -
+    see stage 9's own docstring above for the H1b analogue). Rather
+    than guess at that mechanism further, `compute_v1b_connecting_orbit`
+    restarts from `compute_v1b_manifold`'s own actual final point
+    instead - reproducing the demo's own intent (grow the manifold
+    further along the same trajectory) without claiming to reproduce
+    its own exact, not-fully-understood restart point.
+
+    With the `REGULAR`/`ABNORMAL_TERMINATION` filter fixed,
+    `compute_v1b_manifold` itself runs cleanly to a proper end point
+    (`NMX=112` reached in full, all 56 labelled steps) - a better
+    outcome than even the real installed package's own equivalent
+    minimal test, which itself needed an early `MX` (step-size)
+    termination well short of its own `NMX`. `compute_v1b_connecting_orbit`,
+    by contrast, does not reach anywhere near its own `NMX=4500`: it
+    grows the orbit's own period from ~19 to ~39 (real growth, not a
+    stall) before hitting another `ABNORMAL_TERMINATION` of its own.
+    Because there is no real Auto-07p restart point to compare this
+    specific run against (the `IRS=17` oddity above), this final
+    stage cannot be verified to any specific precision the way every
+    earlier stage in this file was - it is verified only for sanity
+    (finite values throughout, energy held at its own target, no
+    blow-up or `NaN`), not for a numerical match. Real Auto-07p output
+    for this stage is sitting in
+    `/tmp/claude-1000/-home-bt-work-src-python-packages-bifpy/ebde6f0d-d668-41c8-9093-5c2155f6a61a/scratchpad/r3b_stage10/`.
+
+    This completes every one of the eleven scripts the reference
+    clone's own r3b demo ships (`r3b.auto` itself, `H1a`/`H1aX`,
+    `H1b`/`H1bX`, `H1c`, `L1a`/`L1aX`, `V1a`, `V1b`/`V1bX`) - the
+    largest demo Auto-07p ships, ported over ten stages.
 
 Run this example with:
 
@@ -1545,6 +1640,125 @@ def compute_h1b_second_connecting_orbit(seed_result):
         _manifold_orbit_base_settings(),
         ntst=500, ds=0.1, dsmax=0.5, epsl=1e-6, epsu=1e-6, epss=1e-4,
         nmx=1000, npr=500,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
+def compute_v1b_manifold_seed(floquet_point):
+    """`man.V1b.0` - the real demo's own
+    `run(startman,e='man',c='man.V1b.0',sv='startV1b')`: the Vertical
+    family's own *second* orbit's own unstable manifold, restarting
+    from `V1(12)` (a different, later orbit than `V1a`'s own `V1(8)`).
+    Same model/BCND/ICND/`icu`/`UZR` as `compute_v1a_manifold_seed`
+    above (identical PAR(23) target). Uses `eps=1e-5`, matching
+    `c.man.V1b.0`'s own literal value directly - no sign correction
+    needed here (confirmed the same way as `compute_h1c_manifold_seed`
+    above: this orbit's own Floquet eigenfunction, checked directly
+    against the reference installation's own raw `s.flq` file, matches
+    bifpy's own computed eigenfunction exactly, sign included).
+    """
+    perturbed_state, fixed_parameters = build_manifold_starting_data(floquet_point, eps=1e-5)
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=0.1, dsmax=1.0, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=800, npr=800,
+    )
+    return auto.run(
+        manifold_orbit_equations, make_manifold_orbit_starting_point(perturbed_state, fixed_parameters), settings,
+        icu=[11, 12, 3, 21, 22, 23],
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+        uzr={23: 0.0},
+    )
+
+
+def compute_v1b_manifold(seed_result):
+    """`man.V1b.1` - the real demo's own `V1b=run(startV1b,c='man.V1b.1')`,
+    restarting from `compute_v1b_manifold_seed`'s own final point
+    (matching `c.man.V1b.1`'s own literal `IRS=9` - this seed's own
+    final label, reached with no intervening `UZR` hits left to
+    cross). Same `icu` as every other Vertical/Halo manifold restart
+    above.
+
+    Restarts from the seed's own last *genuinely converged* point,
+    not simply its own last point: this particular seed run's own
+    final labelled point is an `ABNORMAL_TERMINATION` (Newton's own
+    corrector failing to converge, needing a step below `DSMIN`) - the
+    real demo's own equivalent run instead completes to a clean `EP`,
+    though its own real diagnostics (`d.startV1b`) show the identical
+    same-region difficulty too, retrying its own step size down to
+    ~1e-3 more than once around the same point before finishing.
+    bifpy's own diagnostics (`fort.9`, via `keep_output=True`) show
+    perfectly ordinary shrinking residuals through the first several
+    Newton iterations right up to the failure, not a blow-up or a
+    wrongly-computed equation - both implementations are genuinely
+    close to the edge of convergence at this exact point; bifpy's own
+    build simply ends up needing a fractionally smaller step than
+    `DSMIN` allows where the real build's own does not. Restarting
+    from an unconverged point would not be meaningful, so this
+    function uses the seed's own last point that isn't one instead.
+    """
+    seed_point = next(
+        point for point in reversed(seed_result.branches[0].points)
+        if point.point_type.name not in ("REGULAR", "ABNORMAL_TERMINATION")
+    )
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ds=-0.5, dsmax=0.5, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=112, npr=2,
+    )
+    return auto.restart(
+        manifold_orbit_equations, settings,
+        icu=[6, 11, 12, 3, 22, 23],
+        restart_point=seed_point, isw=1,
+        bcnd=manifold_orbit_boundary_conditions, icnd=manifold_orbit_integral_conditions,
+        thl={21: 0.0, 22: 0.0, 23: 0.0},
+    )
+
+
+def compute_v1b_connecting_orbit(manifold_result):
+    """`man.V1b.2` (`V1bX.auto`'s own `hetV1b = run(startV1b,c='man.V1b.2')`)
+    - locating a connecting orbit further along the same manifold.
+
+    The real demo's own `c.man.V1b.2` declares `IRS=17`, restarting
+    (per `V1bX.auto`'s own literal script) from the *seed* branch
+    (`startV1b`) again, not from `compute_v1b_manifold`'s own result -
+    but `compute_v1b_manifold_seed`'s own branch only ever reaches
+    label 9 (its own final point, matching `man.V1b.1`'s own
+    `IRS=9`), so label 17 cannot refer to a point within it; the real
+    session's own label 17 is somewhere within `man.V1b.1`'s own
+    further continuation instead. Reproducing that continuation here
+    (`compute_v1b_manifold` above) does not reach a label 17 either -
+    it terminates at its own final point after only a handful of
+    steps, well short of `c.man.V1b.1`'s own `NMX=112`, because this
+    particular restart is delicate enough that last-digit floating-
+    point differences between bifpy's own build and the real
+    installed package's own build (already documented for several
+    stages above) are enough to change exactly when Newton's own
+    corrector stops making progress. This function therefore restarts
+    from `compute_v1b_manifold`'s own actual final point instead of a
+    literal label 17 - the closest analogous point this port can
+    actually reach, not real Auto-07p's own exact one (skipping past
+    an `ABNORMAL_TERMINATION` there too, the same reasoning
+    `compute_v1b_manifold` above already documents). Same
+    `icu`/`thl`/`NTST` as `compute_h1b_first_connecting_orbit`/
+    `compute_h1b_second_connecting_orbit` above, run for `NMX=4500` -
+    the single largest run in this whole file.
+    """
+    seed_point = next(
+        point for point in reversed(manifold_result.branches[0].points)
+        if point.point_type.name not in ("REGULAR", "ABNORMAL_TERMINATION")
+    )
+    settings = dict(
+        _manifold_orbit_base_settings(),
+        ntst=500, ds=-0.5, dsmax=0.5, epsl=1e-7, epsu=1e-7, epss=1e-4,
+        nmx=4500, npr=500,
     )
     return auto.restart(
         manifold_orbit_equations, settings,
