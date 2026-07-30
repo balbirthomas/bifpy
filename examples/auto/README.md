@@ -151,9 +151,10 @@ all parabolic-PDE sub-modes - `IPS` 11/12/14/16/17):
 above), `enz`/`chu` (ported above - both exercise `MXBF`'s
 negative-sign convention, "trace each bifurcating branch in one
 direction only", which is fully supported), `pla` (ported above),
-`plp` (ported above), `pp2` (ported above), `pp3` (its own second/third runs need
-`pvls=` to expose the full orbit mesh, not yet supported - see the
-Pending Tasks list in `docs/TODO.md`), `tfc` (ported above), `tor` (ported above), `wav` (ported above),
+`plp` (ported above), `pp2` (ported above), `pp3` (ported above - only
+its own third run, continuing the same Hopf bifurcation as a
+two-parameter locus with no `pvls` involved, is skipped, being
+structurally identical to `ppp`'s own already-ported run 3), `tfc` (ported above), `tor` (ported above), `wav` (ported above),
 `ffn` (ported above), `lcbp` (ported above),
 `pen` (ported above), `log` (ported above), `exp` (ported
 above), `ivp` (ported above), `lrz` (ported above), `hen` (ported
