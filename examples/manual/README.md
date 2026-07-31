@@ -1,13 +1,20 @@
-# bifpy manual: a guided tour of bifpy.auto and bifpy.diagrams
+# bifpy manual: a guided tour of bifpy.auto, bifpy.diagrams, and bifpy.views
 
 Every script here uses bifpy's Auto Python API (`bifpy.auto`) to run a
-continuation, and (from the third example on) bifpy's visualization API
-(`bifpy.diagrams`) to plot the result. Unlike `examples/auto/` (a
+continuation, and one of bifpy's two visualization APIs to look at the
+result - `bifpy.diagrams` (static 2D/3D Matplotlib diagrams), from the
+third example on, or `bifpy.views` (an interactive 3D PyVista viewer),
+in the last two. Unlike `examples/auto/` (a
 working Python port of every demo Auto-07p itself ships, one script per
 real demo - see that directory's own README.md), this directory is a
 self-contained manual: read the examples in order, top to bottom, each
 one building on ideas the previous ones already introduced, rather than
 dipping in for a specific technique.
+
+The last two examples (`bifpy.views`) need the optional "views" extra,
+not required by anything earlier in this manual:
+
+    pip install bifpy[views]
 
 Every example is richly commented and richly documented in its own
 module docstring - reading the source of each one *is* the manual;
@@ -23,7 +30,7 @@ python examples/manual/<file>.py
 
 ## Reading order
 
-| # | Example | Model | New in `bifpy.auto` | New in `bifpy.diagrams` |
+| # | Example | Model | New in `bifpy.auto` | New in `bifpy.diagrams`/`bifpy.views` |
 |---|---------|-------|----------------------|--------------------------|
 | 1 | [`saddle_node_bifurcation.py`](saddle_node_bifurcation.py) | Saddle-node/fold normal form: `u**2 = p` | `auto.run`, a model's `func`/`stpnt`, settings, `ContinuationResult` | `bifurcation_diagram` (2D, default styling) |
 | 2 | [`transcritical_bifurcation.py`](transcritical_bifurcation.py) | Transcritical normal form: `x' = p*x - x**2` | Continuing equilibria (`IPS_EQUILIBRIUM`), `Stability`, `eigenvalues`, `PointType.BRANCH_POINT` | `coloring="type"`, overlaying a hand-plotted curve on the same Axes |
@@ -36,6 +43,8 @@ python examples/manual/<file>.py
 | 9 | [`predator_prey_paradox_of_enrichment.py`](predator_prey_paradox_of_enrichment.py) | Rosenzweig-MacArthur predator-prey model (Rosenzweig, 1971) | A second, independent equilibrium-then-cycles worked example, on a real cited model | A three-panel figure combining both diagram types |
 | 10 | [`cusp_catastrophe_continuation.py`](cusp_catastrophe_continuation.py) | Cusp normal form: `mu + lambda*x - x**3 = 0` | Continuing a fold's own *locus* in two parameters (`isw=ISW_SPECIAL_POINT_LOCUS`, the default) | A 3D surface built from several plain-Matplotlib one-parameter runs, combined with a `bifurcation_diagram` |
 | 11 | [`homoclinic_orbit_continuation.py`](homoclinic_orbit_continuation.py) | A homoclinic (saddle-to-saddle) orbit | `IPS_HOMCONT`, `HomoclinicOrbit`, `truncation_length` | `solution_diagram` on a `HomoclinicOrbit`, real-time reconstruction |
+| 12 | [`interactive_3d_viewer.py`](interactive_3d_viewer.py) | (reuses #8's own model/results) | *(none)* | `bifpy.views.Viewer`: `bifurcation_view`/`solution_view`, "tube" style, `coloring="type"`/`"label"`, overlay across two `Viewer` calls |
+| 13 | [`interactive_3d_viewer_advanced.py`](interactive_3d_viewer_advanced.py) | (reuses #6's and #10's own models/results) | *(none)* | `style="surface"` for `bifurcation_view` (a genuine `bifpy.views` extension, not a PLAUT04 port), `Viewer.enable_picking`, `Viewer.animate_solution` |
 
 Examples 1-4 use standard textbook normal forms (the simplest possible
 equation exhibiting each bifurcation, with no other structure to
@@ -59,3 +68,17 @@ independently of Auto-07p, using Scipy (examples 8-9) - rather than
 asking you to simply trust the output or the plot. Look for this
 comparison in each example's own printed table before trusting its own
 plot.
+
+Examples 12-13 introduce no new continuation or bifurcation at all -
+each reuses a model and result an earlier example already verified this
+way, and looks at it through `bifpy.views` instead - so there is
+nothing new there to re-derive a closed form for. What each one *does*
+check is its own new visualization claim specifically: example 13's
+own picking part derives a closed-form Floquet multiplier
+(`exp(-4*pi/omega)`) not spelled out in example 6, printed next to
+Auto-07p's own computed value before inviting you to click and see the
+same number appear in the pick popup; its own animation part points out
+that the orbit's own first and last mesh points already coincide
+(example 6's own closed form, the unit circle) - the animation you are
+about to watch is not introducing a new claim, only sweeping smoothly
+through one already checked.
