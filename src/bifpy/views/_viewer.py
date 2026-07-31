@@ -1106,12 +1106,18 @@ class Viewer:
             # finite max_steps (the whole burst finishes quickly, then
             # the timer self-destroys - see that method's own last
             # line), but exactly wrong for a deliberately-unbounded live
-            # animation. Registering a plain repeating VTK timer
-            # ourselves instead - a real TimerEvent fires this callback
-            # once per tick, returning control to the interactor in
-            # between, exactly like every other event it processes - is
-            # what actually keeps the window responsive while animating
-            # forever.
+            # animation. Already reported and fixed upstream
+            # (pyvista/pyvista#7956, fixed by pyvista/pyvista#7958,
+            # released in PyVista 0.47.0 - this environment's own
+            # installed 0.44.1 predates it), but this workaround stays
+            # correct either way: it uses the same lower-level VTK timer
+            # primitives PyVista's own (now-fixed) implementation relies
+            # on internally, not a copy of its own buggy logic.
+            # Registering a plain repeating VTK timer ourselves instead
+            # - a real TimerEvent fires this callback once per tick,
+            # returning control to the interactor in between, exactly
+            # like every other event it processes - is what actually
+            # keeps the window responsive while animating forever.
             frame_state = {"frame": 0}
 
             def _on_timer(*_args):
