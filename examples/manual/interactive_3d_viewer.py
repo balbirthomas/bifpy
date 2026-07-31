@@ -174,8 +174,19 @@ def van_der_pol_part():
     viewer = views.Viewer()
     tube = pv.lines_from_points(points).tube(radius=diagonal * 0.008)
     viewer.plotter.add_mesh(tube, color="tab:blue")
+    # location="origin" - as bifpy.views.Viewer's own internal show_bounds
+    # calls all use, and for the same reason: PyVista's own default
+    # ("closest") re-decides which bounding-box edges to actually draw
+    # on every frame, based on camera position, so rotating the scene
+    # at all makes them visibly jump between edges - "origin" instead
+    # picks its own triad once, from the data alone, never the camera.
+    # This call is not one of Viewer's own (see this function's own
+    # comment for why this plot is built by hand) - the same fix still
+    # applies, since it is the same underlying pyvista.Plotter.show_bounds
+    # call either way.
     viewer.plotter.show_bounds(
         xtitle="mu", ytitle="amplitude, exaggerated (not to scale)", ztitle="period",
+        location="origin",
     )
     print()
     print(f"Showing the branch of orbits in 3D, with amplitude's own real variation exaggerated "

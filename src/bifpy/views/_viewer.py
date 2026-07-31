@@ -547,10 +547,22 @@ class Viewer:
                 self.plotter.add_legend(handles, name="bifpy_views_legend")
 
         self.plotter.remove_bounds_axes()
+        # location="origin" (not PyVista's own default, "closest"):
+        # confirmed directly (rendering the same scene across a sweep of
+        # camera angles) that "closest" - which axis edges the bounds
+        # box actually draws - is re-decided fresh on every frame, based
+        # on which triad is nearest the current camera position, so
+        # rotating the scene at all makes them visibly jump from one
+        # edge to another. "origin" picks its own triad once, based on
+        # the data alone (whichever corner is closest to the origin),
+        # never the camera - the same edges stay put throughout, exactly
+        # what makes lining an axis up with the window's own border by
+        # eye actually possible.
         self.plotter.show_bounds(
             xtitle=xlabel if xlabel is not None else _data.bifurcation_column_label(x, branches),
             ytitle=ylabel if ylabel is not None else _data.bifurcation_column_label(y, branches),
             ztitle=zlabel if zlabel is not None else _data.bifurcation_column_label(z, branches),
+            location="origin",
         )
 
         self._last_view = "bifurcation"
@@ -843,10 +855,13 @@ class Viewer:
                 self.plotter.add_legend(handles, name="bifpy_views_legend")
 
         self.plotter.remove_bounds_axes()
+        # location="origin" - see bifurcation_view's own comment on its
+        # identical call for why (not PyVista's own default, "closest").
         self.plotter.show_bounds(
             xtitle=xlabel if xlabel is not None else _data.solution_column_label(x, solutions),
             ytitle=ylabel if ylabel is not None else _data.solution_column_label(y, solutions),
             ztitle=zlabel if zlabel is not None else _data.solution_column_label(z, solutions),
+            location="origin",
         )
 
         self._last_view = "solution"
@@ -1055,10 +1070,13 @@ class Viewer:
             series.append((primary_color, positions))
 
         self.plotter.remove_bounds_axes()
+        # location="origin" - see bifurcation_view's own comment on its
+        # identical call for why (not PyVista's own default, "closest").
         self.plotter.show_bounds(
             xtitle=xlabel if xlabel is not None else _data.solution_column_label(x, solutions),
             ytitle=ylabel if ylabel is not None else _data.solution_column_label(y, solutions),
             ztitle=zlabel if zlabel is not None else _data.solution_column_label(z, solutions),
+            location="origin",
         )
 
         all_positions = [position for _color, positions in series for position in positions]
