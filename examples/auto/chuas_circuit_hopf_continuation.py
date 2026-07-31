@@ -45,6 +45,14 @@ orbits - the beginning of Chua's circuit's own famous route to chaos.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running chu.auto unmodified.
 
+Ends by plotting every branch together with bifpy.diagrams.bifurcation_diagram:
+alpha against the L2-norm solution measure, colored by stability
+(coloring="stability" - STABLE_COLOR/UNSTABLE_COLOR below approximate
+PLAUT04's own blue/red). chu's own real demo ships no plaut04.rc of its
+own - this matches abc's own (a plain 2D bifurcation diagram, alpha/
+L2-norm, stability-colored), the same default this directory already
+uses whenever a real demo has no view of its own to match.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -53,11 +61,16 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def _smoothed_negative_resistor(x, k, a0, a1):
@@ -160,6 +173,20 @@ def main():
     )
     print(f"Computed {len(orbits.branches[0].points)} points along the bifurcating periodic-orbit family:\n")
     print_branch(orbits.branches[0].points, extra_columns=("max x", "max y", "max z"))
+
+    fig, ax = plt.subplots(figsize=(9, 7))
+    diagrams.bifurcation_diagram(
+        result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    diagrams.bifurcation_diagram(
+        orbits, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+    )
+    ax.set_xlabel("alpha")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("chu: Chua's circuit")
+    plt.show()
 
 
 if __name__ == "__main__":
