@@ -268,6 +268,29 @@ def test_bifurcation_diagram_branch_coloring_reuses_a_color_for_a_repeated_branc
     assert len(curve_colors) == 2
 
 
+def test_bifurcation_diagram_stability_coloring_uses_color_list_positionally():
+    result = _cusp_result()
+    assert any(p.stability.name == "UNSTABLE" for p in result.branches[0].points)
+    assert any(p.stability.name == "STABLE" for p in result.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(
+        result, coloring="stability", color_list=["#012169", "#c8102e"],
+    )
+    colors = {line.get_color() for line in ax.lines}
+    assert "#012169" in colors  # stable runs
+    assert "#c8102e" in colors  # unstable runs
+
+
+def test_bifurcation_diagram_stability_coloring_rejects_stability_false():
+    with pytest.raises(ValueError, match="needs stability=True"):
+        diagrams.bifurcation_diagram(_cusp_result(), coloring="stability", stability=False)
+
+
+def test_bifurcation_diagram_stability_coloring_rejects_too_few_colors():
+    with pytest.raises(ValueError, match="needs at least two colors"):
+        diagrams.bifurcation_diagram(_cusp_result(), coloring="stability", color_list=["#012169"])
+
+
 def test_bifurcation_diagram_rejects_an_unrecognized_coloring():
     with pytest.raises(ValueError, match="coloring must be one of"):
         diagrams.bifurcation_diagram(_cusp_result(), coloring="bogus")

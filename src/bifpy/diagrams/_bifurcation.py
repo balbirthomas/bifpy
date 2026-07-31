@@ -189,16 +189,28 @@ def bifurcation_diagram(
         results.SolutionBranch.branch_number (branches sharing a
         number get the same color), "curve" sequentially in the order
         branches were drawn (always distinct, even if two branches
-        happen to share a branch_number), or "type", which colors each
+        happen to share a branch_number), "type", which colors each
         special point's own marker by its results.PointType instead,
-        leaving the curve itself a single neutral color. None draws
-        everything - curve and every marker - in a single color.
+        leaving the curve itself a single neutral color, or
+        "stability", which colors each solid/dashed run directly by
+        its own results.Stability (color_list[0] for stable runs,
+        color_list[1] for unstable ones - Auto-07p's own PLAUT04
+        convention, confirmed directly in its own manual: "blue is
+        stable, and red is unstable" - not a claim about bifurcation
+        diagrams generally, just this one tool's own choice) - needs
+        stability=True (a single, undivided run has no per-stability
+        color to pick) and at least two colors in color_list. None
+        draws everything - curve and every marker - in a single color.
     :type coloring: str | None
     :param color_list: Colors to cycle through for coloring. None (the
         default) uses matplotlib's own currently active color cycle
         (see bifpy.diagrams._style.resolve_color_list), so a diagram's
         default coloring follows whatever style is already active
-        rather than a fixed palette bifpy chooses.
+        rather than a fixed palette bifpy chooses. For
+        coloring="stability" specifically, exactly the first two
+        entries are used, positionally (stable, then unstable) - not
+        cycled through per-category the way every other coloring
+        option uses it.
     :type color_list: collections.abc.Sequence[str] | None
     :param point_markers: Overrides the default marker symbol used for
         one or more results.PointType values (see
@@ -240,19 +252,31 @@ def bifurcation_diagram(
         own plot(hide=True) convention.
     :rtype: matplotlib.axes.Axes
     :raises ValueError: if coloring is not one of "branch", "type",
-        "curve", or None; or if ax was given but does not match z's
-        own 2D/3D requirement (see bifpy.diagrams._style.resolve_axes).
+        "curve", "stability", or None; if coloring="stability" is
+        given together with stability=False, or with fewer than two
+        colors in color_list; or if ax was given but does not match
+        z's own 2D/3D requirement (see bifpy.diagrams._style.resolve_axes).
     """
-    if coloring not in ("branch", "type", "curve", None):
+    if coloring not in ("branch", "type", "curve", "stability", None):
         raise ValueError(
-            f"coloring must be one of 'branch', 'type', 'curve', or None, "
+            f"coloring must be one of 'branch', 'type', 'curve', 'stability', or None, "
             f"not {coloring!r}."
+        )
+    if coloring == "stability" and not stability:
+        raise ValueError(
+            "coloring=\"stability\" needs stability=True (its own default) - a single, "
+            "undivided run (stability=False) has no per-stability color to pick."
         )
 
     branches = _branches(result)
     three_dimensional = z is not None
     ax = _style.resolve_axes(ax, three_dimensional)
     color_list = _style.resolve_color_list(color_list)
+    if coloring == "stability" and len(color_list) < 2:
+        raise ValueError(
+            f"coloring=\"stability\" needs at least two colors in color_list (stable, then "
+            f"unstable) - got {len(color_list)}."
+        )
     markers = dict(_style.DEFAULT_POINT_TYPE_MARKERS)
     if point_markers:
         markers.update(point_markers)
@@ -274,6 +298,15 @@ def bifurcation_diagram(
         marker_colors = _style.assign_category_colors(special_types, color_list)
     else:
         marker_colors = None
+
+    if coloring == "stability":
+        stability_colors = {
+            results.Stability.STABLE: color_list[0],
+            results.Stability.NOT_EVALUATED: color_list[0],
+            results.Stability.UNSTABLE: color_list[1],
+        }
+    else:
+        stability_colors = None
 
     for index, branch in enumerate(branches):
         if coloring == "branch":
@@ -303,6 +336,7 @@ def bifurcation_diagram(
             stability=stability,
             label_points=label_points,
             three_dimensional=three_dimensional,
+            stability_colors=stability_colors,
             **kwargs,
         )
 
@@ -320,6 +354,9 @@ def bifurcation_diagram(
         elif coloring == "curve":
             for index, branch in enumerate(branches):
                 handles.append(Line2D([], [], color=line_colors[index], label=f"Branch {branch.branch_number}"))
+        elif coloring == "stability":
+            handles.append(Line2D([], [], linestyle="-", color=color_list[0], label="Stable"))
+            handles.append(Line2D([], [], linestyle="--", color=color_list[1], label="Unstable"))
         if handles:
             ax.legend(handles=handles)
 

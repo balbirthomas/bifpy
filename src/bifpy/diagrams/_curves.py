@@ -68,6 +68,7 @@ def draw_curve(
     stability,
     label_points,
     three_dimensional,
+    stability_colors=None,
     **kwargs,
 ):
     """Draws one curve - a solution branch, or one overlaid orbit's
@@ -123,6 +124,16 @@ def draw_curve(
         triples (True) or (x, y) pairs (False) - which matplotlib call
         signature to use.
     :type three_dimensional: bool
+    :param stability_colors: Overrides color per run by its own
+        Stability instead (see bifpy.diagrams._bifurcation.bifurcation_diagram's
+        own coloring="stability") - a mapping with an entry for every
+        results.Stability member; color, and marker_colors, are both
+        ignored when this is given (every marker takes its own point's
+        stability color instead - see stabilities above). None (every
+        other coloring option) leaves color/marker_colors in charge, as
+        before. Only meaningful together with stability=True - a
+        single, undivided run has no per-stability color to pick.
+    :type stability_colors: collections.abc.Mapping[results.Stability, str] | None
     :param kwargs: Forwarded to every underlying ax.plot call for the
         curve's own line segments (not its special-point markers or
         point labels, which always use point_markers's own marker and
@@ -149,7 +160,8 @@ def draw_curve(
             # at the point where the stability changed, rather than
             # stopping just short of it.
             draw_start = start - 1 if start > 0 else start
-            ax.plot(*plot_args(draw_start, stop), linestyle=_linestyle_for(value), color=color, **kwargs)
+            run_color = stability_colors[value] if stability_colors is not None else color
+            ax.plot(*plot_args(draw_start, stop), linestyle=_linestyle_for(value), color=run_color, **kwargs)
     else:
         ax.plot(*plot_args(0, len(xs)), color=color, **kwargs)
 
@@ -157,7 +169,10 @@ def draw_curve(
         marker = point_markers.get(point_type)
         if marker is None:
             continue
-        marker_color = color if marker_colors is None else marker_colors.get(point_type, color)
+        if stability_colors is not None:
+            marker_color = stability_colors[stabilities[index]]
+        else:
+            marker_color = color if marker_colors is None else marker_colors.get(point_type, color)
         if three_dimensional:
             ax.scatter([xs[index]], [ys[index]], [zs[index]], marker=marker, color=marker_color)
         else:

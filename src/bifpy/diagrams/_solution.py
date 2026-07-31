@@ -288,12 +288,23 @@ def solution_diagram(
     :type stability: bool
     :param coloring: How to assign colors from color_list across
         multiple overlaid solutions: by results.PointType, point
-        number, branch number, or label. None draws everything in a
-        single color.
+        number, branch number, label, or "stability" - color_list[0]
+        for a stable solution, color_list[1] for an unstable one
+        (Auto-07p's own PLAUT04 convention - see
+        bifpy.diagrams.bifurcation_diagram's own coloring for the
+        same convention, confirmed directly against its own manual).
+        Unlike bifurcation_diagram, a whole solution has only one
+        stability of its own (see stability above) - no stability=True
+        requirement here, since there is no per-run split to need it
+        for. None draws everything in a single color.
     :type coloring: str | None
     :param color_list: Colors to cycle through for coloring. None (the
         default) uses matplotlib's own currently active color cycle
-        (see bifpy.diagrams._style.resolve_color_list).
+        (see bifpy.diagrams._style.resolve_color_list). For
+        coloring="stability" specifically, exactly the first two
+        entries are used, positionally (stable, then unstable) - not
+        cycled through per-category the way every other coloring
+        option uses it.
     :type color_list: collections.abc.Sequence[str] | None
     :param point_markers: As in bifurcation_diagram - overrides the
         default marker symbol used for one or more results.PointType
@@ -327,15 +338,16 @@ def solution_diagram(
         matplotlib.pyplot.show() itself.
     :rtype: matplotlib.axes.Axes
     :raises ValueError: if coloring is not one of "type", "point",
-        "branch", "label", or None; if labels was given but orbit is
-        already a single solution; if x/y/z is "t" for a solution with
-        no mesh; or if ax was given but does not match z's own 2D/3D
-        requirement.
+        "branch", "label", "stability", or None; if
+        coloring="stability" is given with fewer than two colors in
+        color_list; if labels was given but orbit is already a single
+        solution; if x/y/z is "t" for a solution with no mesh; or if
+        ax was given but does not match z's own 2D/3D requirement.
     :raises TypeError: if orbit is not one of the accepted types.
     """
-    if coloring not in ("type", "point", "branch", "label", None):
+    if coloring not in ("type", "point", "branch", "label", "stability", None):
         raise ValueError(
-            f"coloring must be one of 'type', 'point', 'branch', 'label', or "
+            f"coloring must be one of 'type', 'point', 'branch', 'label', 'stability', or "
             f"None, not {coloring!r}."
         )
 
@@ -343,6 +355,11 @@ def solution_diagram(
     three_dimensional = z is not None
     ax = _style.resolve_axes(ax, three_dimensional)
     color_list = _style.resolve_color_list(color_list)
+    if coloring == "stability" and len(color_list) < 2:
+        raise ValueError(
+            f"coloring=\"stability\" needs at least two colors in color_list (stable, then "
+            f"unstable) - got {len(color_list)}."
+        )
     markers = dict(_style.DEFAULT_POINT_TYPE_MARKERS)
     if point_markers:
         markers.update(point_markers)
@@ -362,9 +379,18 @@ def solution_diagram(
     else:
         marker_colors = None
 
+    if coloring == "stability":
+        stability_colors = {
+            results.Stability.STABLE: color_list[0],
+            results.Stability.NOT_EVALUATED: color_list[0],
+            results.Stability.UNSTABLE: color_list[1],
+        }
+
     for solution in solutions:
         if category_attribute is not None:
             line_color = line_colors[getattr(solution, category_attribute)]
+        elif coloring == "stability":
+            line_color = stability_colors[solution.stability]
         else:
             line_color = color_list[0]
 
@@ -409,6 +435,9 @@ def solution_diagram(
                     [], [], linestyle="None", marker=markers[point_type], color=color,
                     label=point_type.name.replace("_", " ").title(),
                 ))
+        elif coloring == "stability":
+            handles.append(Line2D([], [], linestyle="-", color=color_list[0], label="Stable"))
+            handles.append(Line2D([], [], linestyle="--", color=color_list[1], label="Unstable"))
         else:
             category_name = {"point": "Point", "branch": "Branch", "label": "Label"}[coloring]
             for value, color in line_colors.items():
