@@ -63,10 +63,13 @@ bifpy.diagrams.bifurcation_diagram, matching the real demo's own
 default PLAUT04 view exactly (confirmed directly in its own
 plaut04.rc, shipped alongside ab.f90/c.ab.*): a 2D bifurcation diagram
 ("3D = No"), d against the L2-norm solution measure ("X/Y Axis
-Bifurcation = 0, 1") - PLAUT04's own tube style has no real 2D
-equivalent, so bifpy.diagrams draws ordinary lines instead, and its
-own stability convention (solid/dashed) stands in for plaut04.rc's own
-stability coloring ("Coloring Method = -6"). Run 1's own b-sweep is not
+Bifurcation = 0, 1"), colored by stability (coloring="stability" -
+plaut04.rc's own "Coloring Method = -6"; STABLE_COLOR/UNSTABLE_COLOR
+below approximate PLAUT04's own blue/red, confirmed directly against
+its own manual) - PLAUT04's own tube style has no real 2D equivalent,
+so bifpy.diagrams draws ordinary lines instead, solid/dashed by
+stability too (bifpy.diagrams's own convention, layered on top of
+color here, not replacing it). Run 1's own b-sweep is not
 part of this plot, matching ab.auto's own sv(ab, 'ab') - it only ever
 produced seeds, never appearing in the real demo's own saved "ab"
 itself.
@@ -84,6 +87,13 @@ import matplotlib.pyplot as plt
 from bifpy import auto, diagrams
 
 ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see periodically_forced_fitzhugh_nagumo_continuation.py's own docstring for the full convention
+
+# PLAUT04's own default stable/unstable colors (confirmed directly
+# against Auto-07p's own manual: "blue is stable, and red is unstable")
+# - not pixel-identical to its own literal (0,0,1)/(1,0,0), but the
+# same blue/red families.
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
 
@@ -229,14 +239,24 @@ def main():
     # result overlaid together, matching ab.auto's own sv(ab, 'ab')
     # after combining exactly these (not run 1's own b-sweep, which
     # only ever produced seeds, never appears in ab.auto's own saved
-    # "ab" itself). "Coloring Method = -6" (stability) corresponds to
-    # bifpy.diagrams's own solid/dashed convention here, not a color.
+    # "ab" itself). "Coloring Method = -6" (stability) is coloring="stability"
+    # here (STABLE_COLOR/UNSTABLE_COLOR approximate PLAUT04's own
+    # blue/red), with bifpy.diagrams's own solid/dashed convention
+    # layered on top, not replacing it. PLAUT04's own default does not
+    # distinguish which run a given segment came from either, only its
+    # own stability, so neither does this.
     fig, ax = plt.subplots(figsize=(9, 7))
+    first = True
     for run_2 in d_continuation_results:
-        diagrams.bifurcation_diagram(run_2, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:blue"])
+        diagrams.bifurcation_diagram(
+            run_2, x=0, y="solution_measure", ax=ax,
+            coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=first,
+        )
+        first = False
     for orbits in orbit_results:
         diagrams.bifurcation_diagram(
-            orbits, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:orange"],
+            orbits, x=0, y="solution_measure", ax=ax,
+            coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
         )
     ax.set_xlabel("d")
     ax.set_ylabel("L2-norm (solution measure)")

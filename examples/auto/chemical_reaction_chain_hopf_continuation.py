@@ -33,11 +33,13 @@ Ends by plotting every run together with bifpy.diagrams.bifurcation_diagram,
 matching the real demo's own default PLAUT04 view exactly (confirmed
 directly in its own plaut04.rc, shipped alongside abc.f90/c.abc.*): a
 2D bifurcation diagram (plaut04.rc's own "3D = No"), d against the
-L2-norm solution measure ("X/Y Axis Bifurcation = 0, 1") - PLAUT04's
+L2-norm solution measure ("X/Y Axis Bifurcation = 0, 1"), colored by
+stability (coloring="stability" - plaut04.rc's own "Coloring
+Method = -6"; STABLE_COLOR/UNSTABLE_COLOR below approximate PLAUT04's
+own blue/red, confirmed directly against its own manual) - PLAUT04's
 own tube style has no real 2D equivalent, so bifpy.diagrams draws
-ordinary lines instead, and its own stability convention (solid/dashed)
-stands in for plaut04.rc's own stability coloring ("Coloring
-Method = -6").
+ordinary lines instead, solid/dashed by stability too (bifpy.diagrams's
+own convention, layered on top of color here, not replacing it).
 
 Run this example with:
 
@@ -53,6 +55,13 @@ import numpy
 from bifpy import auto, diagrams
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
+
+# PLAUT04's own default stable/unstable colors (confirmed directly
+# against Auto-07p's own manual: "blue is stable, and red is unstable")
+# - not pixel-identical to its own literal (0,0,1)/(1,0,0), but the
+# same blue/red families.
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def reaction_chain(state, parameters):
@@ -164,15 +173,25 @@ def main():
     # the L2-norm solution measure), "Graph Style = 1" (tubes - bifpy.diagrams's
     # own 2D lines are the closest static equivalent), every run
     # (equilibrium plus all four bifurcating periodic-orbit families)
-    # overlaid together (plaut04.rc's own "Coloring Method = -6",
-    # stability, corresponds to bifpy.diagrams's own solid/dashed
-    # convention here rather than a color) - matching abc.auto's own
-    # save(abc, 'abc') after combining every run into one.
+    # overlaid together with coloring="stability" (plaut04.rc's own
+    # "Coloring Method = -6"): stable runs colored STABLE_COLOR, unstable
+    # ones UNSTABLE_COLOR - PLAUT04's own default convention, confirmed
+    # directly against its own manual ("blue is stable, and red is
+    # unstable") - stability is still solid/dashed too, bifpy.diagrams's
+    # own convention layered on top, not replaced by color. Matches
+    # abc.auto's own save(abc, 'abc') after combining every run into
+    # one - PLAUT04's own default does not distinguish which of these
+    # runs a given segment came from at all, only its own stability, so
+    # neither does this.
     fig, ax = plt.subplots(figsize=(9, 7))
-    diagrams.bifurcation_diagram(result, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:blue"])
+    diagrams.bifurcation_diagram(
+        result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
     for orbits in orbit_results:
         diagrams.bifurcation_diagram(
-            orbits, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:orange"],
+            orbits, x=0, y="solution_measure", ax=ax,
+            coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
         )
     ax.set_xlabel("d")
     ax.set_ylabel("L2-norm (solution measure)")
