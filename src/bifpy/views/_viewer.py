@@ -2,10 +2,10 @@
 results (see bifpy.results), built on PyVista - Auto-07p's own
 PLAUT04 tool's direct equivalent (see the manual's own "Plotting Tool
 PLAUT04" chapter), covering PLAUT04's core interactive-viewer
-capability (rotate/pan/zoom, several draw styles, coloring, a
-legend) - not (yet - see docs/TODO.md's own Task #103 "Phase 2" entry
-for the full roadmap) PLAUT04's surface style, orbit animation, or
-click-to-pick Floquet multipliers.
+capability (rotate/pan/zoom, several draw styles including surface -
+see Viewer.solution_view's own style - coloring, a legend) - not (yet
+- see docs/TODO.md's own Task #103 "Phase 2" entry for the full
+roadmap) orbit animation or click-to-pick Floquet multipliers.
 """
 
 import pyvista as pv
@@ -137,9 +137,13 @@ class Viewer:
             "line" (a thin polyline), "tube" (a solid 3D tube, its own
             radius chosen automatically from the data's own scale),
             or "point" (a dense point cloud at every computed point,
-            no connecting line). PLAUT04's own fourth style, "surface"
-            (stitching a whole family of curves into one continuous
-            swept sheet), is not yet implemented - see docs/TODO.md.
+            no connecting line). "surface" is not accepted here - see
+            solution_view's own style for what it means - confirmed
+            directly against Auto-07p's own PLAUT04 source that it
+            offers no such style for a bifurcation diagram at all
+            (plaut04/src/bifurcation.c++'s own render() dispatches on
+            TUBE/NURBS/a plain default only, never SURFACE), unlike
+            its own solution diagram, which does.
         :type style: str
         :param stability: Whether to draw an unstable run at reduced
             opacity (bifpy.views's own equivalent of
@@ -209,6 +213,14 @@ class Viewer:
             raise ValueError(
                 f"coloring must be one of 'branch', 'type', 'curve', or None, "
                 f"not {coloring!r}."
+            )
+        if style == "surface":
+            raise ValueError(
+                "style=\"surface\" is not available for bifurcation_view - confirmed "
+                "directly against Auto-07p's own PLAUT04 source that it offers no such "
+                "style for a bifurcation diagram at all (only for a solution diagram - "
+                "see Viewer.solution_view's own style); use "
+                "\"line\"/\"tube\"/\"point\" instead."
             )
 
         if self._resolve_clear("bifurcation", clear):
@@ -339,7 +351,22 @@ class Viewer:
         :param labels: Which labeled solutions to overlay, when orbit
             is a branch or result - see solution_diagram's own labels.
         :type labels: bool | collections.abc.Container[int] | None
-        :param style: As bifurcation_view's own style.
+        :param style: As bifurcation_view's own style ("line"/"tube"/
+            "point"), plus one more only available here: "surface" -
+            stitches every overlaid solution (see labels/orbit above)
+            into one continuous swept sheet, connecting each pair of
+            *consecutive* solutions' own corresponding mesh points -
+            confirmed directly against Auto-07p's own PLAUT04 source
+            (plaut04/src/solution.c++'s own drawABranchUsingSurface)
+            that this is exactly its own "surface" style's own
+            behavior for a solution diagram (unlike a bifurcation
+            diagram, which has no such style at all - see
+            bifurcation_view's own style). Needs at least two
+            solutions, all with the same number of mesh points, and
+            coloring left at its own default of None (a single sheet
+            has no well-defined way to color individual solutions
+            within it differently - see the ValueError this raises
+            otherwise).
         :type style: str
         :param stability: As bifurcation_view's own stability -
             applies to a whole overlaid solution at once here (a
@@ -385,6 +412,15 @@ class Viewer:
                 f"coloring must be one of 'type', 'point', 'branch', 'label', or "
                 f"None, not {coloring!r}."
             )
+        if style == "surface" and coloring is not None:
+            raise ValueError(
+                "style=\"surface\" draws every overlaid solution stitched into a single "
+                "sheet, in one color throughout (matching Auto-07p's own PLAUT04 - see "
+                "plaut04/src/solution.c++'s own drawABranchUsingSurface) - coloring, which "
+                "distinguishes individual solutions from each other, is not meaningful "
+                "here; pass coloring=None (the default for solution_view), or use "
+                "style=\"line\"/\"tube\"/\"point\" instead."
+            )
 
         if self._resolve_clear("solution", clear):
             self.plotter.clear_actors()
@@ -395,58 +431,79 @@ class Viewer:
         if point_markers:
             markers.update(point_markers)
 
-        category_attribute = {
-            "point": "point_number", "branch": "branch_number", "label": "label",
-        }.get(coloring)
-        line_colors = None
-        if category_attribute is not None:
-            line_colors = _style.assign_category_colors(
-                (getattr(solution, category_attribute) for solution in solutions), color_list
-            )
-
-        marker_colors = None
-        if coloring == "type":
-            special_types = (
-                solution.point_type for solution in solutions
-                if markers.get(solution.point_type) is not None
-            )
-            marker_colors = _style.assign_category_colors(special_types, color_list)
-
-        for solution in solutions:
+        if style == "surface":
+            rows = []
+            for solution in solutions:
+                xs = _data.resolve_solution_column(solution, x)
+                ys = _data.resolve_solution_column(solution, y)
+                zs = _data.resolve_solution_column(solution, z)
+                rows.append(list(zip(xs, ys, zs)))
+            _curves.draw_surface(self.plotter, rows, color=color_list[0], **kwargs)
+            for solution, coordinates in zip(solutions, rows):
+                mesh_size = len(solution.state)
+                point_types = [solution.point_type] + [results.PointType.REGULAR] * (mesh_size - 1)
+                point_labels = [solution.label] + [0] * (mesh_size - 1)
+                _curves.draw_markers_and_labels(
+                    self.plotter, coordinates, point_types, point_labels,
+                    color=color_list[0], point_markers=point_markers, marker_colors=None,
+                    label_points=label_points, glyph_size=_style.default_glyph_size(coordinates),
+                )
+            line_colors = None
+            marker_colors = None
+        else:
+            category_attribute = {
+                "point": "point_number", "branch": "branch_number", "label": "label",
+            }.get(coloring)
+            line_colors = None
             if category_attribute is not None:
-                line_color = line_colors[getattr(solution, category_attribute)]
-            else:
-                line_color = color_list[0]
+                line_colors = _style.assign_category_colors(
+                    (getattr(solution, category_attribute) for solution in solutions), color_list
+                )
 
-            mesh_size = len(solution.state)
-            xs = _data.resolve_solution_column(solution, x)
-            ys = _data.resolve_solution_column(solution, y)
-            zs = _data.resolve_solution_column(solution, z)
-            coordinates = list(zip(xs, ys, zs))
+            marker_colors = None
+            if coloring == "type":
+                special_types = (
+                    solution.point_type for solution in solutions
+                    if markers.get(solution.point_type) is not None
+                )
+                marker_colors = _style.assign_category_colors(special_types, color_list)
 
-            # A whole solution has one stability, and at most one point
-            # type/label of its own - not one per mesh point - so only
-            # its own first mesh point carries them; every other mesh
-            # point is REGULAR/unlabeled (see bifpy.diagrams's own
-            # solution_diagram for the same rule).
-            stabilities = [solution.stability] * mesh_size
-            point_types = [solution.point_type] + [results.PointType.REGULAR] * (mesh_size - 1)
-            point_labels = [solution.label] + [0] * (mesh_size - 1)
+            for solution in solutions:
+                if category_attribute is not None:
+                    line_color = line_colors[getattr(solution, category_attribute)]
+                else:
+                    line_color = color_list[0]
 
-            _curves.draw_curve(
-                self.plotter,
-                coordinates,
-                stabilities,
-                point_types,
-                point_labels,
-                color=line_color,
-                style=style,
-                point_markers=point_markers,
-                marker_colors=marker_colors,
-                stability=stability,
-                label_points=label_points,
-                **kwargs,
-            )
+                mesh_size = len(solution.state)
+                xs = _data.resolve_solution_column(solution, x)
+                ys = _data.resolve_solution_column(solution, y)
+                zs = _data.resolve_solution_column(solution, z)
+                coordinates = list(zip(xs, ys, zs))
+
+                # A whole solution has one stability, and at most one
+                # point type/label of its own - not one per mesh point
+                # - so only its own first mesh point carries them;
+                # every other mesh point is REGULAR/unlabeled (see
+                # bifpy.diagrams's own solution_diagram for the same
+                # rule).
+                stabilities = [solution.stability] * mesh_size
+                point_types = [solution.point_type] + [results.PointType.REGULAR] * (mesh_size - 1)
+                point_labels = [solution.label] + [0] * (mesh_size - 1)
+
+                _curves.draw_curve(
+                    self.plotter,
+                    coordinates,
+                    stabilities,
+                    point_types,
+                    point_labels,
+                    color=line_color,
+                    style=style,
+                    point_markers=point_markers,
+                    marker_colors=marker_colors,
+                    stability=stability,
+                    label_points=label_points,
+                    **kwargs,
+                )
 
         if legend and coloring is not None:
             handles = []

@@ -183,6 +183,51 @@ def draw_curve(
     else:
         add_bulk(0, len(points))
 
+    draw_markers_and_labels(
+        plotter, coordinates, point_types, point_labels,
+        color=color, point_markers=point_markers, marker_colors=marker_colors,
+        label_points=label_points, glyph_size=glyph_size,
+    )
+
+
+def draw_markers_and_labels(
+    plotter, coordinates, point_types, point_labels, *,
+    color, point_markers, marker_colors, label_points, glyph_size,
+):
+    """Marks each special point in coordinates with its own 3D glyph,
+    and annotates any requested one with its own label number - the
+    part of draw_curve's own job that is the same regardless of how
+    the bulk curve itself was drawn (line, tube, point, or - see
+    draw_surface - surface), factored out so draw_surface can reuse it
+    without duplicating this logic.
+
+    :param plotter: The Plotter to draw onto.
+    :type plotter: pyvista.Plotter
+    :param coordinates: One (x, y, z) tuple per sample point.
+    :type coordinates: collections.abc.Sequence[tuple[float, float, float]]
+    :param point_types: One results.PointType per sample point, same
+        order as coordinates.
+    :type point_types: collections.abc.Sequence[results.PointType]
+    :param point_labels: One label (0 for unlabeled) per sample point,
+        same order as coordinates.
+    :type point_labels: collections.abc.Sequence[int]
+    :param color: The glyph color to use wherever marker_colors does
+        not override it for a given point's own type.
+    :type color: str
+    :param point_markers: Overrides _style.DEFAULT_POINT_TYPE_GLYPHS
+        for one or more PointType values.
+    :type point_markers: collections.abc.Mapping | None
+    :param marker_colors: Overrides color for a special point's own
+        glyph, by PointType; None to use color for every glyph.
+    :type marker_colors: collections.abc.Mapping[results.PointType, str] | None
+    :param label_points: Which points to annotate with their own label
+        number - True for all, a container of specific ints for only
+        those, False for none.
+    :type label_points: bool | collections.abc.Container[int]
+    :param glyph_size: The overall size to draw each glyph at - see
+        _style.default_glyph_size.
+    :type glyph_size: float
+    """
     markers = dict(_style.DEFAULT_POINT_TYPE_GLYPHS)
     if point_markers:
         markers.update(point_markers)
@@ -192,7 +237,7 @@ def draw_curve(
         if shape is None:
             continue
         marker_color = color if marker_colors is None else marker_colors.get(point_type, color)
-        glyph = shape(tuple(points[index]), glyph_size)
+        glyph = shape(tuple(coordinates[index]), glyph_size)
         plotter.add_mesh(glyph, color=marker_color)
 
     if label_points:
@@ -202,5 +247,56 @@ def draw_curve(
             if label_points is not True and label not in label_points:
                 continue
             plotter.add_point_labels(
-                [tuple(points[index])], [str(label)], show_points=False, shape=None,
+                [tuple(coordinates[index])], [str(label)], show_points=False, shape=None,
             )
+
+
+def draw_surface(plotter, rows_of_coordinates, *, color, **kwargs):
+    """Draws several solutions' own shapes stitched into one
+    continuous swept sheet - bifpy.views's own equivalent of Auto-07p's
+    PLAUT04's own "surface" style (confirmed directly in its own
+    source, plaut04/src/solution.c++'s own drawABranchUsingSurface: it
+    connects each pair of *consecutive* orbits' own corresponding mesh
+    points into a strip, one pair at a time, the same idea this
+    function implements using pyvista.StructuredGrid instead of a
+    hand-built triangle strip).
+
+    Unlike draw_curve, this only ever draws in a single color (real
+    PLAUT04's own surface rendering does the same - one fixed
+    material for the whole sheet) and does not vary opacity by
+    stability - a single connected sheet spanning several solutions,
+    each potentially with a different stability of its own, has no
+    single well-defined "this run is stable" the way one solution
+    (draw_curve's own case) or one bifurcation-diagram run does.
+
+    :param plotter: The Plotter to draw onto.
+    :type plotter: pyvista.Plotter
+    :param rows_of_coordinates: One row per solution, each row a
+        sequence of (x, y, z) tuples in mesh order - every row must be
+        the same length (the same number of mesh points), since a
+        structured grid needs a rectangular array; see
+        Viewer.solution_view's own style argument for the ValueError
+        this raises when that does not hold.
+    :type rows_of_coordinates: collections.abc.Sequence[collections.abc.Sequence[tuple[float, float, float]]]
+    :param color: The sheet's own single color.
+    :type color: str
+    :param kwargs: Forwarded to the underlying plotter.add_mesh call.
+    :raises ValueError: if fewer than two rows are given (nothing to
+        stitch together), or if the rows are not all the same length.
+    """
+    if len(rows_of_coordinates) < 2:
+        raise ValueError(
+            f"style=\"surface\" needs at least two solutions to stitch together into a "
+            f"sheet, not {len(rows_of_coordinates)} - use style=\"line\"/\"tube\"/\"point\" "
+            f"for a single solution instead."
+        )
+    mesh_sizes = {len(row) for row in rows_of_coordinates}
+    if len(mesh_sizes) > 1:
+        raise ValueError(
+            f"style=\"surface\" needs every solution to have the same number of mesh "
+            f"points to stitch them into a rectangular sheet - got sizes {sorted(mesh_sizes)}."
+        )
+
+    grid = np.asarray(rows_of_coordinates, dtype=float)
+    surface = pv.StructuredGrid(grid[..., 0], grid[..., 1], grid[..., 2])
+    plotter.add_mesh(surface, color=color, **kwargs)

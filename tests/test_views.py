@@ -313,17 +313,66 @@ def test_solution_view_coloring_by_label_assigns_distinct_colors():
 # --- Draw styles -----------------------------------------------------------
 
 @pytest.mark.parametrize("style", ["line", "tube", "point"])
-def test_every_v1_draw_style_renders_without_error(style):
+def test_every_line_tube_point_style_renders_on_both_methods(style):
     result = _cusp_result()
-    viewer = views.Viewer()
-    viewer.bifurcation_view(result, x=0, y=0, z=0, style=style)
-    assert len(viewer.plotter.actors) > 0
+    point = _periodic_orbit_result().branches[0].labeled_points[0]
+
+    bifurcation_viewer = views.Viewer()
+    bifurcation_viewer.bifurcation_view(result, x=0, y=0, z=0, style=style)
+    assert len(bifurcation_viewer.plotter.actors) > 0
+
+    solution_viewer = views.Viewer()
+    solution_viewer.solution_view(point, x=0, y=1, z="t", style=style)
+    assert len(solution_viewer.plotter.actors) > 0
 
 
-def test_surface_style_is_not_yet_implemented():
+def test_bifurcation_view_rejects_surface_style():
+    # Confirmed directly against Auto-07p's own PLAUT04 source
+    # (plaut04/src/bifurcation.c++) that it offers no surface style
+    # for a bifurcation diagram at all - only for a solution diagram.
     result = _cusp_result()
-    with pytest.raises(ValueError, match="style must be one of"):
+    with pytest.raises(ValueError, match="not available for bifurcation_view"):
         views.Viewer().bifurcation_view(result, x=0, y=0, z=0, style="surface")
+
+
+def test_solution_view_surface_style_stitches_every_labeled_orbit_into_one_sheet():
+    branch = _periodic_orbit_result().branches[0]
+    mesh_size = len(branch.labeled_points[0].periodic_orbit.state)
+    assert all(len(point.periodic_orbit.state) == mesh_size for point in branch.labeled_points)
+
+    viewer = views.Viewer()
+    viewer.solution_view(branch, x="x", y="y", z="t", labels=True, style="surface")
+    surface_actors = [
+        actor for actor in viewer.plotter.actors.values()
+        if getattr(actor, "mapper", None) is not None
+        and actor.mapper.dataset.n_points == mesh_size * len(branch.labeled_points)
+    ]
+    assert len(surface_actors) == 1
+
+
+def test_solution_view_surface_style_rejects_coloring():
+    point = _periodic_orbit_result().branches[0].labeled_points[0]
+    with pytest.raises(ValueError, match="coloring, which distinguishes"):
+        views.Viewer().solution_view(
+            point, x=0, y=1, z="t", labels=None, style="surface", coloring="type",
+        )
+
+
+def test_solution_view_surface_style_needs_at_least_two_solutions():
+    point = _periodic_orbit_result().branches[0].labeled_points[0]
+    with pytest.raises(ValueError, match="needs at least two solutions"):
+        views.Viewer().solution_view(point, x=0, y=1, z="t", style="surface")
+
+
+def test_draw_surface_rejects_mismatched_mesh_sizes():
+    from bifpy.views import _curves
+
+    with pytest.raises(ValueError, match="same number of mesh points"):
+        _curves.draw_surface(
+            views.Viewer().plotter,
+            [[(0, 0, 0), (1, 1, 1)], [(0, 0, 1), (1, 1, 2), (2, 2, 2)]],
+            color="red",
+        )
 
 
 # --- Free functions (Design B: always fresh) ------------------------------
