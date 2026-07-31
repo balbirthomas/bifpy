@@ -22,14 +22,6 @@ import pyvista as pv
 from bifpy import results
 from bifpy.views import _animation, _curves, _data, _picking, _style
 
-_LIVE_ANIMATION_MAX_STEPS = 10 ** 9
-"""Viewer.animate_solution's own max_steps for a live (filename=None)
-pyvista.Plotter.add_timer_event - that call has no literal "run forever"
-option, so this stands in for one: at any plausible fps (see
-animate_solution's own duration=int(1000/fps)), this many steps still
-takes billions of real seconds to exhaust, indistinguishable from
-looping forever for as long as any real window stays open."""
-
 
 class Viewer:
     """An interactive 3D window to a bifpy solution/bifurcation
@@ -990,9 +982,14 @@ class Viewer:
             in.
         :type primary_color: str
         :param filename: None (the default) animates live, in this
-            Viewer's own window, once show() is called (a real-time
-            pyvista.Plotter.add_timer_event, matching PLAUT04's own
-            always-running behavior) - or a path ending in ".gif" or
+            Viewer's own window, once show() is called (a real-time,
+            repeating VTK timer, matching PLAUT04's own always-running
+            behavior - deliberately not pyvista.Plotter.add_timer_event,
+            whose own callback loops internally rather than yielding
+            back to the interactor between steps, confirmed directly in
+            its own source to block every other event, including the
+            one that would close the window, for as long as it runs)
+            - or a path ending in ".gif" or
             ".mp4" (or another pyvista.Plotter.open_movie-supported
             extension) to instead pre-render every frame and write it
             there (pyvista.Plotter.open_gif/open_movie), producing a
@@ -1097,10 +1094,33 @@ class Viewer:
                 self.plotter.write_frame()
             self.plotter.close()
         else:
-            self.plotter.add_timer_event(
-                max_steps=_LIVE_ANIMATION_MAX_STEPS, duration=int(1000 / fps),
-                callback=lambda step: _advance(step % len(times)),
-            )
+            # Deliberately not pyvista.Plotter.add_timer_event: confirmed
+            # directly in the installed PyVista's own source
+            # (pyvista.plotting.render_window_interactor.Timer.execute)
+            # that its own callback loops internally, from step 0 up to
+            # max_steps, in one single, synchronous burst on the first
+            # real VTK TimerEvent - never returning to VTK's own event
+            # loop in between steps, so no mouse/keyboard/close event
+            # (including the one that would quit the window) can be
+            # processed until every step has run. Harmless for a small,
+            # finite max_steps (the whole burst finishes quickly, then
+            # the timer self-destroys - see that method's own last
+            # line), but exactly wrong for a deliberately-unbounded live
+            # animation. Registering a plain repeating VTK timer
+            # ourselves instead - a real TimerEvent fires this callback
+            # once per tick, returning control to the interactor in
+            # between, exactly like every other event it processes - is
+            # what actually keeps the window responsive while animating
+            # forever.
+            frame_state = {"frame": 0}
+
+            def _on_timer(*_args):
+                _advance(frame_state["frame"])
+                frame_state["frame"] = (frame_state["frame"] + 1) % len(times)
+                self.plotter.render()
+
+            self.plotter.iren.add_observer("TimerEvent", _on_timer)
+            self.plotter.iren.create_timer(int(1000 / fps), repeating=True)
 
         return self
 
