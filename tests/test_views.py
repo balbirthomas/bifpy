@@ -326,14 +326,32 @@ def test_every_line_tube_point_style_renders_on_both_methods(style):
     assert len(solution_viewer.plotter.actors) > 0
 
 
-def test_bifurcation_view_rejects_surface_style():
-    # Confirmed directly against Auto-07p's own PLAUT04 source
-    # (plaut04/src/bifurcation.c++) that it offers no surface style
-    # for a bifurcation diagram at all - only for a solution diagram.
-    result = _cusp_result()
-    with pytest.raises(ValueError, match="not available for bifurcation_view"):
-        views.Viewer().bifurcation_view(result, x=0, y=0, z=0, style="surface")
+# --- Surface style: the shared resampling primitives themselves -----------
 
+def test_normalized_arclength_is_monotonic_through_a_fold():
+    from bifpy.views import _curves
+
+    # A path that folds back on itself in x (the coordinate a naive,
+    # non-arclength parametrization would get stuck on) - arclength
+    # must still increase strictly at every step.
+    coordinates = [(0, 0, 0), (1, 0, 0), (2, 0, 0), (1.5, 1, 0), (1, 2, 0)]
+    parameter = _curves.normalized_arclength(coordinates)
+    assert parameter[0] == 0.0
+    assert parameter[-1] == 1.0
+    assert all(later > earlier for earlier, later in zip(parameter, parameter[1:]))
+
+
+def test_resample_curve_reproduces_exact_values_at_original_parameter_points():
+    from bifpy.views import _curves
+
+    parameter = [0.0, 0.25, 0.6, 1.0]
+    coordinates = [(0.0, 1.0, 2.0), (1.0, 2.0, 3.0), (2.0, 1.0, 0.0), (3.0, 0.0, -1.0)]
+    resampled = _curves.resample_curve(parameter, coordinates, parameter)
+    for original, row in zip(coordinates, resampled):
+        assert all(math.isclose(a, b) for a, b in zip(original, row))
+
+
+# --- Surface style: solution_view -----------------------------------------
 
 def test_solution_view_surface_style_stitches_every_labeled_orbit_into_one_sheet():
     branch = _periodic_orbit_result().branches[0]
@@ -346,6 +364,18 @@ def test_solution_view_surface_style_stitches_every_labeled_orbit_into_one_sheet
         actor for actor in viewer.plotter.actors.values()
         if getattr(actor, "mapper", None) is not None
         and actor.mapper.dataset.n_points == mesh_size * len(branch.labeled_points)
+    ]
+    assert len(surface_actors) == 1
+
+
+def test_solution_view_surface_style_resample_argument_controls_resolution():
+    branch = _periodic_orbit_result().branches[0]
+    viewer = views.Viewer()
+    viewer.solution_view(branch, x="x", y="y", z="t", labels=True, style="surface", resample=30)
+    surface_actors = [
+        actor for actor in viewer.plotter.actors.values()
+        if getattr(actor, "mapper", None) is not None
+        and actor.mapper.dataset.n_points == 30 * len(branch.labeled_points)
     ]
     assert len(surface_actors) == 1
 
@@ -364,15 +394,94 @@ def test_solution_view_surface_style_needs_at_least_two_solutions():
         views.Viewer().solution_view(point, x=0, y=1, z="t", style="surface")
 
 
-def test_draw_surface_rejects_mismatched_mesh_sizes():
+def test_draw_surface_rejects_mismatched_row_lengths():
     from bifpy.views import _curves
 
-    with pytest.raises(ValueError, match="same number of mesh points"):
+    with pytest.raises(ValueError, match="resampled onto the same shared"):
         _curves.draw_surface(
             views.Viewer().plotter,
             [[(0, 0, 0), (1, 1, 1)], [(0, 0, 1), (1, 1, 2), (2, 2, 2)]],
             color="red",
         )
+
+
+# --- Surface style: bifurcation_view (a genuine bifpy extension, not a ----
+# --- PLAUT04 port - see Viewer.bifurcation_view's own style docstring) ----
+
+def _cusp_slice_result(lam):
+    """One equilibrium continuation of the cusp normal form
+    (mu + lambda*x - x**3 = 0) in mu, at a fixed value of lambda - used
+    to build several "slices" of the classic cusp catastrophe surface,
+    the same real use case examples/manual/cusp_catastrophe_continuation.py
+    already builds (there, by hand, from several independent line
+    plots rather than one genuinely stitched surface)."""
+    def equation(state, parameters):
+        x = state[0]
+        mu, lambda_ = parameters[0], parameters[1]
+        return [mu + lambda_ * x - x ** 3]
+
+    def starting_point(state, parameters, normalized_time):
+        state[0] = 0.0
+        parameters[0] = 0.0
+        parameters[1] = lam
+
+    settings = dict(
+        ips=auto.IPS_EQUILIBRIUM,
+        ndim=1, npar=2, nmx=60,
+        ntst=5, ncol=4, iad=3,
+        ilp=1, isp=2, mxbf=10, iads=1, itmx=8, itnw=5, nwtn=3, jac=0,
+        ds=0.02, dsmin=0.005, dsmax=0.1,
+        rl0=-2.0, rl1=2.0, a0=-1e300, a1=1e300,
+        epsl=1e-6, epsu=1e-6, epss=1e-4,
+    )
+    return auto.run(
+        equation, starting_point, settings, icu=[1],
+        parnames={1: "mu", 2: "lambda"}, unames={1: "x"},
+    )
+
+
+def test_bifurcation_view_surface_style_stitches_several_branches_via_arclength():
+    branches = [_cusp_slice_result(lam).branches[0] for lam in (-0.5, 0.5, 1.5)]
+    point_counts = [len(branch.points) for branch in branches]
+    assert len(set(point_counts)) > 1  # genuinely different raw counts - resampling is doing real work
+
+    viewer = views.Viewer()
+    viewer.bifurcation_view(branches, x="mu", y="lambda", z="x", style="surface", coloring=None)
+    expected_points = min(point_counts) * len(branches)
+    surface_actors = [
+        actor for actor in viewer.plotter.actors.values()
+        if getattr(actor, "mapper", None) is not None
+        and actor.mapper.dataset.n_points == expected_points
+    ]
+    assert len(surface_actors) == 1
+
+
+def test_bifurcation_view_surface_style_resolves_a_fixed_parameter_as_an_axis():
+    # "lambda" is held fixed for each individual run (not one of icu's
+    # own continued parameters) - this is exactly the gap found and
+    # fixed (_data._fixed_parameter_column) while building this
+    # feature: without it, this call would raise KeyError instead.
+    branches = [_cusp_slice_result(lam).branches[0] for lam in (-0.5, 0.5)]
+    viewer = views.Viewer()
+    viewer.bifurcation_view(branches, x="mu", y="lambda", z="x", style="surface", coloring=None)
+    surface_actor = next(
+        actor for actor in viewer.plotter.actors.values()
+        if getattr(actor, "mapper", None) is not None and actor.mapper.dataset.n_points > 10
+    )
+    lambda_values = sorted(set(round(v, 6) for v in surface_actor.mapper.dataset.points[:, 1]))
+    assert lambda_values == [-0.5, 0.5]
+
+
+def test_bifurcation_view_surface_style_rejects_coloring():
+    branches = [_cusp_slice_result(lam).branches[0] for lam in (-0.5, 0.5)]
+    with pytest.raises(ValueError, match="coloring, which distinguishes"):
+        views.Viewer().bifurcation_view(branches, x="mu", y="lambda", z="x", style="surface")
+
+
+def test_bifurcation_view_surface_style_needs_at_least_two_branches():
+    branch = _cusp_result().branches[0]
+    with pytest.raises(ValueError, match="needs at least two branches"):
+        views.Viewer().bifurcation_view(branch, x=0, y=0, z=0, style="surface", coloring=None)
 
 
 # --- Free functions (Design B: always fresh) ------------------------------

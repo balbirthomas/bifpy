@@ -211,6 +211,20 @@ def test_bifurcation_diagram_str_column_resolves_a_reserved_name():
     assert math.isclose(min(plotted_x), min(p.parameters[0] for p in branch.points), abs_tol=1e-9)
 
 
+def test_bifurcation_diagram_str_column_falls_back_to_a_fixed_parameter():
+    # "lambda" (PAR(2)) is held fixed throughout this run - not one of
+    # icu's own continued parameters, so never resolvable through
+    # SolutionBranch.__getitem__ itself - but its own constant value
+    # is still recoverable from a labeled point's own all_parameters.
+    result = auto.run(
+        _cusp_func, _cusp_stpnt, _cusp_settings(), icu=[1],
+        parnames={1: "mu", 2: "lambda"},
+    )
+    ax = diagrams.bifurcation_diagram(result, x="mu", y="lambda")
+    plotted_y = [value for line in ax.lines for value in line.get_ydata()]
+    assert all(math.isclose(value, 1.0, abs_tol=1e-9) for value in plotted_y)
+
+
 def test_bifurcation_diagram_marks_the_fold():
     result = _cusp_result()
     ax = diagrams.bifurcation_diagram(result, coloring="type")

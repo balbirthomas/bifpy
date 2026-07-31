@@ -2,7 +2,11 @@
 or one overlaid orbit's own shape - as PyVista mesh(es), with
 stability-dependent opacity and special-point glyphs, the actual
 PyVista calls both Viewer.bifurcation_view and Viewer.solution_view
-build on top of.
+build on top of. Also holds the surface style's own shared machinery
+(normalized_arclength, resample_curve, draw_surface): stitching several
+curves into one connected sheet, correctly even where one of them has
+passed through a fold (see normalized_arclength's own docstring for
+why that specifically needs care, not just convenience).
 
 A bifurcation diagram's branches and a solution diagram's overlaid
 orbits are drawn the same way once reduced to a sequence of (x, y, z)
@@ -251,32 +255,128 @@ def draw_markers_and_labels(
             )
 
 
+def normalized_arclength(coordinates):
+    """The cumulative Euclidean arclength along coordinates (a
+    sequence of (x, y, z) points, taken in order), normalized so it
+    runs from 0.0 (the first point) to 1.0 (the last) - a curve's own
+    intrinsic, always-monotonic position parameter, measured directly
+    in the same (x, y, z) space being displayed.
+
+    This is what makes stitching several *bifurcation* branches into a
+    surface (see draw_surface, and Viewer.bifurcation_view's own style)
+    mathematically sound even where a branch has passed through a fold
+    and doubled back on itself in x, y, or z individually (compare
+    results.Tangent's own docstring: Auto-07p's own pseudo-arclength
+    continuation - H. B. Keller, "Numerical Solution of Bifurcation and
+    Nonlinear Eigenvalue Problems", 1977; Kuznetsov, "Elements of
+    Applied Bifurcation Theory", for a modern textbook treatment -
+    exists specifically because parametrizing by an individual
+    coordinate becomes singular/multi-valued at exactly such a point,
+    while arclength never does). Resampling by geometric arclength
+    (see resample_curve) rather than by raw point index is what keeps
+    a stitched surface meaningful through a fold, rather than merely
+    plausible-looking away from one.
+
+    :param coordinates: One (x, y, z) tuple per point, in order.
+    :type coordinates: collections.abc.Sequence[tuple[float, float, float]]
+    :return: One value per point, 0.0 at the first, 1.0 at the last,
+        monotonically increasing in between - or all zeros if
+        coordinates has fewer than two points, or if every point
+        coincides (a curve of zero length has no meaningful arclength
+        parametrization to give).
+    :rtype: numpy.ndarray
+    """
+    points = np.asarray(coordinates, dtype=float)
+    if len(points) < 2:
+        return np.zeros(len(points))
+    segment_lengths = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    cumulative = np.concatenate(([0.0], np.cumsum(segment_lengths)))
+    total = cumulative[-1]
+    if total <= 0:
+        return np.zeros(len(points))
+    return cumulative / total
+
+
+def resample_curve(parameter, coordinates, target_parameter):
+    """Resamples coordinates to their own values at target_parameter,
+    by piecewise-linear interpolation against parameter - the same
+    approximation already implicit everywhere else a curve is drawn as
+    connected straight segments (style="line"/"tube" - see draw_curve),
+    just evaluated at a caller-chosen set of parameter values instead
+    of at Auto-07p's own originally-computed ones.
+
+    Used to bring several curves (several orbits' own mesh points, by
+    normalized_time - see Viewer.solution_view's own style; or several
+    bifurcation branches, by normalized_arclength - see
+    Viewer.bifurcation_view's own style) onto one shared parametrization
+    before stitching them into a surface with draw_surface, since a
+    structured grid needs every row to be the same length *and*
+    genuinely correspond position-for-position, not merely happen to
+    share a length by coincidence (two curves with the same number of
+    raw points are not necessarily sampled at the same relative
+    positions along their own length - Auto-07p's own adaptive step
+    sizing means they usually are not).
+
+    :param parameter: One monotonically increasing value per point in
+        coordinates (for example, normalized_time, or the output of
+        normalized_arclength).
+    :type parameter: collections.abc.Sequence[float]
+    :param coordinates: One (x, y, z) tuple per value in parameter, in
+        the same order.
+    :type coordinates: collections.abc.Sequence[tuple[float, float, float]]
+    :param target_parameter: The parameter values to resample onto -
+        typically evenly spaced across parameter's own range (see
+        numpy.linspace), shared across every curve being stitched into
+        one surface.
+    :type target_parameter: collections.abc.Sequence[float]
+    :return: One (x, y, z) row per value in target_parameter.
+    :rtype: numpy.ndarray
+    """
+    parameter = np.asarray(parameter, dtype=float)
+    coordinates = np.asarray(coordinates, dtype=float)
+    target_parameter = np.asarray(target_parameter, dtype=float)
+    return np.column_stack([
+        np.interp(target_parameter, parameter, coordinates[:, axis])
+        for axis in range(coordinates.shape[1])
+    ])
+
+
 def draw_surface(plotter, rows_of_coordinates, *, color, **kwargs):
-    """Draws several solutions' own shapes stitched into one
-    continuous swept sheet - bifpy.views's own equivalent of Auto-07p's
-    PLAUT04's own "surface" style (confirmed directly in its own
-    source, plaut04/src/solution.c++'s own drawABranchUsingSurface: it
-    connects each pair of *consecutive* orbits' own corresponding mesh
-    points into a strip, one pair at a time, the same idea this
-    function implements using pyvista.StructuredGrid instead of a
-    hand-built triangle strip).
+    """Draws several curves - several solutions' own shapes (see
+    Viewer.solution_view's own style), or several bifurcation
+    branches (see Viewer.bifurcation_view's own style) - stitched into
+    one continuous swept sheet, by connecting each pair of
+    *consecutive* rows' own corresponding points into a strip of
+    quadrilaterals, one pair at a time (a "ruled surface" or "lofted
+    surface" between the two - see, for example, Farin, "Curves and
+    Surfaces for CAGD", for the general technique). This is bifpy.views's
+    own equivalent of Auto-07p's own PLAUT04 "surface" style for a
+    solution diagram (confirmed directly in its own source,
+    plaut04/src/solution.c++'s own drawABranchUsingSurface, which
+    connects consecutive orbits' own mesh points the same way, using a
+    hand-built triangle strip instead of pyvista.StructuredGrid).
+
+    Every row must already be the same length and already correspond
+    position-for-position (see resample_curve, normally used to
+    produce rows_of_coordinates before this function ever sees them) -
+    this function itself only checks that the *lengths* match, as a
+    cheap defensive check, since a genuine mismatch this deep would
+    otherwise fail with a much more confusing error from
+    pyvista.StructuredGrid itself.
 
     Unlike draw_curve, this only ever draws in a single color (real
     PLAUT04's own surface rendering does the same - one fixed
     material for the whole sheet) and does not vary opacity by
-    stability - a single connected sheet spanning several solutions,
-    each potentially with a different stability of its own, has no
-    single well-defined "this run is stable" the way one solution
-    (draw_curve's own case) or one bifurcation-diagram run does.
+    stability - a single connected sheet spanning several curves, each
+    potentially with a different stability of its own, has no single
+    well-defined "this run is stable" the way one curve (draw_curve's
+    own case) does.
 
     :param plotter: The Plotter to draw onto.
     :type plotter: pyvista.Plotter
-    :param rows_of_coordinates: One row per solution, each row a
-        sequence of (x, y, z) tuples in mesh order - every row must be
-        the same length (the same number of mesh points), since a
-        structured grid needs a rectangular array; see
-        Viewer.solution_view's own style argument for the ValueError
-        this raises when that does not hold.
+    :param rows_of_coordinates: One row per curve, each row a sequence
+        of (x, y, z) tuples in the same shared parametrization's own
+        order - every row must be the same length.
     :type rows_of_coordinates: collections.abc.Sequence[collections.abc.Sequence[tuple[float, float, float]]]
     :param color: The sheet's own single color.
     :type color: str
@@ -286,15 +386,16 @@ def draw_surface(plotter, rows_of_coordinates, *, color, **kwargs):
     """
     if len(rows_of_coordinates) < 2:
         raise ValueError(
-            f"style=\"surface\" needs at least two solutions to stitch together into a "
+            f"style=\"surface\" needs at least two curves to stitch together into a "
             f"sheet, not {len(rows_of_coordinates)} - use style=\"line\"/\"tube\"/\"point\" "
-            f"for a single solution instead."
+            f"for a single one instead."
         )
     mesh_sizes = {len(row) for row in rows_of_coordinates}
     if len(mesh_sizes) > 1:
         raise ValueError(
-            f"style=\"surface\" needs every solution to have the same number of mesh "
-            f"points to stitch them into a rectangular sheet - got sizes {sorted(mesh_sizes)}."
+            f"style=\"surface\" needs every curve resampled onto the same shared "
+            f"parametrization before being stitched into a rectangular sheet - got "
+            f"sizes {sorted(mesh_sizes)} (see resample_curve)."
         )
 
     grid = np.asarray(rows_of_coordinates, dtype=float)

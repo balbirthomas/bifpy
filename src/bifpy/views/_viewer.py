@@ -1,13 +1,19 @@
 """bifpy.views.Viewer: an interactive 3D viewer for bifpy's own
 results (see bifpy.results), built on PyVista - Auto-07p's own
 PLAUT04 tool's direct equivalent (see the manual's own "Plotting Tool
-PLAUT04" chapter), covering PLAUT04's core interactive-viewer
-capability (rotate/pan/zoom, several draw styles including surface -
-see Viewer.solution_view's own style - coloring, a legend) - not (yet
-- see docs/TODO.md's own Task #103 "Phase 2" entry for the full
-roadmap) orbit animation or click-to-pick Floquet multipliers.
+PLAUT04" chapter) for the most part, covering PLAUT04's core
+interactive-viewer capability (rotate/pan/zoom, several draw styles,
+coloring, a legend) - not (yet - see docs/TODO.md's own Task #103
+"Phase 2" entry for the full roadmap) orbit animation or click-to-pick
+Floquet multipliers.
+
+One piece is not a PLAUT04 port at all: Viewer.bifurcation_view's own
+surface style (unlike Viewer.solution_view's own surface, which is)
+is a genuine bifpy extension, for a real use case PLAUT04 itself never
+covered - see that method's own style docstring.
 """
 
+import numpy as np
 import pyvista as pv
 
 from bifpy import results
@@ -109,6 +115,7 @@ class Viewer:
         ylabel=None,
         zlabel=None,
         clear=None,
+        resample=None,
         **kwargs,
     ):
         """Draws a bifurcation diagram - a computed quantity against a
@@ -136,14 +143,58 @@ class Viewer:
         :param style: How to draw the bulk of each branch's own curve:
             "line" (a thin polyline), "tube" (a solid 3D tube, its own
             radius chosen automatically from the data's own scale),
-            or "point" (a dense point cloud at every computed point,
-            no connecting line). "surface" is not accepted here - see
-            solution_view's own style for what it means - confirmed
-            directly against Auto-07p's own PLAUT04 source that it
-            offers no such style for a bifurcation diagram at all
+            "point" (a dense point cloud at every computed point, no
+            connecting line), or "surface" - stitches every branch in
+            result (see result above) into one continuous swept sheet,
+            connecting each pair of *consecutive* branches' own
+            corresponding points.
+
+            Unlike solution_view's own surface, this is not a port of
+            anything Auto-07p's own PLAUT04 has - confirmed directly
+            against its own source that it offers no surface style for
+            a bifurcation diagram at all
             (plaut04/src/bifurcation.c++'s own render() dispatches on
-            TUBE/NURBS/a plain default only, never SURFACE), unlike
-            its own solution diagram, which does.
+            TUBE/NURBS/a plain default only, never SURFACE). This is a
+            genuine bifpy extension, for a real use case PLAUT04 itself
+            never covered: visualizing a two-parameter family of
+            equilibria/solutions - for example, several ordinary
+            one-parameter continuations run at different fixed values
+            of a second parameter - as the single connected "equilibrium
+            surface" classically associated with such a family (see,
+            for example, Poston and Stewart, "Catastrophe Theory and
+            Its Applications", 1978, for the cusp catastrophe's own
+            surface - the same one examples/manual/
+            cusp_catastrophe_continuation.py already builds, by hand,
+            from several independent line plots rather than one
+            genuinely connected, shaded mesh).
+
+            Needs at least two branches, each with at least two points
+            of its own, and coloring left at its own default of None
+            (the same reasoning as solution_view's own surface: one
+            connected sheet has no well-defined way to color individual
+            branches within it differently). Unlike solution_view,
+            where every solution already has its own natural shared
+            parameter (normalized_time), a bifurcation branch has no
+            such thing on its own - each branch is instead resampled by
+            its own normalized_arclength (see
+            bifpy.views._curves.normalized_arclength), the cumulative
+            Euclidean distance along its own resolved (x, y, z)
+            coordinates, normalized to run from 0.0 to 1.0. This is not
+            an arbitrary choice: arclength is exactly the quantity
+            Auto-07p's own continuation algorithm itself already
+            parametrizes by (pseudo-arclength continuation - see
+            results.Tangent's own docstring, citing Keller, 1977, and
+            Kuznetsov's textbook) *because* it stays single-valued and
+            monotonic through a fold, where an individual coordinate
+            (mu, say) does not - so resampling by arclength keeps the
+            stitched surface meaningful even where a branch has crossed
+            a fold and doubled back on itself, which is exactly the
+            regime a cusp-like surface is interesting to look at in the
+            first place. Branches are connected in the order given -
+            order them yourself by whatever quantity you swept across
+            them (for example, increasing values of a second
+            parameter); nothing here re-sorts them by any parameter's
+            own value.
         :type style: str
         :param stability: Whether to draw an unstable run at reduced
             opacity (bifpy.views's own equivalent of
@@ -200,11 +251,21 @@ class Viewer:
             method has ever received on this Viewer - always
             explicitly overridable in either direction.
         :type clear: bool | None
+        :param resample: Only meaningful for style="surface" (silently
+            ignored otherwise): how many shared, evenly-spaced
+            arclength positions to resample every branch onto before
+            stitching them together (see style above). None (the
+            default) uses the smallest number of points any one branch
+            already has, rather than inventing more resolution than
+            the coarsest one actually computed.
+        :type resample: int | None
         :param kwargs: Forwarded to every underlying
             pyvista.Plotter.add_mesh call for each branch's own bulk
             curve (not its special-point glyphs or point labels).
         :raises ValueError: if coloring is not one of "branch",
-            "type", "curve", or None.
+            "type", "curve", or None; or if style="surface" is given
+            fewer than two branches, or any branch with fewer than two
+            points of its own (see style above).
         :return: This Viewer, so further calls can be chained (for
             example, viewer.bifurcation_view(...).show()).
         :rtype: Viewer
@@ -214,13 +275,14 @@ class Viewer:
                 f"coloring must be one of 'branch', 'type', 'curve', or None, "
                 f"not {coloring!r}."
             )
-        if style == "surface":
+        if style == "surface" and coloring is not None:
             raise ValueError(
-                "style=\"surface\" is not available for bifurcation_view - confirmed "
-                "directly against Auto-07p's own PLAUT04 source that it offers no such "
-                "style for a bifurcation diagram at all (only for a solution diagram - "
-                "see Viewer.solution_view's own style); use "
-                "\"line\"/\"tube\"/\"point\" instead."
+                "style=\"surface\" draws every branch stitched into a single sheet, in "
+                "one color throughout (the same reasoning as Viewer.solution_view's own "
+                "surface style) - coloring, which distinguishes individual branches from "
+                "each other, is not meaningful here; pass coloring=None explicitly (note "
+                "this method's own coloring default is \"type\", not None), or use "
+                "style=\"line\"/\"tube\"/\"point\" instead."
             )
 
         if self._resolve_clear("bifurcation", clear):
@@ -232,51 +294,100 @@ class Viewer:
         if point_markers:
             markers.update(point_markers)
 
-        line_colors = None
-        if coloring == "branch":
-            line_colors = _style.assign_category_colors(
-                (branch.branch_number for branch in branches), color_list
-            )
-        elif coloring == "curve":
-            line_colors = _style.assign_category_colors(range(len(branches)), color_list)
+        if style == "surface":
+            if len(branches) < 2:
+                raise ValueError(
+                    f"style=\"surface\" needs at least two branches to stitch together "
+                    f"into a sheet, not {len(branches)} - use "
+                    f"style=\"line\"/\"tube\"/\"point\" for a single branch instead."
+                )
+            if any(len(branch.points) < 2 for branch in branches):
+                raise ValueError(
+                    "style=\"surface\" needs every branch to have at least two points of "
+                    "its own, to define a normalized_arclength parametrization along it "
+                    "(see this method's own style docstring)."
+                )
 
-        marker_colors = None
-        if coloring == "type":
-            special_types = (
-                point.point_type
-                for branch in branches
-                for point in branch.points
-                if markers.get(point.point_type) is not None
-            )
-            marker_colors = _style.assign_category_colors(special_types, color_list)
+            all_coordinates = []
+            for branch in branches:
+                xs = _data.resolve_bifurcation_column(branch, x)
+                ys = _data.resolve_bifurcation_column(branch, y)
+                zs = _data.resolve_bifurcation_column(branch, z)
+                all_coordinates.append(list(zip(xs, ys, zs)))
 
-        for index, branch in enumerate(branches):
+            target_count = resample or min(len(coordinates) for coordinates in all_coordinates)
+            target = np.linspace(0.0, 1.0, target_count)
+            rows = [
+                _curves.resample_curve(_curves.normalized_arclength(coordinates), coordinates, target)
+                for coordinates in all_coordinates
+            ]
+            _curves.draw_surface(self.plotter, rows, color=color_list[0], **kwargs)
+
+            # Special-point glyphs/labels are still placed at every
+            # branch's own *original* (non-resampled) points, exactly
+            # as line/tube/point style does - a fold or branch point is
+            # a specific real point Auto-07p found, not something to
+            # reinterpolate.
+            for branch in branches:
+                xs = _data.resolve_bifurcation_column(branch, x)
+                ys = _data.resolve_bifurcation_column(branch, y)
+                zs = _data.resolve_bifurcation_column(branch, z)
+                coordinates = list(zip(xs, ys, zs))
+                _curves.draw_markers_and_labels(
+                    self.plotter, coordinates,
+                    [point.point_type for point in branch.points],
+                    [point.label for point in branch.points],
+                    color=color_list[0], point_markers=point_markers, marker_colors=None,
+                    label_points=label_points, glyph_size=_style.default_glyph_size(coordinates),
+                )
+            line_colors = None
+            marker_colors = None
+        else:
+            line_colors = None
             if coloring == "branch":
-                line_color = line_colors[branch.branch_number]
+                line_colors = _style.assign_category_colors(
+                    (branch.branch_number for branch in branches), color_list
+                )
             elif coloring == "curve":
-                line_color = line_colors[index]
-            else:
-                line_color = color_list[0]
+                line_colors = _style.assign_category_colors(range(len(branches)), color_list)
 
-            xs = _data.resolve_bifurcation_column(branch, x)
-            ys = _data.resolve_bifurcation_column(branch, y)
-            zs = _data.resolve_bifurcation_column(branch, z)
-            coordinates = list(zip(xs, ys, zs))
+            marker_colors = None
+            if coloring == "type":
+                special_types = (
+                    point.point_type
+                    for branch in branches
+                    for point in branch.points
+                    if markers.get(point.point_type) is not None
+                )
+                marker_colors = _style.assign_category_colors(special_types, color_list)
 
-            _curves.draw_curve(
-                self.plotter,
-                coordinates,
-                [point.stability for point in branch.points],
-                [point.point_type for point in branch.points],
-                [point.label for point in branch.points],
-                color=line_color,
-                style=style,
-                point_markers=point_markers,
-                marker_colors=marker_colors,
-                stability=stability,
-                label_points=label_points,
-                **kwargs,
-            )
+            for index, branch in enumerate(branches):
+                if coloring == "branch":
+                    line_color = line_colors[branch.branch_number]
+                elif coloring == "curve":
+                    line_color = line_colors[index]
+                else:
+                    line_color = color_list[0]
+
+                xs = _data.resolve_bifurcation_column(branch, x)
+                ys = _data.resolve_bifurcation_column(branch, y)
+                zs = _data.resolve_bifurcation_column(branch, z)
+                coordinates = list(zip(xs, ys, zs))
+
+                _curves.draw_curve(
+                    self.plotter,
+                    coordinates,
+                    [point.stability for point in branch.points],
+                    [point.point_type for point in branch.points],
+                    [point.label for point in branch.points],
+                    color=line_color,
+                    style=style,
+                    point_markers=point_markers,
+                    marker_colors=marker_colors,
+                    stability=stability,
+                    label_points=label_points,
+                    **kwargs,
+                )
 
         if legend and coloring is not None:
             handles = []
@@ -324,6 +435,7 @@ class Viewer:
         ylabel=None,
         zlabel=None,
         clear=None,
+        resample=None,
         **kwargs,
     ):
         """Draws a solution diagram - the shape of one or more computed
@@ -352,21 +464,33 @@ class Viewer:
             is a branch or result - see solution_diagram's own labels.
         :type labels: bool | collections.abc.Container[int] | None
         :param style: As bifurcation_view's own style ("line"/"tube"/
-            "point"), plus one more only available here: "surface" -
-            stitches every overlaid solution (see labels/orbit above)
-            into one continuous swept sheet, connecting each pair of
-            *consecutive* solutions' own corresponding mesh points -
-            confirmed directly against Auto-07p's own PLAUT04 source
+            "point"), plus one more available on both methods:
+            "surface" - stitches several overlaid curves (here, every
+            overlaid solution - see labels/orbit above) into one
+            continuous swept sheet, connecting each pair of
+            *consecutive* curves' own corresponding points - confirmed
+            directly against Auto-07p's own PLAUT04 source
             (plaut04/src/solution.c++'s own drawABranchUsingSurface)
             that this is exactly its own "surface" style's own
-            behavior for a solution diagram (unlike a bifurcation
-            diagram, which has no such style at all - see
-            bifurcation_view's own style). Needs at least two
-            solutions, all with the same number of mesh points, and
-            coloring left at its own default of None (a single sheet
-            has no well-defined way to color individual solutions
-            within it differently - see the ValueError this raises
-            otherwise).
+            behavior for a solution diagram. Needs at least two
+            solutions, each with a real mesh of its own (not a bare
+            algebraic/equilibrium point - see the "t" case of x/y/z
+            above), and coloring left at its own default of None (a
+            single sheet has no well-defined way to color individual
+            solutions within it differently - see the ValueError this
+            raises otherwise). Unlike bifurcation_view's own surface
+            (see that method's own style), which has no natural shared
+            parameter of its own, every solution here already has one -
+            its own normalized_time (see results.PeriodicOrbit) - so
+            corresponding points across solutions are resampled by
+            *phase* (the same fraction of the way through each one's
+            own cycle), not by raw position in each one's own mesh
+            (which need not line up one-to-one even when two meshes
+            happen to have the same number of points - Auto-07p's own
+            adaptive meshing, settings["iad"], can place a
+            differently-shaped mesh on different orbits along the same
+            branch) - see resample below for the shared resolution this
+            resampling uses.
         :type style: str
         :param stability: As bifurcation_view's own stability -
             applies to a whole overlaid solution at once here (a
@@ -400,9 +524,19 @@ class Viewer:
             bifurcation_view instead, or if this is the first call
             either method has ever received.
         :type clear: bool | None
+        :param resample: Only meaningful for style="surface" (silently
+            ignored otherwise): how many shared, evenly-spaced phase
+            values to resample every overlaid solution onto before
+            stitching them together (see style above). None (the
+            default) uses the smallest number of mesh points any one
+            overlaid solution already has, rather than inventing more
+            resolution than the coarsest one actually computed.
+        :type resample: int | None
         :param kwargs: As bifurcation_view's own kwargs.
         :raises ValueError: if coloring is not one of "type", "point",
-            "branch", "label", or None.
+            "branch", "label", or None; or if style="surface" is given
+            fewer than two solutions, or any solution with no mesh of
+            its own (see style above).
         :raises TypeError: if orbit is not one of the accepted types.
         :return: This Viewer, so further calls can be chained.
         :rtype: Viewer
@@ -432,21 +566,48 @@ class Viewer:
             markers.update(point_markers)
 
         if style == "surface":
+            if len(solutions) < 2:
+                raise ValueError(
+                    f"style=\"surface\" needs at least two solutions to stitch together "
+                    f"into a sheet, not {len(solutions)} - use "
+                    f"style=\"line\"/\"tube\"/\"point\" for a single solution instead."
+                )
+            if any(solution.normalized_time is None for solution in solutions):
+                raise ValueError(
+                    "style=\"surface\" needs every solution to have a real mesh (a "
+                    "periodic, homoclinic, optimality, or general boundary value "
+                    "solution) of its own, to resample by its own normalized_time - a "
+                    "bare algebraic/equilibrium point (no independent variable at all) "
+                    "cannot be stitched into a sheet this way."
+                )
+
+            target_count = resample or min(len(solution.normalized_time) for solution in solutions)
+            target = np.linspace(0.0, 1.0, target_count)
             rows = []
             for solution in solutions:
                 xs = _data.resolve_solution_column(solution, x)
                 ys = _data.resolve_solution_column(solution, y)
                 zs = _data.resolve_solution_column(solution, z)
-                rows.append(list(zip(xs, ys, zs)))
+                coordinates = list(zip(xs, ys, zs))
+                # Resampled by phase (normalized_time), not by raw mesh
+                # index - see this method's own style docstring for
+                # why: two orbits with the same *number* of mesh points
+                # need not have them at the same *relative* positions,
+                # if Auto-07p's own adaptive meshing shaped the two
+                # meshes differently.
+                rows.append(_curves.resample_curve(solution.normalized_time, coordinates, target))
             _curves.draw_surface(self.plotter, rows, color=color_list[0], **kwargs)
-            for solution, coordinates in zip(solutions, rows):
-                mesh_size = len(solution.state)
-                point_types = [solution.point_type] + [results.PointType.REGULAR] * (mesh_size - 1)
-                point_labels = [solution.label] + [0] * (mesh_size - 1)
+            for solution, row in zip(solutions, rows):
+                # row[0] is exactly this solution's own first, real
+                # mesh point (normalized_time 0.0 resamples losslessly
+                # onto target[0] = 0.0) - the point its own point_type/
+                # label genuinely belongs to, not an interpolated one.
+                point_types = [solution.point_type] + [results.PointType.REGULAR] * (target_count - 1)
+                point_labels = [solution.label] + [0] * (target_count - 1)
                 _curves.draw_markers_and_labels(
-                    self.plotter, coordinates, point_types, point_labels,
+                    self.plotter, row, point_types, point_labels,
                     color=color_list[0], point_markers=point_markers, marker_colors=None,
-                    label_points=label_points, glyph_size=_style.default_glyph_size(coordinates),
+                    label_points=label_points, glyph_size=_style.default_glyph_size(row),
                 )
             line_colors = None
             marker_colors = None

@@ -31,9 +31,14 @@ def _resolve_column(branch, key):
     (results.SolutionPoint.parameters) directly, positionally - not
     through SolutionBranch.__getitem__, whose own int key means "the
     point at this position", a different thing entirely. A str is
-    resolved through SolutionBranch.__getitem__ itself, which already
-    knows how to look up a parameter or state name, or one of the
-    reserved solution_measure/point_number/label/branch_number names.
+    resolved through SolutionBranch.__getitem__ itself first, which
+    already knows how to look up a parameter or state name, or one of
+    the reserved solution_measure/point_number/label/branch_number
+    names - falling back, if that fails, to a parameter that was held
+    *fixed* for this branch's own entire run (see _fixed_column below
+    for why this fallback is mathematically sound, not a workaround -
+    the same fallback bifpy.views's own equivalent resolver uses, kept
+    consistent between the two).
 
     :param branch: The branch to read a column from.
     :type branch: results.SolutionBranch
@@ -43,8 +48,51 @@ def _resolve_column(branch, key):
     :rtype: tuple[float, ...]
     """
     if isinstance(key, str):
-        return branch[key]
+        try:
+            return branch[key]
+        except KeyError:
+            return _fixed_column(branch, key)
     return tuple(point.parameters[key] for point in branch.points)
+
+
+def _fixed_column(branch, key):
+    """Resolves key against a parameter that was held fixed for the
+    whole run that produced branch (registered via parnames=, but not
+    one of icu's own continued parameters - see
+    results.SolutionPoint.all_parameters).
+
+    all_parameters is only populated for labeled points, not every
+    point - so this cannot simply read the value off every point the
+    way a continued parameter or state value can. It does not need to:
+    a parameter Auto-07p is holding fixed for this run is, by
+    construction, exactly the same number at every point on the branch
+    (that is what "fixed", as opposed to "continued", means) - so this
+    looks the value up on whichever labeled point happens to have
+    all_parameters populated (branch start/end points almost always
+    do), and broadcasts that one value across every point.
+
+    :param branch: The branch to read a fixed parameter's own value
+        from.
+    :type branch: results.SolutionBranch
+    :param key: The fixed parameter's own registered name.
+    :type key: str
+    :raises KeyError: if key does not match any name available on
+        branch at all.
+    :return: key's own single fixed value, repeated once per point in
+        branch.
+    :rtype: tuple[float, ...]
+    """
+    for point in branch.points:
+        if point.all_parameters is not None and key in point.all_parameters.names:
+            value = point.all_parameters[key]
+            return tuple(value for _ in branch.points)
+    raise KeyError(
+        f"{key!r} is not one of this branch's own parameter or state names, one of the "
+        f"reserved names (solution_measure/point_number/label/branch_number), or a fixed "
+        f"parameter's own name found on any of its own labeled points (see "
+        f"SolutionPoint.all_parameters) - check the name was registered via parnames= on "
+        f"the run/restart call that produced this branch."
+    )
 
 
 def _column_label(key, branches):
