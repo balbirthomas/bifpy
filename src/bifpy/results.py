@@ -1421,6 +1421,16 @@ class SolutionPoint:
         return self.label != 0
 
 
+_RESERVED_COLUMN_NAMES = frozenset(
+    {"solution_measure", "point_number", "label", "branch_number"}
+)
+"""Column names SolutionBranch.__getitem__ resolves directly against a
+SolutionPoint attribute of the same name, rather than against
+parameters/state - see that method's own docstring. Checked only after
+parameters/state names, so a model whose own parnames/unames happens
+to reuse one of these words is never shadowed."""
+
+
 @dataclasses.dataclass(frozen=True)
 class SolutionBranch:
     """All the points Auto-07p computed along one continuous solution
@@ -1465,8 +1475,13 @@ class SolutionBranch:
         str -> a plain tuple, one value per point, of that name's own
         value at each point (checking each point's own parameters
         first, then state - the two fields always populated for every
-        point, labeled or not; see NamedValues.names). Raises KeyError
-        if no point's own parameters/state has that name at all.
+        point, labeled or not; see NamedValues.names). If the name is
+        not one of those, it is checked against solution_measure,
+        point_number, label, and branch_number - each point's own
+        same-named attribute - so, for example, br['solution_measure']
+        gives the same values as [point.solution_measure for point in
+        br.points] (see _RESERVED_COLUMN_NAMES). Raises KeyError if
+        the name matches none of these.
 
         A slice, None, or a list/tuple of int point-indices -> a new
         SolutionBranch holding just the selected points, in the order
@@ -1507,11 +1522,14 @@ class SolutionBranch:
     def __contains__(self, name):
         """True if name is one of this branch's own parameter or state
         names (real or auto-generated placeholder - see
-        NamedValues.names), checking the first point only (every point
-        on one branch shares the same names, since parnames/unames are
-        fixed for the whole run). False for an empty branch."""
+        NamedValues.names), or one of _RESERVED_COLUMN_NAMES, checking
+        the first point only (every point on one branch shares the
+        same names, since parnames/unames are fixed for the whole
+        run). False for an empty branch."""
         return bool(self.points) and (
-            name in self.points[0].parameters.names or name in self.points[0].state.names
+            name in self.points[0].parameters.names
+            or name in self.points[0].state.names
+            or name in _RESERVED_COLUMN_NAMES
         )
 
     def _column_source(self, name):
@@ -1521,18 +1539,26 @@ class SolutionBranch:
             return "parameters"
         if name in self.points[0].state.names:
             return "state"
+        if name in _RESERVED_COLUMN_NAMES:
+            return name
         raise KeyError(
-            f"{name!r} is not one of this branch's own parameter or state names "
+            f"{name!r} is not one of this branch's own parameter or state names, "
+            f"and not one of {sorted(_RESERVED_COLUMN_NAMES)} "
             f"(see SolutionPoint.parameters.names/.state.names)."
         )
 
     def _column(self, name):
         source = self._column_source(name)
+        if source in _RESERVED_COLUMN_NAMES:
+            return tuple(getattr(point, source) for point in self.points)
         return tuple(getattr(point, source)[name] for point in self.points)
 
     def _point_names(self, point, name_key):
         if isinstance(name_key, str):
-            return getattr(point, self._column_source(name_key))[name_key]
+            source = self._column_source(name_key)
+            if source in _RESERVED_COLUMN_NAMES:
+                return getattr(point, source)
+            return getattr(point, source)[name_key]
         names = list(name_key)
         source = self._column_source(names[0]) if names else "parameters"
         return getattr(point, source)[names]
