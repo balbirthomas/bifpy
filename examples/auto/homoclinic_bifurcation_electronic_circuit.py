@@ -87,6 +87,36 @@ two different orbits. A maximum sampled from finitely many mesh points
 near a sharp peak is inherently sensitive to exactly where those
 points land; the underlying continuation itself is not.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram.
+cir ships no plaut04.rc of its own, and its three runs continue
+different icu, with no single axis meaningful across all of them (Run
+1's own icu puts truncation_length first and rn second; Runs 2 and 3
+both put rn first, followed by the five test functions) - so, unlike
+every other demo in this directory, there is no one official view to
+match. The left panel plots Run 1 alone (truncation_length against the
+L2-norm solution measure), showing the truncated orbit converging
+towards the true homoclinic orbit as the interval widens. The right
+panel plots Runs 2 and 3 together (rn against the L2-norm solution
+measure - Run 3 continues the same branch Run 2 found, in the opposite
+direction, so the two runs' own points form one continuous curve),
+showing the branch's own turning point near rn=-0.8 where the five
+HomCont test functions above are being monitored for a zero crossing.
+Neither panel uses stability coloring: bifpy.results.Stability is only
+evaluated for the problem types Auto-07p itself evaluates it for (the
+equilibrium and periodic-orbit/general-BVP families), not IPS_HOMCONT
+(this whole demo's own problem type) - every point on both branches is
+results.Stability.NOT_EVALUATED, so there is no genuine per-point
+stable/unstable distinction here to color by. PLAUT04's own default
+view of this same data (STAB coloring, its own solution.c++/bifurcation.c++
+default) instead colors every point by the sign Auto-07p happens to
+write into fort.7's own point-number column - for a HomCont run this
+reflects the fixed NUNSTAB/NSTAB the run itself was given as an input
+(this example's own nunstab=-1, nstab=-1 lets Auto-07p pick, from the
+equilibrium's own eigenvalues, once, at the start - a saddle, one
+unstable direction, two stable), not a per-point recomputed answer -
+coloring="type" is used instead, distinguishing UZ points from the
+curve itself.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -95,9 +125,10 @@ Run this example with:
 
 import pathlib
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto, results
+from bifpy import auto, diagrams, results
 
 CIR_DAT_PATH = pathlib.Path(__file__).parent / "data" / "cir.dat"
 
@@ -270,6 +301,21 @@ def main():
         ipsi=[2, 4, 5, 9, 10],
     )
     print_points(result_3.branches[0].points, test_function_columns)
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(branch_1, x=0, y="solution_measure", ax=left_axes)
+    left_axes.set_xlabel("truncation length")
+    left_axes.set_ylabel("L2-norm (solution measure)")
+    left_axes.set_title("Run 1: converging to the true homoclinic orbit")
+
+    all_branches = list(result_2.branches) + list(result_3.branches)
+    diagrams.bifurcation_diagram(all_branches, x=0, y="solution_measure", ax=right_axes)
+    right_axes.set_xlabel("rn")
+    right_axes.set_ylabel("L2-norm (solution measure)")
+    right_axes.set_title("Runs 2+3: HomCont test functions along the branch")
+
+    fig.suptitle("cir: homoclinic bifurcation in an electronic circuit")
+    plt.show()
 
 
 if __name__ == "__main__":
