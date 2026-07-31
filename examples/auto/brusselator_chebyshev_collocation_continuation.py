@@ -72,18 +72,42 @@ runs, including the exact locations of all four Hopf bifurcations
 found in Run 1, the branch point and both torus bifurcations found in
 Run 2, and both torus bifurcations found in Run 3.
 
+Ends by plotting all three runs together with bifpy.diagrams.bifurcation_diagram
+(rl, PAR(5), against the L2-norm solution measure), colored by
+stability (coloring="stability" - STABLE_COLOR/UNSTABLE_COLOR
+approximate PLAUT04's own blue/red, confirmed directly against its own
+manual) - brc ships no plaut04.rc of its own, but this is still
+PLAUT04's own real default view for this demo, the same 2D
+bifurcation-diagram convention every plaut04.rc-equipped demo
+visualized so far already uses (confirmed directly, borrowing another
+demo's own plaut04.rc to work around a real segfault in plaut04 itself
+given this dataset with no resource file at all - a genuine bug in
+Auto-07p's own tool, not something every rc-less demo triggers),
+matching the real demo's own save(r1+r2+r3, pgm) - one combined view,
+not one per run, so no per-run color distinction either, matching
+PLAUT04's own default (which only ever distinguishes stability, not
+which run a segment came from).
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/brusselator_chebyshev_collocation_continuation.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
 
 SPECIES_COUNT = 2
 INTERIOR_POINT_COUNT = 6  # nn = NDIM/SPECIES_COUNT for NDIM=12
+
+# PLAUT04's own default stable/unstable colors (confirmed directly
+# against Auto-07p's own manual: "blue is stable, and red is unstable")
+# - not pixel-identical to its own literal (0,0,1)/(1,0,0), but the
+# same blue/red families.
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def chebyshev_second_derivative_matrix(interior_point_count):
@@ -306,6 +330,36 @@ def main():
         secondary_family_result.branches[0].points,
         lambda point: [("period", point.all_parameters[10])],
     )
+
+    # brc ships no plaut04.rc of its own; its own real Auto-07p plaut04
+    # actually segfaults outright given this dataset with no resource
+    # file at all (confirmed directly - a real bug in plaut04 itself
+    # for this specific dataset shape, not something every rc-less demo
+    # triggers) - borrowing any other demo's own plaut04.rc avoids it,
+    # and shows PLAUT04's own real default otherwise: a 2D bifurcation
+    # diagram (rl, PAR(5), against the L2-norm solution measure),
+    # exactly the same convention every plaut04.rc-equipped demo
+    # visualized so far already uses. All three runs share PAR(5) as
+    # their own first continued parameter (icu[0] = 5 throughout),
+    # matching the real demo's own save(r1+r2+r3, pgm) - a single
+    # combined view, not one per run.
+    fig, ax = plt.subplots(figsize=(9, 7))
+    diagrams.bifurcation_diagram(
+        stationary_result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    diagrams.bifurcation_diagram(
+        first_family_result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+    )
+    diagrams.bifurcation_diagram(
+        secondary_family_result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+    )
+    ax.set_xlabel("rl (domain length)")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("brc: Brusselator, Chebyshev collocation")
+    plt.show()
 
 
 if __name__ == "__main__":
