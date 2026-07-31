@@ -85,6 +85,8 @@ def draw_curve(
     marker_colors,
     stability,
     label_points,
+    tube_scale=1.0,
+    glyph_scale=1.0,
     **kwargs,
 ):
     """Draws one curve - a solution branch, or one overlaid orbit's
@@ -136,6 +138,14 @@ def draw_curve(
         annotate with their own label number - True for all, a
         container of specific ints for only those, False for none.
     :type label_points: bool | collections.abc.Container[int]
+    :param tube_scale: A multiplier on top of style="tube"'s own
+        default radius (see _style.default_tube_radius) - 1.0 (the
+        default) leaves it unchanged.
+    :type tube_scale: float
+    :param glyph_scale: A multiplier on top of each special point's own
+        default glyph size (see _style.default_glyph_size) - 1.0 (the
+        default) leaves it unchanged.
+    :type glyph_scale: float
     :param kwargs: Forwarded to every underlying plotter.add_mesh call
         for the curve's own bulk geometry (not its special-point
         glyphs or point labels).
@@ -144,7 +154,7 @@ def draw_curve(
         return
 
     points = np.asarray(coordinates, dtype=float)
-    glyph_size = _style.default_glyph_size(coordinates)
+    glyph_size = _style.default_glyph_size(coordinates, scale=glyph_scale)
 
     if style not in ("line", "tube", "point"):
         raise ValueError(f"style must be one of 'line', 'tube', or 'point', not {style!r}.")
@@ -159,7 +169,7 @@ def draw_curve(
             return
         line = pv.lines_from_points(segment)
         if style == "tube":
-            line = line.tube(radius=_style.default_tube_radius(coordinates))
+            line = line.tube(radius=_style.default_tube_radius(coordinates, scale=tube_scale))
         plotter.add_mesh(line, color=color, **kwargs)
 
     if stability:
@@ -182,7 +192,7 @@ def draw_curve(
             else:
                 line = pv.lines_from_points(segment)
                 if style == "tube":
-                    line = line.tube(radius=_style.default_tube_radius(coordinates))
+                    line = line.tube(radius=_style.default_tube_radius(coordinates, scale=tube_scale))
                 plotter.add_mesh(line, color=color, **opacity_kwargs)
     else:
         add_bulk(0, len(points))

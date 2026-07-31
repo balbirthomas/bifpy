@@ -229,6 +229,8 @@ class Viewer:
         zlabel=None,
         clear=None,
         resample=None,
+        tube_scale=1.0,
+        glyph_scale=1.0,
         **kwargs,
     ):
         """Draws a bifurcation diagram - a computed quantity against a
@@ -373,6 +375,18 @@ class Viewer:
             already has, rather than inventing more resolution than
             the coarsest one actually computed.
         :type resample: int | None
+        :param tube_scale: A multiplier on top of style="tube"'s own
+            default radius (2% of the scene's own bounding-box diagonal
+            - see bifpy.views._style.default_tube_radius) - 1.0 (the
+            default) leaves it unchanged; 0.5 halves it, 2.0 doubles
+            it, and so on. Silently ignored for style other than
+            "tube".
+        :type tube_scale: float
+        :param glyph_scale: A multiplier on top of every special
+            point's own default glyph size (5% of the same diagonal -
+            see bifpy.views._style.default_glyph_size) - 1.0 (the
+            default) leaves it unchanged.
+        :type glyph_scale: float
         :param kwargs: Forwarded to every underlying
             pyvista.Plotter.add_mesh call for each branch's own bulk
             curve (not its special-point glyphs or point labels).
@@ -462,7 +476,8 @@ class Viewer:
                     [point.point_type for point in branch.points],
                     [point.label for point in branch.points],
                     color=color_list[0], point_markers=point_markers, marker_colors=None,
-                    label_points=label_points, glyph_size=_style.default_glyph_size(coordinates),
+                    label_points=label_points,
+                    glyph_size=_style.default_glyph_size(coordinates, scale=glyph_scale),
                 )
                 # Recorded at every branch's own *original* points
                 # (never the resampled surface rows) - enable_picking
@@ -516,6 +531,8 @@ class Viewer:
                     marker_colors=marker_colors,
                     stability=stability,
                     label_points=label_points,
+                    tube_scale=tube_scale,
+                    glyph_scale=glyph_scale,
                     **kwargs,
                 )
                 self._pickable.extend(zip(coordinates, branch.points))
@@ -567,6 +584,8 @@ class Viewer:
         zlabel=None,
         clear=None,
         resample=None,
+        tube_scale=1.0,
+        glyph_scale=1.0,
         **kwargs,
     ):
         """Draws a solution diagram - the shape of one or more computed
@@ -663,6 +682,10 @@ class Viewer:
             overlaid solution already has, rather than inventing more
             resolution than the coarsest one actually computed.
         :type resample: int | None
+        :param tube_scale: As bifurcation_view's own tube_scale.
+        :type tube_scale: float
+        :param glyph_scale: As bifurcation_view's own glyph_scale.
+        :type glyph_scale: float
         :param kwargs: As bifurcation_view's own kwargs.
         :raises ValueError: if coloring is not one of "type", "point",
             "branch", "label", or None; or if style="surface" is given
@@ -743,7 +766,8 @@ class Viewer:
                 _curves.draw_markers_and_labels(
                     self.plotter, row, point_types, point_labels,
                     color=color_list[0], point_markers=point_markers, marker_colors=None,
-                    label_points=label_points, glyph_size=_style.default_glyph_size(row),
+                    label_points=label_points,
+                    glyph_size=_style.default_glyph_size(row, scale=glyph_scale),
                 )
                 # Every resampled mesh point along one orbit's own row
                 # maps to the same solution.source - Floquet/map
@@ -805,6 +829,8 @@ class Viewer:
                     marker_colors=marker_colors,
                     stability=stability,
                     label_points=label_points,
+                    tube_scale=tube_scale,
+                    glyph_scale=glyph_scale,
                     **kwargs,
                 )
                 self._pickable.extend((coordinate, solution.source) for coordinate in coordinates)
@@ -857,6 +883,8 @@ class Viewer:
         primaries=None,
         primary_color="black",
         filename=None,
+        tube_scale=1.0,
+        glyph_scale=1.0,
         **kwargs,
     ):
         """Animates one or more solutions: a point moving along each
@@ -974,6 +1002,14 @@ class Viewer:
             keeps PyVista/VTK optional for the same reason - see
             pyproject.toml).
         :type filename: str | None
+        :param tube_scale: As Viewer.solution_view's own tube_scale -
+            only meaningful for style="tube".
+        :type tube_scale: float
+        :param glyph_scale: As Viewer.solution_view's own glyph_scale,
+            except here it scales each moving glyph's own sphere (see
+            style above) rather than a special point's own marker - this
+            method draws no special-point markers of its own.
+        :type glyph_scale: float
         :param kwargs: Forwarded to every underlying plotter.add_mesh
             call for each solution's own bulk curve (not its moving
             glyph or tail).
@@ -1012,7 +1048,8 @@ class Viewer:
                 [results.PointType.REGULAR] * len(positions),
                 [0] * len(positions),
                 color=color, style=style, point_markers=None, marker_colors=None,
-                stability=stability, label_points=False, **kwargs,
+                stability=stability, label_points=False,
+                tube_scale=tube_scale, glyph_scale=glyph_scale, **kwargs,
             )
             self._pickable.extend((position, solution.source) for position in positions)
 
@@ -1028,7 +1065,7 @@ class Viewer:
         )
 
         all_positions = [position for _color, positions in series for position in positions]
-        glyph_size = _style.default_glyph_size(all_positions)
+        glyph_size = _style.default_glyph_size(all_positions, scale=glyph_scale)
         glyph_actors = [
             self.plotter.add_mesh(pv.Sphere(radius=glyph_size, center=positions[0]), color=color)
             for color, positions in series

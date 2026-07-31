@@ -326,6 +326,71 @@ def test_every_line_tube_point_style_renders_on_both_methods(style):
     assert len(solution_viewer.plotter.actors) > 0
 
 
+# --- tube_scale/glyph_scale -------------------------------------------------
+
+def test_default_tube_radius_and_glyph_size_scale_multiplies_the_default():
+    from bifpy.views import _style
+
+    coordinates = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)]
+    assert _style.default_tube_radius(coordinates, scale=0.5) == pytest.approx(
+        _style.default_tube_radius(coordinates) * 0.5
+    )
+    assert _style.default_glyph_size(coordinates, scale=2.0) == pytest.approx(
+        _style.default_glyph_size(coordinates) * 2.0
+    )
+
+
+def _mesh_bounds_span(actor):
+    b = actor.mapper.dataset.bounds
+    return max(b[1] - b[0], b[3] - b[2], b[5] - b[4])
+
+
+def test_bifurcation_view_tube_scale_and_glyph_scale_shrink_the_geometry():
+    result = _cusp_result()
+
+    default_viewer = views.Viewer()
+    default_viewer.bifurcation_view(
+        result, x="mu", y="point_number", z="branch_number", style="tube", coloring="type",
+    )
+    scaled_viewer = views.Viewer()
+    scaled_viewer.bifurcation_view(
+        result, x="mu", y="point_number", z="branch_number", style="tube", coloring="type",
+        tube_scale=0.1, glyph_scale=0.1,
+    )
+
+    def spans(viewer, big):
+        return [
+            _mesh_bounds_span(actor) for actor in viewer.plotter.actors.values()
+            if getattr(actor, "mapper", None) is not None
+            and (actor.mapper.dataset.n_points > 50) == big
+        ]
+
+    # The tube (many points) and the glyphs (few points) both shrink.
+    assert max(spans(scaled_viewer, big=True)) < max(spans(default_viewer, big=True))
+    assert max(spans(scaled_viewer, big=False)) < max(spans(default_viewer, big=False))
+
+
+def test_animate_solution_glyph_scale_shrinks_the_moving_glyph():
+    orbit = _periodic_orbit_result().branches[0].labeled_points[0].periodic_orbit
+
+    default_viewer = views.Viewer()
+    default_viewer.animate_solution(orbit, 0, 1, "t", n_frames=5)
+    scaled_viewer = views.Viewer()
+    scaled_viewer.animate_solution(orbit, 0, 1, "t", n_frames=5, glyph_scale=0.1)
+
+    def glyph_span(viewer):
+        # The moving glyph (a small sphere) always has a far smaller
+        # bounding-box span than the full orbit curve it sits on - no
+        # point-count filter needed (pv.Sphere's own default
+        # tessellation has many more points than this short curve does).
+        return min(
+            _mesh_bounds_span(actor) for actor in viewer.plotter.actors.values()
+            if getattr(actor, "mapper", None) is not None
+        )
+
+    assert glyph_span(scaled_viewer) < glyph_span(default_viewer)
+
+
 # --- Surface style: the shared resampling primitives themselves -----------
 
 def test_normalized_arclength_is_monotonic_through_a_fold():

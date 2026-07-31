@@ -191,7 +191,7 @@ def assign_category_colors(categories, color_list):
 
 # --- Scale-aware sizing --------------------------------------------------
 
-def default_tube_radius(coordinates):
+def default_tube_radius(coordinates, scale=1.0):
     """A sensible default tube radius for a curve spanning
     coordinates, given as a fraction (2%) of that curve's own
     bounding-box diagonal - not a fixed absolute number, since a
@@ -203,7 +203,15 @@ def default_tube_radius(coordinates):
     :param coordinates: One (x, y, z) tuple per sample point along the
         curve.
     :type coordinates: collections.abc.Sequence[tuple[float, float, float]]
-    :return: A radius, in the same units as coordinates. 1.0 if
+    :param scale: A multiplier applied to this default (see
+        Viewer.bifurcation_view/solution_view/animate_solution's own
+        tube_scale) - 1.0 (the default) leaves the 2%-of-diagonal rule
+        above unchanged; 0.5 halves it, 2.0 doubles it, and so on -
+        scale-aware sizing stays scale-aware regardless of this value,
+        since it is applied on top of, not instead of, the bounding-box
+        fraction above.
+    :type scale: float
+    :return: A radius, in the same units as coordinates. 1.0 * scale if
         coordinates has fewer than two points, or if every point
         coincides (a zero-length curve, where no fraction of its own
         span means anything) - an arbitrary but harmless fallback,
@@ -211,24 +219,31 @@ def default_tube_radius(coordinates):
     :rtype: float
     """
     if len(coordinates) < 2:
-        return 1.0
+        return 1.0 * scale
     xs, ys, zs = zip(*coordinates)
     diagonal = (
         (max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2 + (max(zs) - min(zs)) ** 2
     ) ** 0.5
-    return diagonal * 0.02 if diagonal > 0 else 1.0
+    return (diagonal * 0.02 if diagonal > 0 else 1.0) * scale
 
 
-def default_glyph_size(coordinates):
+def default_glyph_size(coordinates, scale=1.0):
     """A sensible default point-marker glyph size for a curve spanning
     coordinates - larger than default_tube_radius's own fraction (5%
     of the bounding-box diagonal rather than 2%), since a marker needs
     to stand out clearly against the curve/tube it sits on, not blend
-    into it."""
+    into it.
+
+    :param scale: As default_tube_radius's own scale - a multiplier
+        applied on top of the 5%-of-diagonal rule above (see
+        Viewer.bifurcation_view/solution_view/animate_solution's own
+        glyph_scale).
+    :type scale: float
+    """
     if len(coordinates) < 2:
-        return 1.0
+        return 1.0 * scale
     xs, ys, zs = zip(*coordinates)
     diagonal = (
         (max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2 + (max(zs) - min(zs)) ** 2
     ) ** 0.5
-    return diagonal * 0.05 if diagonal > 0 else 1.0
+    return (diagonal * 0.05 if diagonal > 0 else 1.0) * scale
