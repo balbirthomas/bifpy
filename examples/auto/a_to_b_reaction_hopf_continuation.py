@@ -58,6 +58,19 @@ a numerically delicate near-homoclinic family" phenomenon
 enzyme_two_cell_branch_switching.py's own docstring already describes
 for a different demo, not a bifpy defect.
 
+Ends by plotting every run 2/run 3 result together with
+bifpy.diagrams.bifurcation_diagram, matching the real demo's own
+default PLAUT04 view exactly (confirmed directly in its own
+plaut04.rc, shipped alongside ab.f90/c.ab.*): a 2D bifurcation diagram
+("3D = No"), d against the L2-norm solution measure ("X/Y Axis
+Bifurcation = 0, 1") - PLAUT04's own tube style has no real 2D
+equivalent, so bifpy.diagrams draws ordinary lines instead, and its
+own stability convention (solid/dashed) stands in for plaut04.rc's own
+stability coloring ("Coloring Method = -6"). Run 1's own b-sweep is not
+part of this plot, matching ab.auto's own sv(ab, 'ab') - it only ever
+produced seeds, never appearing in the real demo's own saved "ab"
+itself.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -66,7 +79,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see periodically_forced_fitzhugh_nagumo_continuation.py's own docstring for the full convention
 
@@ -170,11 +185,13 @@ def main():
     print("Run 2: continuing the equilibrium in d from each seed in turn...")
     settings_2 = dict(base, ndim=2, ntst=50, nmx=400, dsmax=0.05)
     hopf_points = []
+    d_continuation_results = []
     for seed in seeds:
         run_2 = auto.restart(
             ab_reaction, settings_2, icu=[1], restart_point=seed,
             isw=ISW_ORDINARY_CONTINUATION, uzstop={1: 0.25}, thl=THL,
         )
+        d_continuation_results.append(run_2)
         points = run_2.branches[0].points
         print(f"\n  From b = {seed.parameters[0]:.0f}:")
         print_special_points(points, [("d", 0)])
@@ -185,12 +202,14 @@ def main():
     print("Run 3: branch-switching onto the periodic orbits bifurcating from each Hopf point...")
     settings_3 = dict(base, ndim=2, ntst=70, nmx=500, dsmax=0.5,
                        ips=auto.IPS_PERIODIC_ORBIT, ilp=0, ds=0.01)
+    orbit_results = []
     for hopf in hopf_points:
         orbits = auto.restart(
             ab_reaction, settings_3, icu=[1, auto.PERIOD_INDEX],
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
             uzstop={1: 0.25, auto.PERIOD_INDEX: 1000.0}, thl=THL,
         )
+        orbit_results.append(orbits)
         points = orbits.branches[0].points
         print(f"\n  From HB (label {hopf.label}, d = {hopf.parameters[0]:.6f}): "
               f"{len(points)} points along the bifurcating periodic-orbit family")
@@ -200,6 +219,29 @@ def main():
                 d, period = point.parameters
                 max_u1, max_u2 = point.state
                 print(f"  {d:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  {period:12.6f}  ({point.point_type.name})")
+
+    # Matches the real ab demo's own default PLAUT04 view (confirmed
+    # directly in its own plaut04.rc, shipped alongside ab.f90/c.ab.*):
+    # "Graph Type = 1" (bifurcation diagram), "3D = No" (genuinely 2D),
+    # "X/Y Axis Bifurcation = 0, 1" (d against the L2-norm solution
+    # measure), "Graph Style = 1" (tubes - bifpy.diagrams's own 2D
+    # lines are the closest static equivalent). Every run 2 and run 3
+    # result overlaid together, matching ab.auto's own sv(ab, 'ab')
+    # after combining exactly these (not run 1's own b-sweep, which
+    # only ever produced seeds, never appears in ab.auto's own saved
+    # "ab" itself). "Coloring Method = -6" (stability) corresponds to
+    # bifpy.diagrams's own solid/dashed convention here, not a color.
+    fig, ax = plt.subplots(figsize=(9, 7))
+    for run_2 in d_continuation_results:
+        diagrams.bifurcation_diagram(run_2, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:blue"])
+    for orbits in orbit_results:
+        diagrams.bifurcation_diagram(
+            orbits, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:orange"],
+        )
+    ax.set_xlabel("d")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("ab: A -> B reaction")
+    plt.show()
 
 
 if __name__ == "__main__":
