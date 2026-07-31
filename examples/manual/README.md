@@ -43,7 +43,7 @@ python examples/manual/<file>.py
 | 9 | [`predator_prey_paradox_of_enrichment.py`](predator_prey_paradox_of_enrichment.py) | Rosenzweig-MacArthur predator-prey model (Rosenzweig, 1971) | A second, independent equilibrium-then-cycles worked example, on a real cited model | A three-panel figure combining both diagram types |
 | 10 | [`cusp_catastrophe_continuation.py`](cusp_catastrophe_continuation.py) | Cusp normal form: `mu + lambda*x - x**3 = 0` | Continuing a fold's own *locus* in two parameters (`isw=ISW_SPECIAL_POINT_LOCUS`, the default) | A 3D surface built from several plain-Matplotlib one-parameter runs, combined with a `bifurcation_diagram` |
 | 11 | [`homoclinic_orbit_continuation.py`](homoclinic_orbit_continuation.py) | A homoclinic (saddle-to-saddle) orbit | `IPS_HOMCONT`, `HomoclinicOrbit`, `truncation_length` | `solution_diagram` on a `HomoclinicOrbit`, real-time reconstruction |
-| 12 | [`interactive_3d_viewer.py`](interactive_3d_viewer.py) | (reuses #8's own model/results) | *(none)* | `bifpy.views.Viewer`: `bifurcation_view`/`solution_view`, "tube" style, `coloring="type"`/`"label"`, overlay across two `Viewer` calls |
+| 12 | [`interactive_3d_viewer.py`](interactive_3d_viewer.py) | Part 1 reuses #8's own model/results; Part 2: Rössler system (Rössler, 1976) | A numerically-integrated (not closed-form) cold start; quantifying whether a branch/orbit is actually non-planar | `bifpy.views.Viewer`: `bifurcation_view`/`solution_view`, "tube" style, `coloring="type"`/`"label"` |
 | 13 | [`interactive_3d_viewer_advanced.py`](interactive_3d_viewer_advanced.py) | (reuses #6's and #10's own models/results) | *(none)* | `style="surface"` for `bifurcation_view` (a genuine `bifpy.views` extension, not a PLAUT04 port), `Viewer.enable_picking`, `Viewer.animate_solution` |
 
 Examples 1-4 use standard textbook normal forms (the simplest possible
@@ -64,21 +64,27 @@ Every example prints bifpy's own computed values alongside an
 independently-known answer - a closed form solved by hand (examples
 1-7, 10-11), a well-known limiting case (example 8's own mu -> 0+
 amplitude and period), or a direct numerical integration performed
-independently of Auto-07p, using Scipy (examples 8-9) - rather than
-asking you to simply trust the output or the plot. Look for this
-comparison in each example's own printed table before trusting its own
-plot.
+independently of Auto-07p, using Scipy (examples 8-9, and example 12's
+own Part 2) - rather than asking you to simply trust the output or the
+plot. Look for this comparison in each example's own printed table
+before trusting its own plot.
 
-Examples 12-13 introduce no new continuation or bifurcation at all -
-each reuses a model and result an earlier example already verified this
-way, and looks at it through `bifpy.views` instead - so there is
-nothing new there to re-derive a closed form for. What each one *does*
-check is its own new visualization claim specifically: example 13's
-own picking part derives a closed-form Floquet multiplier
-(`exp(-4*pi/omega)`) not spelled out in example 6, printed next to
-Auto-07p's own computed value before inviting you to click and see the
-same number appear in the pick popup; its own animation part points out
-that the orbit's own first and last mesh points already coincide
-(example 6's own closed form, the unit circle) - the animation you are
-about to watch is not introducing a new claim, only sweeping smoothly
-through one already checked.
+Example 12's own Part 1, and example 13, introduce no new continuation
+or bifurcation at all - each reuses a model and result an earlier
+example already verified this way, and looks at it through
+`bifpy.views` instead, so there is nothing new there to re-derive a
+closed form for; what each one *does* check is its own new
+visualization claim specifically. Example 12 fits the best-fit plane
+through each dataset's own points and prints how far it actually
+strays from that plane, as a fraction of its own size - confirming,
+quantitatively rather than by eye, that Part 1's own branch is nearly
+flat (why rotating it does not reveal much) and that Part 2's own
+Rössler orbit genuinely is not (why it does). Example 13's own picking
+part derives a closed-form Floquet multiplier (`exp(-4*pi/omega)`) not
+spelled out in example 6, printed next to Auto-07p's own computed value
+before inviting you to click and see the same number appear in the
+pick popup; its own animation part points out that the orbit's own
+first and last mesh points already coincide (example 6's own closed
+form, the unit circle) - the animation you are about to watch is not
+introducing a new claim, only sweeping smoothly through one already
+checked.

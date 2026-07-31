@@ -4,9 +4,15 @@ style (stitching several related branches/orbits into one connected
 mesh), click-to-pick eigenvalue/Floquet-multiplier data, and orbit
 animation. Each part reuses a model and result already established and
 verified earlier in this manual, then looks at it in a way only
-bifpy.views can - so, as in interactive_3d_viewer.py, there is no new
-continuation or bifurcation to verify here; only each part's own new
-*visualization* claim needs checking, done directly in each part below.
+bifpy.views can - so there is no new continuation or bifurcation to
+verify here; only each part's own new *visualization* claim needs
+checking, done directly in each part below.
+
+Part A's own surface is a second genuinely non-planar case, alongside
+interactive_3d_viewer.py's own Rössler orbit - confirmed there,
+quantitatively (not asserted), that a single one-parameter branch is
+generically nearly flat; a surface stitched from several of them, like
+this cusp catastrophe's own pleated sheet, is not.
 
 Needs the "views" extra:
 
@@ -21,6 +27,8 @@ Closing each window moves on to the next part.
 """
 
 import math
+
+import pyvista as pv
 
 from bifpy import auto, views
 
@@ -109,7 +117,7 @@ def surface_part():
     viewer = views.Viewer()
     viewer.bifurcation_view(
         branches, x="mu", y="lambda", z="x", style="surface", coloring=None,
-        xlabel="mu", ylabel="lambda", zlabel="x",
+        xlabel="mu", ylabel="lambda", zlabel="x", glyph_scale=0.4,
     )
     print()
     print("Showing the cusp catastrophe's own equilibrium surface as one stitched mesh - the")
@@ -198,9 +206,37 @@ def picking_part(result):
         multipliers = ", ".join(f"{v.real:+.6f}{v.imag:+.6f}j" for v in point.floquet_multipliers)
         print(f"{omega:8.4f}  {multipliers:<32}  {math.exp(-4 * math.pi / omega):24.6f}")
 
+    # z="branch_number" would be a hard constant here (this run only
+    # ever has one branch) - a genuinely, exactly flat plot, not just a
+    # nearly-flat one - so z="period" instead, a real, if still modest,
+    # third dimension (period is a smooth function of omega alone, like
+    # every quantity along a single one-parameter branch - see
+    # interactive_3d_viewer.py's own module docstring for why that
+    # structurally tends toward near-planarity regardless of which
+    # quantities are picked; unlike that file's own Part 1, this plot
+    # is not rebuilt by hand to exaggerate it, since Viewer.enable_picking
+    # below needs this exact bifurcation_view call's own bookkeeping
+    # (self._pickable) to know what a click landed on - not worth
+    # trading away for a cosmetic tweak).
+    #
+    # style="tube" (rather than the default "line", a screen-pixel-width
+    # polyline with no real data-space thickness to compare a marker
+    # against) and point_markers (mapping every occurring PointType to
+    # a plain sphere - see bifpy.views._style.DEFAULT_POINT_TYPE_GLYPHS
+    # for the default per-type shapes this overrides) - tube_scale/
+    # glyph_scale chosen, and confirmed by measuring the actual built
+    # meshes, so each sphere's own diameter comes out around 1.5x the
+    # tube's own - large enough to stay clearly visible against it,
+    # not so large it swallows the curve it sits on.
+    sphere_marker = lambda center, size: pv.Sphere(center=center, radius=size / 2)
     viewer = views.Viewer()
     viewer.bifurcation_view(
-        result, x=0, y="point_number", z="branch_number", coloring="type", xlabel="omega",
+        result, x=0, y="point_number", z="period", style="tube", coloring="type",
+        xlabel="omega", tube_scale=0.3, glyph_scale=0.35,
+        point_markers={
+            point_type: sphere_marker
+            for point_type in auto.PointType if point_type != auto.PointType.REGULAR
+        },
     )
     viewer.enable_picking()
     print()
@@ -232,8 +268,10 @@ def animation_part(result):
           f"(matches the start - see periodic_orbit_continuation.py: this is the unit circle)")
 
     viewer = views.Viewer()
-    viewer.solution_view(labeled_point, x="x", y="y", z="t", style="line")
-    viewer.animate_solution(orbit, x="x", y="y", z="t", periods=1.0, n_frames=120, fps=30)
+    viewer.solution_view(labeled_point, x="x", y="y", z="t", style="line", glyph_scale=0.4)
+    viewer.animate_solution(
+        orbit, x="x", y="y", z="t", periods=1.0, n_frames=120, fps=30, glyph_scale=0.4,
+    )
     print()
     print("Watch the moving glyph trace exactly one full circle, in real time, and return to")
     print("its own starting point above - one lap per orbit.period, forever (or export it instead")
