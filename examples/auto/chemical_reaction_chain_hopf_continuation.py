@@ -29,6 +29,16 @@ first run found), each producing its own family of periodic orbits
 (temperature/concentration oscillations) with its own fold (a point
 where two periodic orbits of different amplitude merge).
 
+Ends by plotting every run together with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view exactly (confirmed
+directly in its own plaut04.rc, shipped alongside abc.f90/c.abc.*): a
+2D bifurcation diagram (plaut04.rc's own "3D = No"), d against the
+L2-norm solution measure ("X/Y Axis Bifurcation = 0, 1") - PLAUT04's
+own tube style has no real 2D equivalent, so bifpy.diagrams draws
+ordinary lines instead, and its own stability convention (solid/dashed)
+stands in for plaut04.rc's own stability coloring ("Coloring
+Method = -6").
+
 Run this example with:
 
     source .venv/bin/activate
@@ -37,9 +47,10 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
 
@@ -127,12 +138,14 @@ def main():
     periodic_orbit_settings["ntst"] = 25
     periodic_orbit_settings["nmx"] = 200
 
+    orbit_results = []
     for hopf in hopf_points:
         orbits = auto.restart(
             reaction_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
             uzstop={1: 0.25}, thl=THL,
         )
+        orbit_results.append(orbits)
         points = orbits.branches[0].points
         print(f"\n  From HB (label {hopf.label}, d = {hopf.parameters[0]:.6f}): "
               f"{len(points)} points along the bifurcating periodic-orbit family")
@@ -143,6 +156,28 @@ def main():
                 max_u1, max_u2, max_u3 = point.state
                 print(f"  {d:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  {max_u3:10.6f}  "
                       f"{period:10.6f}  ({point.point_type.name})")
+
+    # Matches the real abc demo's own default PLAUT04 view (confirmed
+    # directly in its own plaut04.rc, shipped alongside abc.f90/c.abc.*):
+    # "Graph Type = 1" (bifurcation diagram, not a solution diagram),
+    # "3D = No" (genuinely 2D), "X/Y Axis Bifurcation = 0, 1" (d against
+    # the L2-norm solution measure), "Graph Style = 1" (tubes - bifpy.diagrams's
+    # own 2D lines are the closest static equivalent), every run
+    # (equilibrium plus all four bifurcating periodic-orbit families)
+    # overlaid together (plaut04.rc's own "Coloring Method = -6",
+    # stability, corresponds to bifpy.diagrams's own solid/dashed
+    # convention here rather than a color) - matching abc.auto's own
+    # save(abc, 'abc') after combining every run into one.
+    fig, ax = plt.subplots(figsize=(9, 7))
+    diagrams.bifurcation_diagram(result, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:blue"])
+    for orbits in orbit_results:
+        diagrams.bifurcation_diagram(
+            orbits, x=0, y="solution_measure", ax=ax, coloring=None, color_list=["tab:orange"],
+        )
+    ax.set_xlabel("d")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("abc: A -> B -> C reaction chain")
+    plt.show()
 
 
 if __name__ == "__main__":
