@@ -14,21 +14,18 @@ one for this problem type - its own ITP branches only recognize FOLD
 case.
 
 IPS_PARABOLIC_WAVES dispatches through the same AUTOAE/AUTODS-family
-machinery equilibria and maps use (see
-examples/manual/parabolic_wave_equilibrium_continuation.py's own
-docstring), so - like maps, unlike periodic orbits/general BVP - this
-needs only a single restart call, no "generating starting
-data" sub-run first.
+machinery equilibria and maps use, so - like maps, unlike periodic
+orbits/general BVP - this needs only a single restart call, no
+"generating starting data" sub-run first.
 
 The model is deliberately simple and exactly solvable: a reaction
 f(u) = r - u**2 (the standard saddle-node/fold normal form), whose
 spatially-homogeneous solutions are just u = +/-sqrt(r) for r >= 0 -
-these are the wave ODE's own algebraic equilibria (see
-examples/manual/parabolic_wave_equilibrium_continuation.py's own
-docstring for why: Auto-07p continues the wave ODE's own equilibria,
-independent of the wave speed c or diffusion D, since neither enters
-this reaction at all). The fold - where the two branches merge - is
-at u=0, r=0 (f(0)=0 and df/du(0)=-2*0=0) for *every* value of the wave
+these are the wave ODE's own algebraic equilibria: Auto-07p continues
+a travelling wave's own constant (spatially-homogeneous) solutions
+here, independent of the wave speed c or diffusion D, since neither
+enters this reaction at all. The fold - where the two branches merge -
+is at u=0, r=0 (f(0)=0 and df/du(0)=-2*0=0) for *every* value of the wave
 speed c, since c never appears in f: the fold's own locus in the
 (r, c) plane is the exact line r=0, independent of c - checked
 directly at every restarted point below, not just the first.

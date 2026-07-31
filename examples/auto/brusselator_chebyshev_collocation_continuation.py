@@ -8,10 +8,11 @@ Direct port of Auto-07p's own "brc" demo (see examples/auto/README.md
 for the full demo correspondence table) - same model, parameters, and
 settings as the real demo's own brc.f90/c.brc/c.brc.1-3.
 
-The model is the Brusselator reaction (see
-examples/manual/brusselator_hopf_locus_continuation.py's own docstring
-for the plain-ODE version), now spatially extended over a 1D domain of
-length `rl` with diffusion:
+The model is the Brusselator reaction (a classic autocatalytic chemical
+oscillator, x_t = a - (b+1)*x + x^2*y, y_t = b*x - x^2*y as a plain,
+non-spatial ODE - undergoing a Hopf bifurcation as b increases past
+a^2+1), now spatially extended over a 1D domain of length `rl` with
+diffusion:
 
     x_t = a - (b+1)*x + x^2*y + Dx*x_ll
     y_t = b*x - x^2*y + Dy*y_ll

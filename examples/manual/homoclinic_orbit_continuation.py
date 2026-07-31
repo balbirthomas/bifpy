@@ -1,14 +1,18 @@
-"""Continuing a homoclinic orbit with bifpy's Auto Python API
-(bifpy.auto).
+"""Continuing a homoclinic orbit - the most advanced problem type in
+this manual, and the capstone example.
 
-This is a supplementary example - not a port of a specific Auto-07p
-demo (see examples/auto/README.md for the full demo correspondence
-table), though it exercises the same starting technique
-(settings["istart"]=2, an explicit orbit guess supplied via stpnt,
-with settings["iequib"]=0, the equilibrium held fixed) as the real
-kdv demo's own first run - the first bifpy example for IPS_HOMCONT,
+Builds on periodic_orbit_continuation.py (bifpy.results.PeriodicOrbit,
+and a mesh-based orbit's own normalized_time/state fields, both of
+which bifpy.results.HomoclinicOrbit - introduced here - shares) - read
+that one first. This is the first bifpy example for IPS_HOMCONT,
 Auto-07p's problem type for continuing homoclinic and heteroclinic
-orbits.
+orbits, and exercises the same starting technique
+(settings["istart"]=2, an explicit orbit guess supplied via stpnt, with
+settings["iequib"]=0, the equilibrium held fixed) as Auto-07p's own
+real "kdv" demo's own first run.
+
+WHAT A HOMOCLINIC ORBIT IS
+============================
 
 A homoclinic orbit leaves a saddle equilibrium along its unstable
 manifold and returns to the very same equilibrium along its stable
@@ -20,46 +24,44 @@ repeat). Since a numerical mesh cannot span infinite time, Auto-07p
 represents this by truncating to a long, finite interval - see
 bifpy.results.HomoclinicOrbit's own docstring for exactly what that
 means, and why it is not called a "period" the way
-periodic_orbit_continuation.py's own orbit shape is.
+periodic_orbit_continuation.py's own orbit shape is (its own field is
+called truncation_length instead, and normalized_time spans that
+truncated interval, not one true cycle - both fields are used below).
 
-The model is q1'' = mu*q1 - q1**2 (a classic textbook example - the
-same energy-conserving "particle in a cubic potential well" structure
-behind, for example, the Korteweg-de Vries equation's own solitary-
-wave solutions), written below as a first-order system:
+THE MODEL
+=========
 
     q1' = q2
     q2' = mu*q1 - q1**2
 
-The origin (q1, q2) = (0, 0) is a saddle equilibrium for any mu > 0
-(its linearization has eigenvalues +sqrt(mu) and -sqrt(mu) - real, one
-positive and one negative, the defining property of a saddle). Solving
-this system's own energy integral, (1/2)*q2**2 = (mu/2)*q1**2 -
-(1/3)*q1**3 (obtained by multiplying the equation of motion by q2 and
-integrating, then fixing the constant of integration using the
-boundary condition that the orbit approaches the origin as t goes to
-both plus and minus infinity), with a sech**2 ansatz gives this
-system's own homoclinic orbit in exact closed form:
+(q1'' = mu*q1 - q1**2, a classic textbook example - the same energy-
+conserving "particle in a cubic potential well" structure behind, for
+example, the Korteweg-de Vries equation's own solitary-wave solutions,
+written here as a first-order system). The origin (q1, q2) = (0, 0) is
+a saddle equilibrium for any mu > 0 (its linearization has eigenvalues
++sqrt(mu) and -sqrt(mu) - real, one positive and one negative, the
+defining property of a saddle). Solving this system's own energy
+integral with a sech**2 ansatz gives this system's own homoclinic orbit
+in exact closed form:
 
     q1(t) = (3*mu/2) * sech(sqrt(mu)*t/2)**2
 
-bifpy is never told this formula - only the equation of motion itself
-- so recovering it, both as a good enough starting guess to converge
-from and as the answer the converged orbit matches almost exactly
-(bifpy is only ever given the model's own equations, not this
-solution), is a genuine check that the whole system is working
-correctly, matching the closed-form eigenvalues of the Hopf normal
-form in equilibrium_continuation.py or the logistic map's exact
-period-doubling threshold in logistic_map_period_doubling.py.
+bifpy is never told this formula - only the equation of motion itself -
+so recovering it, both as a good enough starting guess to converge from
+and as the answer the converged orbit matches almost exactly, is this
+example's own check that everything is working correctly.
 
 Run this example with:
 
     source .venv/bin/activate
-    python examples/manual/saddle_homoclinic_orbit_continuation.py
+    python examples/manual/homoclinic_orbit_continuation.py
 """
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 MU = 1.0
 HALF_TRUNCATION_LENGTH = 10.0
@@ -96,17 +98,16 @@ def starting_point(state, parameters, normalized_time):
     normalized_time's own point along the truncated interval
     [-HALF_TRUNCATION_LENGTH, +HALF_TRUNCATION_LENGTH] - called once
     per point of the mesh Auto-07p uses to represent the orbit, not
-    just once (the same convention periodic_orbit_continuation.py's
-    own starting_point uses).
+    just once (the same convention periodic_orbit_continuation.py's own
+    starting_point uses).
 
     Also sets two things unique to HomCont: parameters[10] (Auto-07p's
     reserved slot for the truncated orbit's own length in time - see
-    bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX) to a
-    guess of 2 * HALF_TRUNCATION_LENGTH, and parameters[11:13]
-    (Auto-07p's reserved slots for the fixed equilibrium's own
-    coordinates - see
-    bifpy.auto.HOMCONT_EQUILIBRIUM_STATE_INDEX) to
-    the origin, this model's own saddle equilibrium.
+    auto.HOMCONT_ORBIT_LENGTH_INDEX) to a guess of
+    2 * HALF_TRUNCATION_LENGTH, and parameters[11:13] (Auto-07p's
+    reserved slots for the fixed equilibrium's own coordinates - see
+    auto.HOMCONT_EQUILIBRIUM_STATE_INDEX) to the origin, this model's
+    own saddle equilibrium.
     """
     parameters[0] = MU
     parameters[auto.HOMCONT_ORBIT_LENGTH_INDEX - 1] = 2 * HALF_TRUNCATION_LENGTH
@@ -122,12 +123,12 @@ def main():
         ips=auto.IPS_HOMCONT,      # continuing a homoclinic orbit
         ndim=2,                    # two state variables: q1 and q2
         npar=auto.HOMCONT_EQUILIBRIUM_STATE_INDEX + 1,  # must fit the equilibrium's own 2 coordinates
-        nbc=0, nint=0,             # Auto-07p works these out itself for a HomCont run - see setup_and_call_autoho
+        nbc=0, nint=0,             # Auto-07p works these out itself for a HomCont run
         nmx=1,                     # this example only converges one orbit, not a family
         ntst=20, ncol=4, iad=3,    # mesh: 20 intervals, 4 collocation points each, re-adapted every 3 steps
         ilp=0,                     # folds are not exercised by this example
         isp=0,                     # nor other special points
-        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
+        mxbf=10,                   # max branch points to auto-trace from a branch point; not reached here
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=7, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equations' Jacobian itself
@@ -145,14 +146,12 @@ def main():
     )
 
     # Continue in mu (parameter 1) and in the truncated orbit's own
-    # length in time (Auto-07p's reserved parameter 11 - see
-    # bifpy.auto.HOMCONT_ORBIT_LENGTH_INDEX)
-    # together - HomCont generically needs two free parameters, the
-    # same way a fold-of-periodic-orbits or Hopf locus continuation
-    # elsewhere in this project's examples does.
+    # length in time (auto.HOMCONT_ORBIT_LENGTH_INDEX) together -
+    # HomCont generically needs two free parameters, the same way
+    # cusp_catastrophe_continuation.py's own fold-locus restart does.
     icu = [1, auto.HOMCONT_ORBIT_LENGTH_INDEX]
 
-    result = auto.run(equation, starting_point, settings, icu=icu)
+    result = auto.run(equation, starting_point, settings, icu=icu, unames={1: "q1", 2: "q2"})
 
     labeled_point = next(p for p in result.branches[0].points if p.homoclinic_orbit is not None)
     orbit = labeled_point.homoclinic_orbit
@@ -169,7 +168,7 @@ def main():
     for normalized_time, state in list(zip(orbit.normalized_time, orbit.state))[::10]:
         t = half_length * (2 * normalized_time - 1)
         exact_q1, exact_q2 = exact_orbit(mu, t)
-        print(f"{t:10.4f}  {state[0]:12.6f}  {exact_q1:12.6f}  {state[1]:12.6f}  {exact_q2:12.6f}")
+        print(f"{t:10.4f}  {state['q1']:12.6f}  {exact_q1:12.6f}  {state['q2']:12.6f}  {exact_q2:12.6f}")
 
     print()
     left_end, right_end = orbit.state[0], orbit.state[-1]
@@ -179,6 +178,33 @@ def main():
         f"requires: |state| = {math.hypot(*left_end):.2e} at the left "
         f"end, {math.hypot(*right_end):.2e} at the right end."
     )
+
+    # Two views of the same orbit: its own loop in the (q1, q2) phase
+    # plane, leaving and returning to the saddle at the origin (marked
+    # explicitly, since Auto-07p never labels the fixed equilibrium
+    # itself as a point on this branch), and q1 against real time
+    # (unlike solution_diagram's own default "t", Auto-07p's
+    # normalized-to-[0, 1] independent variable - see
+    # periodic_orbit_continuation.py - real time is reconstructed here
+    # by hand from normalized_time and the orbit's own truncation_length,
+    # since only that combination, not normalized_time alone, is
+    # meaningful as "time" for a homoclinic orbit).
+    fig, (phase_axes, time_axes) = plt.subplots(1, 2, figsize=(10, 4))
+
+    diagrams.solution_diagram(labeled_point, x="q1", y="q2", ax=phase_axes)
+    phase_axes.plot(0, 0, marker="*", color="black", markersize=12, label="saddle equilibrium")
+    phase_axes.legend()
+    phase_axes.set_title("Homoclinic loop in the (q1, q2) phase plane")
+
+    times = [half_length * (2 * s - 1) for s in orbit.normalized_time]
+    q1_values = [row["q1"] for row in orbit.state]
+    time_axes.plot(times, q1_values, color="tab:blue")
+    time_axes.set_xlabel("t (real time, reconstructed from normalized_time and truncation_length)")
+    time_axes.set_ylabel("q1")
+    time_axes.set_title("q1(t): a single solitary pulse")
+
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":

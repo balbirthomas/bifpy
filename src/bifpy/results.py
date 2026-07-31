@@ -677,7 +677,7 @@ class BoundaryValueSolution:
     Auto-07p does not reserve any particular parameter index by
     convention for a general BVP's own "domain length", if the model
     even has one (a model that does can just use an ordinary parameter
-    for it, the same way examples/manual/bistable_front_continuation.py
+    for it, the same way examples/auto/brusselator_pde_time_evolution_continuation.py
     does via bifpy.auto.PARABOLIC_DOMAIN_LENGTH_INDEX for a different
     problem type).
 
