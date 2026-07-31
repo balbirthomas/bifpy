@@ -52,18 +52,38 @@ installed Auto-07p package's own output: matches to 6+ significant
 figures throughout all three runs, including every Hopf/branch/torus
 point found.
 
+Ends by plotting all three runs together with bifpy.diagrams.bifurcation_diagram
+(rl, PAR(5), against the L2-norm solution measure), colored by
+stability (coloring="stability" - STABLE_COLOR/UNSTABLE_COLOR
+approximate PLAUT04's own blue/red, confirmed directly against its own
+manual) - brf ships no plaut04.rc of its own (like brc above), but
+this is still PLAUT04's own real default view for this demo, the same
+2D bifurcation-diagram convention every plaut04.rc-equipped demo
+visualized so far already uses. All three runs share PAR(5) as their
+own first continued parameter, matching the real demo's own
+save(r1+r2+r3, pgm) - one combined view, not one per run, so no
+per-run color distinction either, matching PLAUT04's own default.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/brusselator_fourth_order_finite_difference_continuation.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
 
 SPECIES_COUNT = 2
 INTERIOR_POINT_COUNT = 5  # nn = NDIM/SPECIES_COUNT for NDIM=10
+
+# PLAUT04's own default stable/unstable colors (confirmed directly
+# against Auto-07p's own manual: "blue is stable, and red is unstable")
+# - not pixel-identical to its own literal (0,0,1)/(1,0,0), but the
+# same blue/red families.
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 INTERVAL_COUNT = INTERIOR_POINT_COUNT + 1  # nx
 
 
@@ -267,6 +287,24 @@ def main():
         secondary_family_result.branches[0].points,
         lambda point: [("period", point.all_parameters[10])],
     )
+
+    fig, ax = plt.subplots(figsize=(9, 7))
+    diagrams.bifurcation_diagram(
+        stationary_result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    diagrams.bifurcation_diagram(
+        first_family_result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+    )
+    diagrams.bifurcation_diagram(
+        secondary_family_result, x=0, y="solution_measure", ax=ax,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+    )
+    ax.set_xlabel("rl (domain length)")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("brf: Brusselator, fourth-order finite difference")
+    plt.show()
 
 
 if __name__ == "__main__":
