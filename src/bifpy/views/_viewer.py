@@ -1,23 +1,34 @@
 """bifpy.views.Viewer: an interactive 3D viewer for bifpy's own
 results (see bifpy.results), built on PyVista - Auto-07p's own
 PLAUT04 tool's direct equivalent (see the manual's own "Plotting Tool
-PLAUT04" chapter) for the most part, covering PLAUT04's core
-interactive-viewer capability (rotate/pan/zoom, several draw styles,
-coloring, a legend), click-to-pick eigenvalues/Floquet/map multipliers
-(Viewer.enable_picking) - not (yet - see docs/TODO.md's own Task #103
-"Phase 2" entry for the full roadmap) orbit animation.
+PLAUT04" chapter), covering PLAUT04's core interactive-viewer
+capability (rotate/pan/zoom, several draw styles, coloring, a legend),
+click-to-pick eigenvalues/Floquet/map multipliers (Viewer.enable_picking),
+and orbit/satellite animation (Viewer.animate_solution) - see
+docs/TODO.md's own Task #103 "Phase 2" entry for the full history.
 
-One piece is not a PLAUT04 port at all: Viewer.bifurcation_view's own
-surface style (unlike Viewer.solution_view's own surface, which is)
-is a genuine bifpy extension, for a real use case PLAUT04 itself never
-covered - see that method's own style docstring.
+Two pieces are not PLAUT04 ports at all: Viewer.bifurcation_view's own
+surface style (unlike Viewer.solution_view's own surface, which is) is
+a genuine bifpy extension, for a real use case PLAUT04 itself never
+covered - see that method's own style docstring. And Viewer.animate_solution's
+own to_inertial_frame (see bifpy.views._animation) is a single, generic
+callback rather than PLAUT04's own hardcoded CR3BP-specific "Satellite
+Animation" - see that method's own docstring.
 """
 
 import numpy as np
 import pyvista as pv
 
 from bifpy import results
-from bifpy.views import _curves, _data, _picking, _style
+from bifpy.views import _animation, _curves, _data, _picking, _style
+
+_LIVE_ANIMATION_MAX_STEPS = 10 ** 9
+"""Viewer.animate_solution's own max_steps for a live (filename=None)
+pyvista.Plotter.add_timer_event - that call has no literal "run forever"
+option, so this stands in for one: at any plausible fps (see
+animate_solution's own duration=int(1000/fps)), this many steps still
+takes billions of real seconds to exhaust, indistinguishable from
+looping forever for as long as any real window stays open."""
 
 
 class Viewer:
@@ -821,6 +832,239 @@ class Viewer:
         )
 
         self._last_view = "solution"
+        return self
+
+    def animate_solution(
+        self,
+        orbit,
+        x,
+        y,
+        z,
+        *,
+        labels=None,
+        style="line",
+        stability=True,
+        color_list=None,
+        xlabel=None,
+        ylabel=None,
+        zlabel=None,
+        clear=None,
+        periods=1.0,
+        n_frames=100,
+        fps=10,
+        tail=True,
+        to_inertial_frame=None,
+        primaries=None,
+        primary_color="black",
+        filename=None,
+        **kwargs,
+    ):
+        """Animates one or more solutions: a point moving along each
+        one's own shape over real elapsed time, optionally trailed by a
+        growing "tail" showing the path already traversed - bifpy.views's
+        own equivalent of Auto-07p's own PLAUT04 "Orbit Animation"/
+        "Satellite Animation" (confirmed directly against its own source
+        - plaut04/src/solution.c++'s own animateOrbitWithTail/
+        animateOrbitInertialSysUsingLine - see bifpy.views._animation's
+        own module docstring).
+
+        Every selected solution (see labels below) gets its own moving
+        glyph and its own color (from color_list, cycling); all glyphs
+        share one real-time frame timeline (see periods below), each
+        cycling through its own shape at its own natural rate within it
+        (see bifpy.views._animation.frame_times/solution_positions). This
+        is a genuinely different job from solution_view's own (a single,
+        static-until-redrawn diagram, with per-point-type/label styling)
+        - so this method keeps its own, deliberately simpler coloring
+        (one color per solution, not per point type/label - a moving
+        glyph's own useful distinction is "which orbit is this," not
+        which individual mesh point it currently sits on) rather than
+        reusing solution_view's own fuller vocabulary; call solution_view
+        first (clear=False here) for that fuller static picture alongside
+        this one's own moving glyphs - unless to_inertial_frame is given
+        (see below), which needs its own, matching transformed static
+        curve, not solution_view's own raw-rotating-frame one.
+
+        :param orbit: As solution_view's own orbit.
+        :type orbit: results.SolutionPoint | results.PeriodicOrbit | results.HomoclinicOrbit | results.OptimalityOrbit | results.BoundaryValueSolution | results.SolutionBranch | results.ContinuationResult
+        :param x: As solution_view's own x.
+        :type x: int | str
+        :param y: As solution_view's own y.
+        :type y: int | str
+        :param z: As solution_view's own z.
+        :type z: int | str
+        :param labels: As solution_view's own labels.
+        :type labels: bool | collections.abc.Container[int] | None
+        :param style: As solution_view's own style, restricted to
+            "line"/"tube"/"point" (not "surface" - a moving glyph
+            animates *one* orbit's own shape at a time; stitching
+            several into a surface, the way solution_view's own surface
+            style does, is a different operation entirely, orthogonal to
+            this one).
+        :type style: str
+        :param stability: As solution_view's own stability.
+        :type stability: bool
+        :param color_list: As solution_view's own color_list - each
+            selected solution gets the next color in it, cycling.
+        :type color_list: collections.abc.Sequence[str] | None
+        :param xlabel: As solution_view's own xlabel.
+        :type xlabel: str | None
+        :param ylabel: As solution_view's own ylabel.
+        :type ylabel: str | None
+        :param zlabel: As solution_view's own zlabel.
+        :type zlabel: str | None
+        :param clear: As solution_view's own clear.
+        :type clear: bool | None
+        :param periods: How many real periods to animate for, using the
+            *first* selected solution's own duration (its period, for a
+            periodic orbit; its truncation_length, for a homoclinic
+            orbit - see bifpy.views._data.Solution.duration) as the
+            reference - every other selected solution cycles at its own
+            natural rate within this same shared real-time window,
+            rather than being forced to the first one's own rate (see
+            bifpy.views._animation.frame_times).
+        :type periods: float
+        :param n_frames: How many evenly-spaced frames to sample within
+            that window.
+        :type n_frames: int
+        :param fps: Frames per second - for filename (an exported
+            movie/gif's own real playback rate), or for a live
+            interactive window (how often the moving glyph(s) actually
+            advance).
+        :type fps: float
+        :param tail: Whether to draw each glyph's own growing trail (the
+            portion of its own path already traversed, redrawn every
+            frame) alongside it.
+        :type tail: bool
+        :param to_inertial_frame: A callable(coordinate, time) ->
+            coordinate, converting one (x, y, z) point (and, if
+            primaries is given, each of those too) from whatever frame
+            Auto-07p itself reports it in into whatever frame this
+            animation should actually display - None (the default)
+            displays every solution exactly as Auto-07p reported it,
+            with no transform at all. See
+            bifpy.views._animation.cr3bp_to_inertial_frame for a
+            ready-made implementation covering the CR3BP's own
+            rotating-to-inertial-frame conversion - not the only
+            transform this accepts (Auto-07p supports other
+            rotating-frame problems too).
+        :type to_inertial_frame: collections.abc.Callable | None
+        :param primaries: Extra fixed points in whatever frame
+            to_inertial_frame expects its own input in (each an
+            (x, y, z) tuple) - drawn and, if to_inertial_frame is given,
+            animated alongside the solution(s) themselves, exactly the
+            same way; meaningless without to_inertial_frame (a fixed
+            point does not move on its own). See
+            bifpy.views._animation.cr3bp_primaries for the CR3BP's own
+            two primaries, ready to pass here.
+        :type primaries: collections.abc.Sequence[tuple[float, float, float]] | None
+        :param primary_color: The color every one of primaries is drawn
+            in.
+        :type primary_color: str
+        :param filename: None (the default) animates live, in this
+            Viewer's own window, once show() is called (a real-time
+            pyvista.Plotter.add_timer_event, matching PLAUT04's own
+            always-running behavior) - or a path ending in ".gif" or
+            ".mp4" (or another pyvista.Plotter.open_movie-supported
+            extension) to instead pre-render every frame and write it
+            there (pyvista.Plotter.open_gif/open_movie), producing a
+            real, shareable file instead of a live window; ".mp4" needs
+            the imageio-ffmpeg package installed (not a hard bifpy
+            dependency, since bifpy.views's own "views" extra already
+            keeps PyVista/VTK optional for the same reason - see
+            pyproject.toml).
+        :type filename: str | None
+        :param kwargs: Forwarded to every underlying plotter.add_mesh
+            call for each solution's own bulk curve (not its moving
+            glyph or tail).
+        :raises ValueError: if style is not one of "line", "tube", or
+            "point"; or if the first selected solution has no real
+            duration of its own (see periods above, and
+            bifpy.views._animation.frame_times).
+        :return: This Viewer, so further calls can be chained - unless
+            filename was given, in which case the file has already been
+            fully written out by the time this returns.
+        :rtype: Viewer
+        """
+        if style not in ("line", "tube", "point"):
+            raise ValueError(f"style must be one of 'line', 'tube', or 'point', not {style!r}.")
+
+        if self._resolve_clear("solution", clear):
+            self.plotter.clear_actors()
+            self._pickable = []
+
+        solutions = _data.collect_solutions(orbit, labels)
+        color_list = _style.resolve_color_list(color_list)
+        transform = to_inertial_frame if to_inertial_frame is not None else (lambda coordinate, time: coordinate)
+
+        times = _animation.frame_times(solutions, periods, n_frames)
+
+        series = []  # (color, positions) - one per solution, then one per primary
+        for index, solution in enumerate(solutions):
+            color = color_list[index % len(color_list)]
+            rotating_positions = _animation.solution_positions(solution, x, y, z, times)
+            positions = [transform(tuple(row), t) for row, t in zip(rotating_positions, times)]
+            series.append((color, positions))
+
+            _curves.draw_curve(
+                self.plotter, positions,
+                [solution.stability] * len(positions),
+                [results.PointType.REGULAR] * len(positions),
+                [0] * len(positions),
+                color=color, style=style, point_markers=None, marker_colors=None,
+                stability=stability, label_points=False, **kwargs,
+            )
+            self._pickable.extend((position, solution.source) for position in positions)
+
+        for primary in primaries or ():
+            positions = [transform(tuple(primary), t) for t in times]
+            series.append((primary_color, positions))
+
+        self.plotter.remove_bounds_axes()
+        self.plotter.show_bounds(
+            xtitle=xlabel if xlabel is not None else _data.solution_column_label(x, solutions),
+            ytitle=ylabel if ylabel is not None else _data.solution_column_label(y, solutions),
+            ztitle=zlabel if zlabel is not None else _data.solution_column_label(z, solutions),
+        )
+
+        all_positions = [position for _color, positions in series for position in positions]
+        glyph_size = _style.default_glyph_size(all_positions)
+        glyph_actors = [
+            self.plotter.add_mesh(pv.Sphere(radius=glyph_size, center=positions[0]), color=color)
+            for color, positions in series
+        ]
+        tail_actors = [None] * len(series)
+
+        def _advance(frame):
+            for (color, positions), actor in zip(series, glyph_actors):
+                actor.position = positions[frame]
+            if tail:
+                for index, (color, positions) in enumerate(series):
+                    if tail_actors[index] is not None:
+                        self.plotter.remove_actor(tail_actors[index])
+                        tail_actors[index] = None
+                    if frame > 0:
+                        tail_actors[index] = self.plotter.add_mesh(
+                            pv.lines_from_points(positions[:frame + 1]), color=color,
+                        )
+
+        self._last_view = "solution"
+
+        if filename is not None:
+            if filename.endswith(".gif"):
+                self.plotter.open_gif(filename, fps=fps)
+            else:
+                self.plotter.open_movie(filename, framerate=fps)
+            for frame in range(len(times)):
+                _advance(frame)
+                self.plotter.write_frame()
+            self.plotter.close()
+        else:
+            self.plotter.add_timer_event(
+                max_steps=_LIVE_ANIMATION_MAX_STEPS, duration=int(1000 / fps),
+                callback=lambda step: _advance(step % len(times)),
+            )
+
         return self
 
 

@@ -23,8 +23,8 @@ dependencies = [
 # the heavier dependency additions in the scientific Python stack, and
 # bifpy.diagrams (matplotlib-based static 2D/3D plots) has no need for
 # it at all. Install with `pip install bifpy[views]` to use bifpy.views.
-views = ["pyvista"]
-test = ["pytest", "pyvista"]
+views = ["pyvista", "imageio-ffmpeg"]
+test = ["pytest", "pyvista", "imageio-ffmpeg"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }

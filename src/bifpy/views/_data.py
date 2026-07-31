@@ -182,23 +182,41 @@ class Solution:
     nothing eigenvalue/multiplier data could be read from in that
     case."""
 
+    duration: float | None = None
+    """How long, in the model's own real time units, this solution's own
+    mesh spans - its own PeriodicOrbit.period or OptimalityOrbit.period
+    (one full cycle), or HomoclinicOrbit.truncation_length (this orbit
+    does not itself repeat, but truncation_length plays the same numeric
+    role: normalized_time's own real-time scale) - or None for a bare
+    algebraic/equilibrium point, or a BoundaryValueSolution, neither of
+    which has any notion of a real-time scale at all. Used only by
+    Viewer.animate_solution (see bifpy.views._animation), to convert
+    between real elapsed time and this solution's own normalized_time -
+    not by drawing itself."""
+
 
 def orbit_shape(point):
-    """The full mesh (state, normalized_time) for one SolutionPoint's
-    own solution: picks whichever of its own periodic_orbit/
-    homoclinic_orbit/optimality_orbit/boundary_value_solution is
-    populated - or, for a plain algebraic/equilibrium point with none
-    of these (no mesh at all), a single-point "mesh" of just its own
-    state, with no independent variable."""
+    """The full mesh (state, normalized_time, duration) for one
+    SolutionPoint's own solution: picks whichever of its own
+    periodic_orbit/homoclinic_orbit/optimality_orbit/
+    boundary_value_solution is populated - or, for a plain algebraic/
+    equilibrium point with none of these (no mesh at all), a single-point
+    "mesh" of just its own state, with no independent variable and no
+    duration. See Solution.duration for what duration means for each
+    orbit-shape type, and why a BoundaryValueSolution's own is None too,
+    like the bare-point case."""
     for attribute in _ORBIT_ATTRIBUTES:
         orbit = getattr(point, attribute)
         if orbit is not None:
-            return orbit.state, orbit.normalized_time
-    return (point.state,), None
+            duration = getattr(orbit, "period", None)
+            if duration is None:
+                duration = getattr(orbit, "truncation_length", None)
+            return orbit.state, orbit.normalized_time, duration
+    return (point.state,), None, None
 
 
 def solution_from_point(point):
-    state, normalized_time = orbit_shape(point)
+    state, normalized_time, duration = orbit_shape(point)
     return Solution(
         label=point.label,
         branch_number=point.branch_number,
@@ -208,6 +226,7 @@ def solution_from_point(point):
         state=state,
         normalized_time=normalized_time,
         source=point,
+        duration=duration,
     )
 
 
@@ -221,6 +240,9 @@ def solution_from_orbit(orbit):
     Pass the SolutionPoint instead of its own orbit attribute to keep
     this information.
     """
+    duration = getattr(orbit, "period", None)
+    if duration is None:
+        duration = getattr(orbit, "truncation_length", None)
     return Solution(
         label=0,
         branch_number=0,
@@ -229,6 +251,7 @@ def solution_from_orbit(orbit):
         stability=results.Stability.NOT_EVALUATED,
         state=orbit.state,
         normalized_time=orbit.normalized_time,
+        duration=duration,
     )
 
 

@@ -592,6 +592,152 @@ def test_enable_picking_returns_the_viewer_for_chaining():
     assert viewer.enable_picking() is viewer
 
 
+# --- Animation (Viewer.animate_solution) ----------------------------------
+
+def test_frame_times_spans_periods_times_the_first_solutions_own_duration():
+    from bifpy.views import _animation, _data
+
+    point = _periodic_orbit_result().branches[0].labeled_points[0]
+    solution = _data.solution_from_point(point)
+    assert solution.duration == pytest.approx(point.periodic_orbit.period)
+
+    times = _animation.frame_times([solution], periods=2.0, n_frames=10)
+    assert len(times) == 11
+    assert times[0] == 0.0
+    assert times[-1] == pytest.approx(2.0 * solution.duration)
+
+
+def test_frame_times_rejects_a_solution_with_no_duration():
+    from bifpy.views import _animation, _data
+
+    point = _algebraic_result().branches[0].labeled_points[0]
+    solution = _data.solution_from_point(point)
+    assert solution.duration is None
+
+    with pytest.raises(ValueError, match="needs its own first solution to have a real duration"):
+        _animation.frame_times([solution], periods=1.0, n_frames=10)
+
+
+def test_solution_positions_is_periodic_in_real_time():
+    from bifpy.views import _animation, _data
+
+    point = _periodic_orbit_result().branches[0].labeled_points[0]
+    solution = _data.solution_from_point(point)
+    times = [0.0, solution.duration, 2 * solution.duration]  # every full period, back where it started
+    positions = _animation.solution_positions(solution, 0, 1, "t", times)
+    for row in positions[1:]:
+        assert all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(positions[0], row))
+
+
+def test_cr3bp_to_inertial_frame_rotates_by_elapsed_time():
+    from bifpy.views import _animation
+
+    identity = _animation.cr3bp_to_inertial_frame((1.0, 0.0, 0.5), 0.0)
+    assert all(math.isclose(a, b) for a, b in zip(identity, (1.0, 0.0, 0.5)))
+
+    quarter_turn = _animation.cr3bp_to_inertial_frame((1.0, 0.0, 0.5), math.pi / 2)
+    assert math.isclose(quarter_turn[0], 0.0, abs_tol=1e-9)
+    assert math.isclose(quarter_turn[1], 1.0, abs_tol=1e-9)
+    assert math.isclose(quarter_turn[2], 0.5)  # z (the rotation axis) is unchanged
+
+
+def test_cr3bp_primaries_matches_the_rotating_frame_convention():
+    # See examples/auto/restricted_three_body_libration_points_and_orbit_families.py's
+    # own model equations: dE (distance to the larger primary) is measured
+    # from x = -mu, dM (distance to the smaller) from x = 1 - mu.
+    from bifpy.views import _animation
+
+    larger, smaller = _animation.cr3bp_primaries(0.1)
+    assert larger == (-0.1, 0.0, 0.0)
+    assert smaller == (0.9, 0.0, 0.0)
+
+
+def test_animate_solution_exports_a_gif_with_the_right_frame_count(tmp_path):
+    import imageio.v2 as imageio
+
+    orbit = _periodic_orbit_result().branches[0].labeled_points[0].periodic_orbit
+    filename = tmp_path / "orbit.gif"
+    viewer = views.Viewer()
+    returned = viewer.animate_solution(orbit, 0, 1, "t", n_frames=10, filename=str(filename))
+    assert returned is viewer
+    assert filename.exists()
+
+    reader = imageio.get_reader(str(filename))
+    assert reader.get_length() == 11  # n_frames + 1, see bifpy.views._animation.frame_times
+
+
+def test_animate_solution_exports_an_mp4_with_the_right_frame_count(tmp_path):
+    import imageio.v2 as imageio
+
+    orbit = _periodic_orbit_result().branches[0].labeled_points[0].periodic_orbit
+    filename = tmp_path / "orbit.mp4"
+    views.Viewer().animate_solution(orbit, 0, 1, "t", n_frames=10, filename=str(filename))
+    assert filename.exists()
+
+    reader = imageio.get_reader(str(filename))
+    frame_count = sum(1 for _frame in reader)
+    assert frame_count == 11
+
+
+def test_animate_solution_rejects_surface_style():
+    orbit = _periodic_orbit_result().branches[0].labeled_points[0].periodic_orbit
+    with pytest.raises(ValueError, match="style must be one of 'line', 'tube', or 'point'"):
+        views.Viewer().animate_solution(orbit, 0, 1, "t", style="surface")
+
+
+def test_animate_solution_rejects_a_solution_with_no_real_duration():
+    point = _algebraic_result().branches[0].labeled_points[0]
+    with pytest.raises(ValueError, match="needs its own first solution to have a real duration"):
+        views.Viewer().animate_solution(point, 0, 0, 0)
+
+
+def test_animate_solution_draws_one_extra_glyph_per_primary(tmp_path):
+    from bifpy.views import _animation
+
+    orbit = _periodic_orbit_result().branches[0].labeled_points[0].periodic_orbit
+
+    without_primaries = views.Viewer()
+    without_primaries.animate_solution(
+        orbit, 0, 1, "t", n_frames=5, filename=str(tmp_path / "no_primaries.gif"),
+    )
+
+    with_primaries = views.Viewer()
+    with_primaries.animate_solution(
+        orbit, 0, 1, "t", n_frames=5,
+        to_inertial_frame=_animation.cr3bp_to_inertial_frame,
+        primaries=_animation.cr3bp_primaries(0.1),
+        filename=str(tmp_path / "with_primaries.gif"),
+    )
+
+    # two extra primaries -> two extra moving glyphs (their own tails too,
+    # once at least one frame has been advanced past the first).
+    assert len(with_primaries.plotter.actors) > len(without_primaries.plotter.actors)
+
+
+def test_animate_solution_records_pickable_points():
+    point = _periodic_orbit_result().branches[0].labeled_points[0]
+    viewer = views.Viewer()
+    viewer.animate_solution(point.periodic_orbit, 0, 1, "t", n_frames=5)
+    # a bare orbit-shape has no owning SolutionPoint - see
+    # bifpy.views._data.Solution.source - so every recorded source is None.
+    assert len(viewer._pickable) > 0
+    assert all(source is None for _coordinate, source in viewer._pickable)
+
+    branch = _periodic_orbit_result().branches[0]
+    viewer2 = views.Viewer()
+    viewer2.animate_solution(branch, 0, 1, "t", labels=True, n_frames=5)
+    assert len(viewer2._pickable) > 0
+    assert all(source is not None for _coordinate, source in viewer2._pickable)
+
+
+def test_animate_solution_live_mode_returns_the_viewer_without_a_filename():
+    orbit = _periodic_orbit_result().branches[0].labeled_points[0].periodic_orbit
+    viewer = views.Viewer()
+    returned = viewer.animate_solution(orbit, 0, 1, "t", n_frames=5)
+    assert returned is viewer
+    assert len(viewer.plotter.actors) > 0
+
+
 # --- Free functions (Design B: always fresh) ------------------------------
 
 def test_free_functions_return_a_fresh_viewer_each_time():
