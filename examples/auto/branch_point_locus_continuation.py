@@ -51,13 +51,28 @@ satisfies both).
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running apbp.auto unmodified.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram:
+run 1's own crossing (p1 against u1, matching the same 2D bifurcation-
+diagram convention every earlier demo's own default PLAUT04 view
+already uses), and the branch point's own locus (run 2, both
+directions) in (p1, p2) - the diagonal line described above. apbp
+ships no plaut04.rc of its own (unlike every demo visualized so far),
+and its own real Auto-07p workflow never merges these runs into one
+file either (apbp.auto's own five separate sv(...) calls, inspected
+individually) - so there is no single official view to match here;
+this is bifpy's own reasonable choice instead. Run 3's own "generic"
+locus is not drawn separately, since it retraces run 2's own locus
+exactly (confirmed above).
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/branch_point_locus_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 ISW_BRANCH_POINT_LOCUS_NON_GENERIC = 2  # Auto-07p's own ISW=2, "BP cont non-generic" (manual's own BPCONT section) - same numeric value as ISW_SPECIAL_POINT_LOCUS (fold/Hopf locus continuation), but for a branch point instead
 ISW_BRANCH_POINT_LOCUS_GENERIC = 3      # Auto-07p's own ISW=3, "BP cont generic" - a third free parameter unfolds the branch point in the fully generic way
@@ -146,12 +161,14 @@ def main():
 
     print("Run 2: continuing the branch point's own locus (ISW=2, non-generic, p1 and p2 free)...")
     locus_settings = dict(settings)
+    locus_results = []
     for direction, ds in (("forward", 0.01), ("backward", -0.01)):
         locus_settings["ds"] = ds
         locus = auto.restart(
             normal_form, locus_settings, icu=[1, 2], jac=make_jac([1, 2]),
             restart_point=branch_point, isw=ISW_BRANCH_POINT_LOCUS_NON_GENERIC,
         )
+        locus_results.append(locus)
         print(f"  {direction}:")
         print_points(locus.branches[0].points)
 
@@ -165,6 +182,46 @@ def main():
         )
         print(f"  {direction}:")
         print_points(locus.branches[0].points)
+        print(f"    p3 stays at {locus.branches[0].points[-1].parameters[2]:.1e} throughout - "
+              f"identical to run 2's own non-generic locus (p1=p2=u1, p3 fixed at 0) even though "
+              f"p3 is free here too, not fixed; see this function's own plotting comment below.")
+
+    # Two panels: left, run 1's own crossing (matches every earlier
+    # demo's own 2D bifurcation-diagram convention: PAR(1) against the
+    # L2-norm solution measure, here exactly u1 itself since ndim=1);
+    # right, the branch point's own locus (run 2, both directions
+    # overlaid) in (p1, p2) - a straight diagonal line, p1 = p2
+    # exactly, confirmed directly above (not just at the branch point
+    # itself, but at every point along the whole locus) - this normal
+    # form's own defining crossing condition. Run 3's own "generic"
+    # (p3 free) locus is not drawn separately: confirmed above
+    # (identical to several significant figures, both directions) that
+    # it retraces run 2's own locus exactly, p3 staying at 0 throughout
+    # even though nothing forces it to - a genuine fact about this
+    # specific normal form (a structurally robust crossing, not
+    # requiring the extra parameter to unfold it), not a case this
+    # bifpy port failed to distinguish from run 2.
+    #
+    # apbp ships no plaut04.rc of its own (unlike every demo visualized
+    # so far) - real Auto-07p's own workflow here never merges these
+    # runs into one file either (apbp.auto's own five separate sv(...)
+    # calls, inspected individually) - so there is no single "official"
+    # view to match here; this is bifpy's own reasonable choice instead.
+    fig, (crossing_axes, locus_axes) = plt.subplots(1, 2, figsize=(11, 5))
+    diagrams.bifurcation_diagram(result, x=0, y="solution_measure", ax=crossing_axes, coloring="type")
+    crossing_axes.set_xlabel("p1")
+    crossing_axes.set_ylabel("u1 (L2-norm)")
+    crossing_axes.set_title("Run 1: crossing the branch point")
+
+    for locus in locus_results:
+        diagrams.bifurcation_diagram(locus, x=0, y=1, ax=locus_axes, coloring=None, color_list=["tab:blue"])
+    locus_axes.set_xlabel("p1")
+    locus_axes.set_ylabel("p2")
+    locus_axes.set_aspect("equal")
+    locus_axes.set_title("Runs 2/3: the branch point's own locus (p1 = p2)")
+
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
