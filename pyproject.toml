@@ -18,7 +18,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest"]
+# bifpy.views (an interactive 3D viewer, built on PyVista/VTK) is kept
+# optional rather than a hard dependency - PyVista pulls in VTK, one of
+# the heavier dependency additions in the scientific Python stack, and
+# bifpy.diagrams (matplotlib-based static 2D/3D plots) has no need for
+# it at all. Install with `pip install bifpy[views]` to use bifpy.views.
+views = ["pyvista"]
+test = ["pytest", "pyvista"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }
