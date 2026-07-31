@@ -484,6 +484,114 @@ def test_bifurcation_view_surface_style_needs_at_least_two_branches():
         views.Viewer().bifurcation_view(branch, x=0, y=0, z=0, style="surface", coloring=None)
 
 
+# --- Picking (Viewer.enable_picking) --------------------------------------
+
+class _FakePicker:
+    """A stand-in for the real VTK picker pyvista.Plotter.enable_point_picking's
+    own callback receives (use_picker=True) - Viewer._on_pick only ever reads
+    picker.GetDataSet(), so that is all this fakes, letting these tests call
+    _on_pick directly instead of needing a real mouse click."""
+
+    def __init__(self, dataset="mesh"):
+        self._dataset = dataset
+
+    def GetDataSet(self):
+        return self._dataset
+
+
+def test_enable_picking_shows_eigenvalues_against_the_imaginary_axis_for_a_fold():
+    result = _cusp_result()
+    fold_point = next(p for p in result.branches[0].points if p.point_type == results.PointType.FOLD)
+    assert fold_point.eigenvalues is not None  # settings["iid"] already defaults to 2
+
+    viewer = views.Viewer()
+    viewer.bifurcation_view(result, x="mu", y="point_number", z="branch_number", coloring="type")
+    viewer.enable_picking()
+    viewer.show()
+
+    fold_coordinate = next(coordinate for coordinate, source in viewer._pickable if source is fold_point)
+    viewer._on_pick(fold_coordinate, _FakePicker())
+
+    assert "eigenvalues" in viewer._pick_chart.title
+    assert viewer._pick_chart.x_label == "Re(λ)"
+    plot_types = [type(plot).__name__ for plot in viewer._pick_chart.plots()]
+    assert "ScatterPlot2D" in plot_types  # the eigenvalues themselves
+    assert "LinePlot2D" in plot_types  # the imaginary-axis boundary, not a circle
+
+
+def test_enable_picking_shows_floquet_multipliers_against_the_unit_circle():
+    branch = _periodic_orbit_result().branches[0]
+    labeled_point = branch.labeled_points[0]
+    assert labeled_point.floquet_multipliers is not None
+
+    viewer = views.Viewer()
+    viewer.solution_view(branch, x="x", y="y", z="t", labels=True, style="line")
+    viewer.enable_picking()
+    viewer.show()
+
+    coordinate, source = viewer._pickable[0]
+    assert source is labeled_point
+    viewer._on_pick(coordinate, _FakePicker())
+
+    assert "floquet multipliers" in viewer._pick_chart.title
+    assert viewer._pick_chart.x_label == "Re(multiplier)"
+
+
+def test_enable_picking_finds_the_nearest_recorded_point_not_a_vtk_mesh_index():
+    # Confirms the nearest-position search itself (bifpy.views._picking.
+    # nearest_source), the same algorithm PLAUT04's own lookForThePoint
+    # uses - deliberately not any VTK mesh/point-id lookup, since a
+    # "tube"/"surface" style's own mesh has many more vertices than real
+    # data points (see bifpy.views._picking's own module docstring).
+    result = _cusp_result()
+    viewer = views.Viewer()
+    viewer.bifurcation_view(result, x="mu", y="point_number", z="branch_number", style="tube")
+    viewer.enable_picking()
+    viewer.show()
+
+    first_coordinate, first_point = viewer._pickable[0]
+    viewer._on_pick(first_coordinate, _FakePicker())
+    assert f"point {first_point.point_number}" in viewer._pick_chart.title
+
+
+def test_enable_picking_ignores_a_pick_with_no_dataset():
+    result = _cusp_result()
+    viewer = views.Viewer()
+    viewer.bifurcation_view(result, x="mu", y="point_number", z="branch_number")
+    viewer.enable_picking()
+    viewer.show()
+
+    coordinate, _source = viewer._pickable[0]
+    viewer._on_pick(coordinate, _FakePicker())
+    title_before = viewer._pick_chart.title
+    viewer._on_pick(coordinate, _FakePicker(dataset=None))  # nothing was actually picked
+    assert viewer._pick_chart.title == title_before  # unchanged - a no-op, not an error
+
+
+def test_enable_picking_shows_a_message_for_a_point_with_no_source_at_all():
+    # A bare orbit-shape (not a SolutionPoint/branch/result) has no
+    # owning SolutionPoint to read eigenvalue/multiplier data from at
+    # all - see bifpy.views._data.Solution.source.
+    orbit = _periodic_orbit_result().branches[0].labeled_points[0].periodic_orbit
+
+    viewer = views.Viewer()
+    viewer.solution_view(orbit, x=0, y=1, z="t", style="line")
+    viewer.enable_picking()
+    viewer.show()
+
+    coordinate, source = viewer._pickable[0]
+    assert source is None
+    viewer._on_pick(coordinate, _FakePicker())
+    assert "No eigenvalue/multiplier data" in viewer._pick_chart.title
+
+
+def test_enable_picking_returns_the_viewer_for_chaining():
+    result = _cusp_result()
+    viewer = views.Viewer()
+    viewer.bifurcation_view(result, x="mu", y="point_number", z="branch_number")
+    assert viewer.enable_picking() is viewer
+
+
 # --- Free functions (Design B: always fresh) ------------------------------
 
 def test_free_functions_return_a_fresh_viewer_each_time():

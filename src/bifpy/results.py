@@ -1369,9 +1369,12 @@ class SolutionPoint:
     tangent/periodic_orbit/all_parameters above: Auto-07p computes and
     writes this at every step, since it needs the eigenvalues anyway
     to test for a bifurcation there, not only when saving a labeled
-    point's full data. None whenever iid is left at its default (0,
-    matching Auto-07p's own "no diagnostic output" default) or for a
-    periodic orbit (see floquet_multipliers below instead)."""
+    point's full data. Populated by default for an algebraic or
+    equilibrium continuation - settings["iid"] itself already defaults
+    to 2, Auto-07p's own "recommended value" (see bifpy.auto._capi's
+    own _SETTINGS_DEFAULTS), not to 0, "no diagnostic output"; None
+    only if iid is set down to 0 explicitly, or for a periodic orbit
+    (see floquet_multipliers below instead)."""
 
     floquet_multipliers: tuple[complex, ...] | None = None
     """The Floquet multipliers of this periodic orbit - the
@@ -1384,11 +1387,12 @@ class SolutionPoint:
     multiplier crossing +1) and torus (a complex pair crossing the
     unit circle) classifications.
 
-    Populated only when settings["iid"] is at least 1, for every point
-    of a periodic-orbit continuation Auto-07p reports this for (not
-    just labeled ones - see eigenvalues above for why). None whenever
-    iid is left at its default (0) or for an algebraic or equilibrium
-    continuation (see eigenvalues above instead)."""
+    Populated by default for a periodic-orbit continuation (not just
+    labeled ones - see eigenvalues above for why), since settings["iid"]
+    itself already defaults to 2 (see eigenvalues above for why that is
+    not 0); None only if iid is set down to 0 explicitly, or for an
+    algebraic or equilibrium continuation (see eigenvalues above
+    instead)."""
 
     map_multipliers: tuple[complex, ...] | None = None
     """The multipliers of this fixed point of a discrete dynamical
@@ -1407,11 +1411,12 @@ class SolutionPoint:
     point/fold (a multiplier crossing +1) and Neimark-Sacker/torus (a
     complex pair crossing the unit circle) classifications for maps.
 
-    Populated only when settings["iid"] is at least 1, for every point
-    of a map continuation (IPS_MAP) Auto-07p reports this for (not just
-    labeled ones - see eigenvalues above for why). None whenever iid is
-    left at its default (0) or for any other problem type (see
-    eigenvalues and floquet_multipliers above instead)."""
+    Populated by default for a map continuation (IPS_MAP) (not just
+    labeled ones - see eigenvalues above for why), since settings["iid"]
+    itself already defaults to 2 (see eigenvalues above for why that is
+    not 0); None only if iid is set down to 0 explicitly, or for any
+    other problem type (see eigenvalues and floquet_multipliers above
+    instead)."""
 
     @property
     def is_labeled(self) -> bool:

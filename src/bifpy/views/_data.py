@@ -172,6 +172,16 @@ class Solution:
     equivalent), or None for a bare algebraic/equilibrium point, which
     has no independent variable at all - see orbit_shape."""
 
+    source: results.SolutionPoint | None = None
+    """The SolutionPoint this Solution was built from (see
+    solution_from_point), kept only so that Viewer.enable_picking (see
+    bifpy.views._picking) can look up its own eigenvalues/
+    floquet_multipliers/map_multipliers later - not used by drawing
+    itself. None when built from a bare orbit-shape object with no
+    owning SolutionPoint at all (see solution_from_orbit) - there is
+    nothing eigenvalue/multiplier data could be read from in that
+    case."""
+
 
 def orbit_shape(point):
     """The full mesh (state, normalized_time) for one SolutionPoint's
@@ -197,6 +207,7 @@ def solution_from_point(point):
         stability=point.stability,
         state=state,
         normalized_time=normalized_time,
+        source=point,
     )
 
 

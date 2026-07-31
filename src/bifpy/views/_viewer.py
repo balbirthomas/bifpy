@@ -3,9 +3,9 @@ results (see bifpy.results), built on PyVista - Auto-07p's own
 PLAUT04 tool's direct equivalent (see the manual's own "Plotting Tool
 PLAUT04" chapter) for the most part, covering PLAUT04's core
 interactive-viewer capability (rotate/pan/zoom, several draw styles,
-coloring, a legend) - not (yet - see docs/TODO.md's own Task #103
-"Phase 2" entry for the full roadmap) orbit animation or click-to-pick
-Floquet multipliers.
+coloring, a legend), click-to-pick eigenvalues/Floquet/map multipliers
+(Viewer.enable_picking) - not (yet - see docs/TODO.md's own Task #103
+"Phase 2" entry for the full roadmap) orbit animation.
 
 One piece is not a PLAUT04 port at all: Viewer.bifurcation_view's own
 surface style (unlike Viewer.solution_view's own surface, which is)
@@ -17,7 +17,7 @@ import numpy as np
 import pyvista as pv
 
 from bifpy import results
-from bifpy.views import _curves, _data, _style
+from bifpy.views import _curves, _data, _picking, _style
 
 
 class Viewer:
@@ -72,6 +72,22 @@ class Viewer:
         own arguments do not cover (camera control, screenshots,
         exporting, and so on)."""
         self._last_view = None
+        self._pickable = []
+        """One (coordinate, source) pair per point drawn by
+        solution_view/bifurcation_view since the last time either
+        cleared the scene - source is a results.SolutionPoint (or None,
+        for solution_view's own bare-orbit-shape case - see
+        bifpy.views._data.Solution.source) - see enable_picking, and
+        bifpy.views._picking's own module docstring for why picking
+        searches this by plain position rather than by any PyVista
+        mesh/point-id lookup."""
+        self._pick_plotter = None
+        """A second, small pyvista.Plotter dedicated to enable_picking's
+        own Chart2D popup - None until enable_picking is first called
+        (see that method)."""
+        self._pick_chart = None
+        """The pyvista.Chart2D enable_picking redraws on every pick -
+        None until enable_picking is first called."""
 
     def _resolve_clear(self, this_view, clear):
         """Resolves solution_view/bifurcation_view's own clear
@@ -94,8 +110,94 @@ class Viewer:
         shown, exactly like bifpy.diagrams's own functions never
         calling matplotlib.pyplot.show() themselves. Forwards every
         argument and returns whatever Plotter.show() itself returns.
+
+        Also displays enable_picking's own second window, if
+        enable_picking has been called - picking a point physically
+        needs this Viewer's own window to already be live to click in,
+        so there is nothing to gain by showing that second window any
+        earlier than this one, and doing both together here keeps this
+        method the one single place anything is ever first displayed.
         """
+        if self._pick_plotter is not None:
+            self._pick_plotter.show(
+                title="Eigenvalues / Floquet multipliers", auto_close=False, interactive_update=True,
+            )
         return self.plotter.show(*args, **kwargs)
+
+    def enable_picking(self, **kwargs):
+        """Turns on click-to-pick: right-clicking any point drawn by a
+        previous solution_view/bifurcation_view call (on this same
+        Viewer) redraws a second, small window (created here, but only
+        actually displayed once show() is called - see that method)
+        with that point's own eigenvalues/floquet_multipliers/
+        map_multipliers - whichever one Auto-07p actually computed for
+        it, if any (see results.SolutionPoint) - plotted in the complex
+        plane against the matching stability boundary: the imaginary
+        axis for eigenvalues, or the unit circle for Floquet/map
+        multipliers (never both - see bifpy.views._picking's own module
+        docstring for why these are kept distinct). This is
+        bifpy.views's own equivalent of Auto-07p's own PLAUT04 "click a
+        point, see its Floquet multipliers" feature (confirmed directly
+        against its own source - see bifpy.views._picking's own module
+        docstring).
+
+        The picked point is found by plain nearest-position search
+        among every point solution_view/bifurcation_view has drawn
+        since the scene was last cleared (see bifpy.views._picking's
+        own module docstring for why, not any PyVista mesh/point-id
+        lookup) - so enable_picking only ever needs calling once,
+        after at least one of those methods has already drawn
+        something; calling it before either has drawn anything is not
+        an error, it simply has nothing to find yet.
+
+        A point with none of eigenvalues/floquet_multipliers/
+        map_multipliers populated (settings["iid"] was set down to 0 on
+        the run/restart call that produced it - see
+        results.SolutionPoint.eigenvalues for why that is not this
+        setting's own default) still redraws the second window, with a
+        short explanatory message in place of an empty plot, rather
+        than doing nothing at all - so picking a point that genuinely
+        has no data is distinguishable from picking not working.
+
+        :param kwargs: Forwarded to the underlying
+            pyvista.Plotter.enable_point_picking call (see PyVista's
+            own documentation) - for example, left_clicking=True to
+            pick with the left mouse button instead of PyVista's own
+            default (right-click).
+        :return: This Viewer, so further calls can be chained.
+        :rtype: Viewer
+        """
+        if self._pick_plotter is None:
+            self._pick_plotter = pv.Plotter()
+            self._pick_chart = pv.Chart2D()
+            self._pick_plotter.add_chart(self._pick_chart)
+            _picking.redraw_pick_chart(self._pick_chart, None)
+
+        self.plotter.enable_point_picking(
+            callback=self._on_pick, picker="point", use_picker=True, **kwargs,
+        )
+        return self
+
+    def _on_pick(self, picked_point, picker):
+        """enable_picking's own pyvista.Plotter.enable_point_picking
+        callback: resolves picked_point back to the results.SolutionPoint
+        it is nearest to (see bifpy.views._picking.nearest_source), and
+        redraws self._pick_chart for it - a plain method, not a closure
+        inside enable_picking, specifically so it can be called directly
+        (with a fake picker exposing just GetDataSet()) without needing
+        a real mouse click - see tests/test_views.py.
+
+        :param picked_point: The picked 3D position - see PyVista's own
+            Plotter.enable_point_picking.
+        :param picker: The underlying VTK picker - only picker.GetDataSet()
+            is used here, to detect "nothing was actually picked" (see
+            PyVista's own Plotter.enable_point_picking, use_picker=True).
+        """
+        if picker.GetDataSet() is None:
+            return
+        source = _picking.nearest_source(self._pickable, picked_point)
+        _picking.redraw_pick_chart(self._pick_chart, source)
+        self._pick_plotter.update()
 
     def bifurcation_view(
         self,
@@ -297,6 +399,7 @@ class Viewer:
 
         if self._resolve_clear("bifurcation", clear):
             self.plotter.clear_actors()
+            self._pickable = []
 
         branches = _data.branches_from_result(result)
         color_list = _style.resolve_color_list(color_list)
@@ -350,6 +453,12 @@ class Viewer:
                     color=color_list[0], point_markers=point_markers, marker_colors=None,
                     label_points=label_points, glyph_size=_style.default_glyph_size(coordinates),
                 )
+                # Recorded at every branch's own *original* points
+                # (never the resampled surface rows) - enable_picking
+                # needs a real SolutionPoint of its own to read
+                # eigenvalues/floquet_multipliers/map_multipliers from,
+                # which an interpolated point does not have.
+                self._pickable.extend(zip(coordinates, branch.points))
             line_colors = None
             marker_colors = None
         else:
@@ -398,6 +507,7 @@ class Viewer:
                     label_points=label_points,
                     **kwargs,
                 )
+                self._pickable.extend(zip(coordinates, branch.points))
 
         if legend and coloring is not None:
             handles = []
@@ -572,6 +682,7 @@ class Viewer:
 
         if self._resolve_clear("solution", clear):
             self.plotter.clear_actors()
+            self._pickable = []
 
         solutions = _data.collect_solutions(orbit, labels)
         color_list = _style.resolve_color_list(color_list)
@@ -623,6 +734,12 @@ class Viewer:
                     color=color_list[0], point_markers=point_markers, marker_colors=None,
                     label_points=label_points, glyph_size=_style.default_glyph_size(row),
                 )
+                # Every resampled mesh point along one orbit's own row
+                # maps to the same solution.source - Floquet/map
+                # multiplier data belongs to the whole periodic orbit,
+                # not to an individual point along its own mesh (unlike
+                # bifurcation_view's own per-branch-point case).
+                self._pickable.extend((tuple(coordinate), solution.source) for coordinate in row)
             line_colors = None
             marker_colors = None
         else:
@@ -679,6 +796,7 @@ class Viewer:
                     label_points=label_points,
                     **kwargs,
                 )
+                self._pickable.extend((coordinate, solution.source) for coordinate in coordinates)
 
         if legend and coloring is not None:
             handles = []
