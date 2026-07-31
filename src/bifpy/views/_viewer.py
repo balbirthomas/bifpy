@@ -169,8 +169,9 @@ class Viewer:
             genuinely connected, shaded mesh).
 
             Needs at least two branches, each with at least two points
-            of its own, and coloring left at its own default of None
-            (the same reasoning as solution_view's own surface: one
+            of its own, and coloring passed explicitly as None (this
+            method's own default is "type", not None - the same
+            reasoning as solution_view's own surface applies: one
             connected sheet has no well-defined way to color individual
             branches within it differently). Unlike solution_view,
             where every solution already has its own natural shared
@@ -264,8 +265,17 @@ class Viewer:
             curve (not its special-point glyphs or point labels).
         :raises ValueError: if coloring is not one of "branch",
             "type", "curve", or None; or if style="surface" is given
-            fewer than two branches, or any branch with fewer than two
-            points of its own (see style above).
+            together with a coloring other than None; or if
+            style="surface" is given fewer than two branches, or any
+            branch with fewer than two points of its own (see style
+            above).
+        :raises KeyError: if x, y, or z does not resolve against any
+            branch - not one of that branch's own parameter or state
+            names, one of the reserved names
+            (solution_measure/point_number/label/branch_number), or a
+            fixed parameter's own name found on any of its own
+            labeled points (see SolutionPoint.all_parameters and
+            parnames= on the run/restart call that produced it).
         :return: This Viewer, so further calls can be chained (for
             example, viewer.bifurcation_view(...).show()).
         :rtype: Viewer
@@ -535,9 +545,13 @@ class Viewer:
         :param kwargs: As bifurcation_view's own kwargs.
         :raises ValueError: if coloring is not one of "type", "point",
             "branch", "label", or None; or if style="surface" is given
-            fewer than two solutions, or any solution with no mesh of
-            its own (see style above).
+            together with a coloring other than None; or if
+            style="surface" is given fewer than two solutions, or any
+            solution with no mesh of its own (see style above); or if
+            x, y, or z is "t" for a solution with no mesh of its own.
         :raises TypeError: if orbit is not one of the accepted types.
+        :raises KeyError: if x, y, or z is a str that does not match
+            any state name on a solution's own mesh points.
         :return: This Viewer, so further calls can be chained.
         :rtype: Viewer
         """
