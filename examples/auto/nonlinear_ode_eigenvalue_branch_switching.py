@@ -57,6 +57,27 @@ p2), the nonlinearity is strong enough to produce a genuine FOLD (a
 point where the branch turns back in p1) before continuing on, exactly
 where the real demo's own output shows one too.
 
+Ends by plotting every branch together with
+bifpy.diagrams.bifurcation_diagram, on the same p1/p2 axes as the real
+demo's own default PLAUT04 view (its own plaut04.rc: "Graph Type = 1",
+"3D = No", "X/Y Axis Bifurcation = 0, 4" - PLAUT04's own raw column 4
+and bifpy's own icu-relative y=1 both mean PAR(2), i.e. p2, here).
+That same plaut04.rc also asks for its own label-based coloring
+("Coloring Method = -2"), but PLAUT04's own bifurcation-diagram drawing
+code has no case for that coloring method at all (unlike its solution-
+diagram code, which does) - selecting it there reads colors from an
+array PLAUT04 never actually wrote, so what comes out is different
+every time the same run is drawn again, not a fixed convention this
+example could reproduce. This example uses coloring="branch" instead:
+Auto-07p's own genuine branch numbering (not something bifpy invents)
+gives the trivial branch continued in Run 1 branch number 1, and every
+branch-switched family from Run 2 branch number 2 (ISW=-1 always
+starts the new branch counting from the run it switches within, so
+each of the ten independently continues as branch 2 relative to its
+own restart) - so the trunk and its ten bifurcating offshoots are drawn
+in two colors, distinguishing "trivial" from "bifurcating" the same way
+Auto-07p's own branch numbers already do.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -65,7 +86,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 UZR = {2: [-6.0, -3.0, 3.0, 6.0]}
 UZSTOP = {1: [0.0, 5.5], 2: [-9.0, 9.0]}
@@ -150,6 +173,7 @@ def main():
 
     print("\nRun 2: branch-switching at each one, in both directions...")
     switch_settings = dict(settings, dsmax=10.0)
+    switched_branches = []
     for n, branch_point in enumerate(branch_points, start=1):
         for ds, direction in [(0.2, "increasing p2"), (-0.2, "decreasing p2")]:
             switched = auto.restart(
@@ -157,6 +181,7 @@ def main():
                 restart_point=branch_point, bcnd=boundary_conditions, icnd=integral_constraint,
                 isw=-1, uzr=UZR, uzstop=UZSTOP,
             )
+            switched_branches.extend(switched.branches)
             points = switched.branches[0].points
             print(f"\n  From BP{n} ({direction}): {len(points)} points")
             print(f"  {'p1':>10}  {'p2':>10}  {'max u1':>10}  {'max u2':>10}")
@@ -166,6 +191,26 @@ def main():
                 p1, p2 = point.parameters
                 max_u1, max_u2 = point.state
                 print(f"  {p1:10.6f}  {p2:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  ({point.point_type.name})")
+
+    # Matches the real demo's own default PLAUT04 view's own p1/p2 axes
+    # (its own plaut04.rc: "X/Y Axis Bifurcation = 0, 4" - PLAUT04's own
+    # raw column 4 and bifpy's own icu-relative y=1 both mean PAR(2)).
+    # All branches (the trivial trunk plus every branch-switched family)
+    # are passed to a single bifurcation_diagram call, not overlaid one
+    # call per run the way other demos in this directory do - coloring
+    # by branch_number (coloring="branch") only distinguishes categories
+    # actually present within one call, and every switched run's own
+    # single branch is independently numbered 2 relative to its own
+    # restart, so only a single combined call sees both branch number 1
+    # (the trunk) and 2 (every offshoot) together and colors them
+    # differently.
+    all_branches = list(result.branches) + switched_branches
+    fig, ax = plt.subplots(figsize=(9, 7))
+    diagrams.bifurcation_diagram(all_branches, x=0, y=1, ax=ax, coloring="branch")
+    ax.set_xlabel("p1")
+    ax.set_ylabel("p2")
+    ax.set_title("bvp: nonlinear ODE eigenvalue problem")
+    plt.show()
 
 
 if __name__ == "__main__":
