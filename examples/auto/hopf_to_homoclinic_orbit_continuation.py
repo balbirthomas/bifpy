@@ -32,6 +32,17 @@ against the real installed Auto-07p's own numbers.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running phs.auto unmodified.
 
+Ends by plotting both runs together with bifpy.diagrams.bifurcation_diagram:
+their own shared first icu entry (p) against the solution measure
+(IPLT=0 in both c.phs.1/c.phs.2 - the standard L2-norm), colored by
+stability. phs ships no plaut04.rc of its own and its own phs.auto
+never calls plot() either - this matches abc's own axis choice (a plain
+2D bifurcation diagram, first icu entry against the solution measure),
+the same default this directory already uses whenever a real demo has
+no view of its own to match; its own final save(r1+r2,'phs') combines
+both runs into one file, matching this plot's own single shared set of
+axes rather than two separate panels.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -40,7 +51,13 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
 
@@ -137,6 +154,15 @@ def main():
         f"\nFinal point: max u1 = {final.state[0]:.6f} (exact limit: 1), "
         f"max u2 = {final.state[1]:.6f} (exact limit: {1 / math.sqrt(3):.6f})"
     )
+
+    branches = list(result.branches) + list(orbits.branches)
+    ax = diagrams.bifurcation_diagram(
+        branches, x=0, y="solution_measure",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    ax.set_xlabel("p")
+    ax.set_title("phs: Hopf bifurcation to a homoclinic orbit")
+    plt.show()
 
 
 if __name__ == "__main__":
