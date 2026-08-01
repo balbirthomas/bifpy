@@ -44,6 +44,21 @@ end point (Auto-07p's own `NMX=25`).
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running opt.auto unmodified.
 
+Ends by plotting all four runs together with bifpy.diagrams.bifurcation_diagram:
+their own shared first icu entry (f, the objective itself) against the
+solution measure (IPLT=0 in c.opt - the standard L2-norm, which here,
+NDIM=1, is simply |x1|) - each successive fold lands closer to the
+origin as x1's own share of the growing free-variable count shrinks
+(1/sqrt(2), 1/sqrt(3), 1/sqrt(4), 1/sqrt(5), this module's own docstring
+already gives the closed form). opt ships no plaut04.rc of its own and
+its own opt.auto never calls plot() either - this matches abc's own
+axis choice (a plain 2D bifurcation diagram, first icu entry against
+the solution measure), the same default this directory already uses
+whenever a real demo has no view of its own to match. Uses
+coloring="type" rather than stability - IPS_OPTIMIZATION has no
+evaluated stability, matching bratu_equation_fold_continuation.py's own
+reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -52,7 +67,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def sphere_constraint(state, parameters):
@@ -194,6 +211,17 @@ def main():
     print_points(result_4.branches[0].points, len(icu_4))
     fold_4 = next(p for p in result_4.branches[0].points if p.point_type == auto.PointType.FOLD)
     print(f"  -> fold at f = {fold_4.parameters[0]:.6f} (exact: {math.sqrt(5):.6f})")
+
+    branches = [
+        branch
+        for result in (result_1, result_2, result_3, result_4)
+        for branch in result.branches
+    ]
+    ax = diagrams.bifurcation_diagram(branches, x=0, y="solution_measure")
+    ax.set_xlabel("f")
+    ax.set_ylabel("|x1| (solution measure)")
+    ax.set_title("opt: sphere optimization, widening the free parameter count each restart")
+    plt.show()
 
 
 if __name__ == "__main__":
