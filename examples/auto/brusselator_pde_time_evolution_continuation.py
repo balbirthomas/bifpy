@@ -48,6 +48,16 @@ precision digit-for-digit agreement is not expected over a trajectory
 this long, the same ordinary floating-point accumulation any sufficiently
 long time-marching run eventually shows.
 
+Ends by plotting the branch with bifpy.diagrams.bifurcation_diagram:
+time against the solution measure - the integral of x (IPLT=3 in
+c.bru, NDIM=2: the integral of the first state component - see
+periodically_forced_fitzhugh_nagumo_continuation.py's own docstring for
+the general IPLT convention). bru ships no plaut04.rc of its own and
+its own bru.auto never calls plot() either. Uses coloring="type" rather
+than stability - IPS_PARABOLIC_TIME_EVOLUTION has no evaluated
+stability, matching parabolic_fisher_equation_time_evolution.py's own
+reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -56,7 +66,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def brusselator_reaction(state, parameters):
@@ -162,6 +174,11 @@ def main():
         uzstop={auto.TIME_INDEX: 25.0},
     )
     print_points(result.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    ax.set_xlabel("time")
+    ax.set_title("bru: Brusselator reaction-diffusion PDE, time evolution")
+    plt.show()
 
 
 if __name__ == "__main__":
