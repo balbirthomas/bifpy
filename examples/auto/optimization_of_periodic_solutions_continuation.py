@@ -81,15 +81,31 @@ ABNORMAL_TERMINATION end after four of its five requested labels.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running ops.auto unmodified.
 
+Ends by plotting all six runs together with bifpy.diagrams.bifurcation_diagram:
+their own shared first icu entry (p3, the objective functional itself)
+against the solution measure (IPLT=0 in c.ops - the standard L2-norm).
+ops ships no plaut04.rc of its own and its own ops.auto never calls
+plot() either - this matches abc's own axis choice (a plain 2D
+bifurcation diagram, first icu entry against the solution measure), the
+same default this directory already uses whenever a real demo has no
+view of its own to match. Uses coloring="type" rather than stability -
+Run 1's own equilibrium and Run 2's own periodic orbits do have an
+evaluated stability, but Runs 3-6's own IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS
+branches do not (this project's own stability evaluation only covers
+IPS values in bifpy.auto._parsing._STABILITY_AWARE_IPS_VALUES, which
+excludes IPS=15), so coloring="type" is used uniformly across all six
+runs rather than switching conventions partway through the plot.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/optimization_of_periodic_solutions_continuation.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto, results
+from bifpy import auto, diagrams, results
 
 
 def oscillator(state, parameters):
@@ -267,6 +283,16 @@ def main():
     print_points(result_6.branches[0].points, p3_p2_p1_columns)
     print(f"  -> run ends in {result_6.branches[0].points[-1].point_type.name}, "
           f"the same natural, non-crashing end Run 5's own corrector already reached")
+
+    branches = [
+        branch
+        for result in (result_1, result_2, result_3, result_4, result_5, result_6)
+        for branch in result.branches
+    ]
+    ax = diagrams.bifurcation_diagram(branches, x=0, y="solution_measure")
+    ax.set_xlabel("p3")
+    ax.set_title("ops: optimization of periodic solutions")
+    plt.show()
 
 
 if __name__ == "__main__":
