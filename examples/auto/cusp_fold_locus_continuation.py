@@ -40,13 +40,52 @@ sees the equation above - so recovering it numerically is a genuine
 check that restarting a continuation is working correctly, not just
 that nothing crashes.
 
+Matching cusp.auto's own structure exactly, both the equilibrium
+continuation and the fold-locus restart are each run in both
+directions (a second, independent DS=-0.01 run for the former; a
+second restart from the very same fold, with DS=-0.01, for the
+latter) - not just the single DS=+0.01 direction each a first version
+of this port used. The backward equilibrium run recovers the cusp
+normal form's own second fold (mu = -(2/(3*sqrt(3)))*lambda**1.5, the
+mirror of the one found going forward), and the two locus directions
+together trace out the complete two-armed fold locus, meeting only at
+the cusp point itself (mu=0, lambda=0, x=0).
+
+Ends by plotting every run together with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view exactly (confirmed
+directly in its own plaut04.rc, shipped alongside cusp.f90/c.cusp): a
+3D bifurcation diagram (plaut04.rc's own "3D = Yes"), mu against x
+against lambda ("X/Y/Z Axis Bifurcation = 0, 2, 3" - x is Auto-07p's
+own state variable U(1), printed as its own bifurcation-diagram column
+2 throughout; lambda is fixed at 1 for the equilibrium runs, but still
+printed as its own column 3 there too, since it was registered via
+unames/parnames - see results.SolutionBranch's own fixed-parameter
+fallback), colored by stability (coloring="stability" - plaut04.rc's
+own "Coloring Method = -6"; STABLE_COLOR/UNSTABLE_COLOR below
+approximate PLAUT04's own blue/red). The two equilibrium runs together
+trace the cusp normal form's own full S-shape (at lambda=1, a flat
+curve in that one plane); the two locus runs together trace the fold
+locus threading through every lambda value at once, crossing the
+S-shape's own plane at exactly the two folds. Viewed from some angles,
+the two locus arms' own projected paths cross near the cusp point in a
+way that can look like a spiral, even though neither arm's own
+underlying (mu, x, lambda) values are anything but smoothly monotonic
+- a real perspective effect of two arcs meeting at a point, not an
+indication that either arm folds back on itself.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/cusp_fold_locus_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def equation(state, parameters):
@@ -103,6 +142,11 @@ def main():
         equation, starting_point, settings, icu=["mu"],
         parnames=parnames, unames=unames,
     )
+    print("Continuing the same equilibrium in the opposite direction...")
+    result_backward = auto.run(
+        equation, starting_point, dict(settings, ds=-0.01), icu=["mu"],
+        parnames=parnames, unames=unames,
+    )
 
     fold = next(
         point
@@ -120,6 +164,11 @@ def main():
         equation, locus_settings, icu=["mu", "lambda"], restart_point=fold,
         parnames=parnames, unames=unames,
     )
+    print("Restarting from the same fold, in the opposite direction...")
+    locus_backward = auto.restart(
+        equation, dict(locus_settings, ds=-0.01), icu=["mu", "lambda"], restart_point=fold,
+        parnames=parnames, unames=unames,
+    )
 
     points = locus.branches[0].points
     print(f"Computed {len(points)} points along the fold locus:\n")
@@ -127,6 +176,21 @@ def main():
     for point in points[::10]:
         mu, lam = point.parameters["mu"], point.parameters["lambda"]
         print(f"{mu:12.6f}  {lam:12.6f}  {point.state['x']:12.6f}")
+
+    ax = diagrams.bifurcation_diagram(
+        result, x="mu", y="x", z="lambda",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    for run in (result_backward, locus, locus_backward):
+        diagrams.bifurcation_diagram(
+            run, x="mu", y="x", z="lambda", ax=ax,
+            coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+        )
+    ax.set_xlabel("mu")
+    ax.set_ylabel("x")
+    ax.set_zlabel("lambda")
+    ax.set_title("cusp: cusp normal form and its own fold locus")
+    plt.show()
 
 
 if __name__ == "__main__":
