@@ -45,6 +45,23 @@ ports in this directory near a genuinely near-degenerate point (see
 e.g. `chemical_reaction_chain_limit_cycle_locus_continuation.py`'s own
 docstring), not a bifpy defect.
 
+Ends by plotting both runs together with bifpy.diagrams.bifurcation_diagram:
+their own shared first two icu entries, a (the reaction's own middle
+root) against c (the wave speed) - the front's own solution measure
+(IPLT=0 in c.nag, the standard L2-norm) barely changes across either
+run (this front's own overall shape is similar throughout), making it
+a far less informative y-axis than this directory's usual "first icu
+entry against the solution measure" default (see abc's own docstring)
+would be here; a against c instead traces out the exact closed-form
+relationship this module's own docstring already gives (c =
+sqrt(2)*(0.5 - a)) directly. nag ships no plaut04.rc of its own;
+nag.auto's own final save(r1+r2,pgm) combines both runs into one file,
+unlike saddle_node_heteroclinic_continuation.py's own two separately-
+saved runs, so both are overlaid on one shared set of axes here rather
+than drawn as two panels. Uses coloring="type" rather than stability -
+IPS_GENERAL_BVP has no evaluated stability, matching
+bratu_equation_fold_continuation.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -53,7 +70,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def field_and_jacobian(state, parameters):
@@ -217,6 +236,13 @@ def main():
         uzr={1: [0.25, 0.75]}, uzstop={1: [0.0, 1.0]},
     )
     print_points(result_2.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(result_1, x=0, y=1)
+    diagrams.bifurcation_diagram(result_2, x=0, y=1, ax=ax, legend=False)
+    ax.set_xlabel("a")
+    ax.set_ylabel("c")
+    ax.set_title("nag: saddle-saddle heteroclinic connection (Nagumo front)")
+    plt.show()
 
 
 if __name__ == "__main__":
