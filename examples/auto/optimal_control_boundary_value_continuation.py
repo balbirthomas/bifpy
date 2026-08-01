@@ -77,6 +77,17 @@ freedom.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running obv.auto unmodified, digit for digit.
 
+Ends by plotting all four runs together with bifpy.diagrams.bifurcation_diagram:
+their own shared first icu entry (PAR(10), the isoperimetric bound)
+against the solution measure (IPLT=0 in c.obv - the standard L2-norm).
+obv ships no plaut04.rc of its own and its own obv.auto never calls
+plot() either - this matches abc's own axis choice (a plain 2D
+bifurcation diagram, first icu entry against the solution measure), the
+same default this directory already uses whenever a real demo has no
+view of its own to match. Uses coloring="type" rather than stability -
+IPS_GENERAL_BVP has no evaluated stability, matching
+bratu_equation_fold_continuation.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -85,7 +96,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def optimal_control_equations(state, parameters):
@@ -229,6 +242,16 @@ def main():
     )
     columns_4 = [("PAR(10)", 0), ("p1", 1), ("p2", 2), ("p3", 3), ("PAR(18)", 4)]
     print_points(result_4.branches[0].points, columns_4)
+
+    branches = [
+        branch
+        for result in (result_1, result_2, result_3, result_4)
+        for branch in result.branches
+    ]
+    ax = diagrams.bifurcation_diagram(branches, x=0, y="solution_measure")
+    ax.set_xlabel("PAR(10)")
+    ax.set_title("obv: optimal-control boundary value problem")
+    plt.show()
 
 
 if __name__ == "__main__":
