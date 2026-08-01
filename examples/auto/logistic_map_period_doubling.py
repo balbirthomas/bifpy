@@ -36,24 +36,41 @@ u* = 1 - 1/mu, with multiplier mu * (1 - 2*u*) = 2 - mu.
 That nontrivial family loses its own stability, in turn, in a
 period-doubling bifurcation exactly at mu = 3 (multiplier
 2 - 3 = -1): beyond this point the population no longer settles onto
-a single value but alternates between two, then (at a second period-
-doubling, further along mu than this example continues) four, then
-eight, and so on - the beginning of the logistic map's famous period-
-doubling route to chaos, and the same phenomenon whose successive
-mu-thresholds converge geometrically to the Feigenbaum constant,
-approximately 4.6692.
+a single value but alternates between two, then, at a second
+period-doubling, four, then eight, and so on - the logistic map's
+famous period-doubling route to chaos. Following the real demo's own
+log.auto exactly, this example branch-switches through five more
+successive period-doublings this way (ISW=-1 from each one in turn,
+onto the next), estimating the Feigenbaum constant from the ratio of
+consecutive mu-gaps between them - Feigenbaum's own celebrated 1975
+result that this ratio converges to approximately 4.6692, the same
+universal constant for every period-doubling route to chaos, not just
+this one map.
 
-Because settings["ilp"]/settings["mxbf"] direct Auto-07p to detect and
-automatically follow bifurcating families it discovers (mxbf is
-always enabled - not currently an exposed setting - see
-bifpy.auto._capi.BifpySettings), a single run call below
-returns *two* branches: the trivial fixed point's own family (where
-the transcritical bifurcation is found), and the nontrivial family
-Auto-07p automatically switches onto there (where the period-doubling
-bifurcation is found) - this is Auto-07p's own built-in behavior for
-this problem type, not bifpy's own restart machinery
-(see hopf_branch_switching.py for that other, explicit way of moving
-onto a new family from a special point).
+Run 1's own icu/ilp/mxbf direct Auto-07p to detect and automatically
+follow bifurcating families it discovers (see
+bifpy.auto._capi.BifpySettings's own ilp/mxbf documentation), so that
+one run() call returns *two* branches on its own: the trivial fixed
+point's own family (where the transcritical bifurcation is found), and
+the nontrivial family Auto-07p automatically switches onto there
+(where the first period-doubling bifurcation is found) - this is
+Auto-07p's own built-in behavior for this problem type, not bifpy's
+own restart machinery. Every period-doubling after the first needs an
+explicit restart instead (see hopf_branch_switching.py for the same
+explicit-restart idea applied to a Hopf point) - mxbf's own automatic
+switching is specific to genuine branch points (BP), not
+period-doublings (PD), which is why Run 1 does not also auto-follow
+onto the period-4 family on its own.
+
+Every value below matches the real installed Auto-07p (the auto-07p
+Debian package) running log.auto unmodified - including SP=['BP0'] in
+the real demo's own loop (Auto-07p's own STOP AUTO-constant, "SP" one
+of its own two accepted spellings): traced directly in Auto-07p's own
+source (src/support.f90's own STOPPED function), a stop count of
+exactly 0 can never satisfy its own "COUNTS(NTY) > 0" trigger
+condition, so STOP=['BP0']/SP=['BP0'] is a genuine no-op in every
+Auto-07p version, not a bifpy limitation to work around - omitted
+below with no effect on the result.
 
 Run this example with:
 
@@ -61,7 +78,13 @@ Run this example with:
     python examples/auto/logistic_map_period_doubling.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def logistic_map(state, parameters):
@@ -117,27 +140,28 @@ def main():
     settings = dict(
         ips=auto.IPS_MAP,          # continuing fixed points of a discrete dynamical system
         ndim=1,                    # one state variable: u
-        npar=1,                    # the model has one parameter: mu
-        nmx=200,                   # stop after at most 200 computed points (per branch)
+        npar=1,                    # the model has one parameter, mu (c.log's own NPAR=3 just declares extra unused PAR slots - log.f90 itself only ever reads PAR(1))
+        nmx=300,                   # stop after at most 300 computed points (per branch) - matches the real demo's own NMX=300
         ntst=10, ncol=4, iad=3,    # unused for a map; Auto-07p's own defaults
-        ilp=0,                     # folds are not a meaningful concept for a 1-dimensional map
-        isp=2,                     # detect every kind of special point Auto-07p knows about, including period-doubling
-        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
+        ilp=1,                     # matches the real demo's own ILP=1 (folds are not a meaningful concept for a 1-dimensional map, but harmless to ask)
+        isp=1,                     # matches the real demo's own ISP=1 - still detects period-doubling
+        mxbf=-1,                   # auto-trace up to 1 branch point found, in one direction only - matches the real demo's own MXBF=-1
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=5, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=1,                     # use the analytic Jacobian above (make_jac) - matches the real demo's own JAC=1
-        ds=0.02,                   # initial step size along the branch
-        dsmin=0.001, dsmax=0.05,   # allowed range for the (adapted) step size
-        rl0=-1e300, rl1=4.0,       # stop once mu exceeds 4 (well past the first period-doubling)
+        ds=0.0001,                 # initial step size along the branch - matches the real demo's own DS=0.0001
+        dsmin=0.0001, dsmax=0.02,  # allowed range for the (adapted) step size - matches the real demo's own DSMIN/DSMAX
+        rl0=-1e300, rl1=1e300,     # no bound beyond uzstop below
         a0=-1e300, a1=1e300,       # no bound on the solution measure
-        epsl=1e-7, epsu=1e-7, epss=1e-5,  # convergence tolerances
+        epsl=1e-8, epsu=1e-8, epss=1e-6,  # convergence tolerances - matches the real demo's own EPSL/EPSU/EPSS
         iid=2,                     # write regular diagnostic output to fort.9 - this is what populates point.map_multipliers below
         iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
     )
+    uzstop = {"mu": 3.6}  # matches the real demo's own UZSTOP={'mu': 3.6}
 
     result = auto.run(
         logistic_map, starting_point, settings, icu=["mu"],
-        jac=jac, parnames=parnames, unames=unames,
+        jac=jac, parnames=parnames, unames=unames, uzstop=uzstop,
     )
 
     print(f"Computed {len(result.branches)} branches:")
@@ -189,6 +213,49 @@ def main():
         f"(exact: 3), multiplier = {period_doubling.map_multipliers[0].real:+.6f} "
         f"(exact: -1) - the first step of the logistic map's route to chaos."
     )
+
+    print("\nBranch-switching through five more successive period-doublings, "
+          "estimating the Feigenbaum constant from the ratio of consecutive mu-gaps...")
+    all_branches = list(result.branches)
+    current_result = result
+    previous_mu = period_doubling.parameters["mu"]
+    previous_diff = 1.0
+    feigenbaum_estimate = None
+    for step in range(5):
+        pd_point = next(
+            point for branch in current_result.branches for point in branch.points
+            if point.point_type == auto.PointType.PERIOD_DOUBLING
+        )
+        current_result = auto.restart(
+            logistic_map, settings, icu=["mu"], restart_point=pd_point,
+            isw=-1, jac=jac, parnames=parnames, unames=unames, uzstop=uzstop,
+        )
+        all_branches.extend(current_result.branches)
+        next_pd_point = next(
+            point for branch in current_result.branches for point in branch.points
+            if point.point_type == auto.PointType.PERIOD_DOUBLING
+        )
+        mu = next_pd_point.parameters["mu"]
+        diff = mu - previous_mu
+        feigenbaum_estimate = previous_diff / diff
+        print(f"  Period-doubling {step + 3}: mu = {mu:.6f}  "
+              f"(Feigenbaum ratio so far: {feigenbaum_estimate:.6f})")
+        previous_mu = mu
+        previous_diff = diff
+
+    print(
+        f"\nApproximation of the Feigenbaum constant: {feigenbaum_estimate:.6f} "
+        f"(true value: 4.669201...)"
+    )
+
+    ax = diagrams.bifurcation_diagram(
+        all_branches, x="mu", y="solution_measure",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    ax.set_xlabel("mu")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("log: logistic map period-doubling route to chaos")
+    plt.show()
 
 
 if __name__ == "__main__":
