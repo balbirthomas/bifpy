@@ -106,6 +106,22 @@ directory's first use of it - every earlier HomCont port always
 provided a complete analytic `DFDP`) is already fully supported,
 matching `bifpy.auto._worker`'s own documented contract exactly.
 
+Ends by plotting four panels with bifpy.diagrams.bifurcation_diagram,
+one per this demo's own four genuinely distinct headline results - the
+real demo's own san.auto saves exactly these same four runs to their
+own separate files (r3->'3', r5->'5', r11->'11', r12->'12'; every other
+run is only ever a precursor/setup step feeding the next one, never
+saved on its own) - each in its own run's own icu[0]/icu[1] plane
+(a different real model parameter each time, so, unlike most demos in
+this directory, there is no single shared pair of axes every run could
+be overlaid onto): Run 3 (alpha against mu~, the inclination flip), Run
+5 (a against mu~, the non-orientable resonant point), Run 11 (mu
+against mu~, the orbit flip), and Run 12 (mu against gamma, the orbit
+flip continued into its own third parameter). san ships no plaut04.rc
+of its own and its own san.auto never calls plot() either. Uses
+coloring="type" (bifurcation_diagram's own default) throughout, so
+each codimension-two point found gets its own distinct marker.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -114,7 +130,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def san_test_equation(state, parameters):
@@ -374,6 +392,23 @@ def main():
         ifixed=[11],
     )
     print_points(result_12.branches[0].points, [("mu", 6), ("tilde_mu", 7), ("gamma", 5)])
+
+    fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+    panels = [
+        (result_3, "alpha", "mu~", "Run 3: inclination flip"),
+        (result_5, "a", "mu~", "Run 5: non-orientable resonant point"),
+        (result_11, "mu", "mu~", "Run 11: orbit flip"),
+        (result_12, "mu", "gamma", "Run 12: orbit flip in a third parameter"),
+    ]
+    for ax, (result, xlabel, ylabel, title) in zip(axes.flat, panels):
+        y = 1 if ylabel == "mu~" else 2
+        diagrams.bifurcation_diagram(result, x=0, y=y, ax=ax, legend=False)
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+
+    fig.suptitle("san: homoclinic bifurcations in a general test equation")
+    plt.show()
 
 
 if __name__ == "__main__":
