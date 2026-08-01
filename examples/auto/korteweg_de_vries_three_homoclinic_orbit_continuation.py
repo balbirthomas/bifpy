@@ -130,6 +130,18 @@ sign of compounding drift, and it does not carry forward - run 7's own
 single point matches run 6's own seed point to the same precision that
 seed point already had, no worse.
 
+Ends by plotting Run 7's own genuine 3-homoclinic orbit with
+bifpy.diagrams.solution_diagram: normalized time against q1 (state
+component 0 - r(t), the actual wave profile) - a solution diagram, not
+a bifurcation diagram, since the point of this demo is the shape of
+one specific orbit, not a family of them. kdv ships no plaut04.rc of
+its own; this uses the same axis choice its own default would (X/Y
+Axis Solution = 0, 1 - time against the first state component,
+matching how every other solution-shape demo in this directory that
+does ship a plaut04.rc of its own is already set up). Three clean,
+separate pulses confirm the "3-homoclinic (three-pulse)" name directly
+in the resulting picture, not just the printed T1/T2 gap values above.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -138,7 +150,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def champneys_groves_solitary_wave(state, parameters):
@@ -385,6 +399,13 @@ def main():
         icu=icu_7, jac=make_jac(icu_7), pvls=fixed_equilibrium,
     )
     print_points(result_7.branches[0].points, columns)
+
+    orbit = result_7.branches[0].points[-1]
+    ax = diagrams.solution_diagram(orbit, x="t", y=0)
+    ax.set_xlabel("normalized time")
+    ax.set_ylabel("q1 (r)")
+    ax.set_title("kdv: genuine 3-homoclinic orbit")
+    plt.show()
 
 
 if __name__ == "__main__":
