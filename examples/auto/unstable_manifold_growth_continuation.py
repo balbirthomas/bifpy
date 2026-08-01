@@ -64,9 +64,18 @@ them all - each one plain x-versus-y curve, coloring="label" - directly
 shows the unstable manifold's own overall fan shape as theta sweeps
 around the r0-circle, verified directly against a live real plaut04
 window (the same fan shape, same central gap where the circle itself
-sits). legend=False: with as many labeled orbits as this run computes,
-a legend entry per curve would be unreadable, the same reason PLAUT04's
-own "LABL" coloring mode has no legend of its own either.
+sits). PLAUT04's own "LABL" coloring is a smooth, continuous hue-by-label
+gradient, not bifpy.diagrams's own coloring="label" default (a small,
+discrete, repeating color_list, cycled - see
+bifpy.diagrams._style.assign_category_colors); color_list below (see
+_label_gradient_colors) instead samples one distinct color per label
+from a continuous rainbow colormap, approximating that same gradient
+with bifpy's own existing discrete-cycling mechanism - no bifpy source
+changes needed. legend=False: with as many labeled orbits as this run
+computes, a legend entry per curve would be unreadable (and a rainbow-
+gradient legend with one entry per label would not be a legend a reader
+could use anyway) - the same reason PLAUT04's own "LABL" coloring mode
+has no legend of its own either.
 
 Run this example with:
 
@@ -76,12 +85,26 @@ Run this example with:
 
 import math
 
+import matplotlib
+import matplotlib.colors
 import matplotlib.pyplot as plt
 
 from bifpy import auto, diagrams
 
 PARNAMES = {1: "theta", 2: "eps", 3: "r0", 4: "r1", auto.PERIOD_INDEX: "Period"}
 UNAMES = {1: "x", 2: "y"}
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - see this module's own docstring for why (approximating
+    PLAUT04's own smooth "color by label" gradient).
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
 
 
 def unstable_manifold_orbit(state, parameters):
@@ -195,8 +218,10 @@ def main():
     )
     print_points(result_3.branches[0].points, [("theta", 0), ("Period", 1)])
 
+    gradient = _label_gradient_colors(len(result_3.branches[0].labeled_points))
     ax = diagrams.solution_diagram(
-        result_3.branches[0], x=0, y=1, labels=True, coloring="label", legend=False,
+        result_3.branches[0], x=0, y=1, labels=True,
+        coloring="label", color_list=gradient, legend=False,
     )
     ax.set_xlabel("x")
     ax.set_ylabel("y")
