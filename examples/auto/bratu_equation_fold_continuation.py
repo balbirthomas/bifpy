@@ -43,6 +43,27 @@ trivially), Auto-07p's own fold detection should locate it exactly
 where the well-known closed-form value predicts,
 lambda_c ~= 3.513830719.
 
+Ends by plotting the solution family with bifpy.diagrams.bifurcation_diagram:
+lambda against the L2-norm solution measure, matching the real demo's
+own default PLAUT04 view exactly (confirmed directly in its own
+plaut04.rc, shipped alongside exp.f90/c.exp): a 2D bifurcation diagram
+("3DBif = No"), "X/Y Axis Bifurcation = 0, 1". That same plaut04.rc
+also asks for its own label-based coloring ("Coloring Method
+Bifurcation = -2"), but PLAUT04's own bifurcation-diagram drawing code
+has no case for that coloring method at all (unlike its solution-
+diagram code, which does) - selecting it there reads colors from an
+array PLAUT04 never actually wrote, so what comes out is different
+every time the same run is drawn again, not a fixed convention this
+example could reproduce (see
+nonlinear_ode_eigenvalue_branch_switching.py's own docstring for the
+same PLAUT04 behavior, confirmed there in detail). This example uses
+bifurcation_diagram's own default coloring instead ("type", which
+distinguishes the FOLD marker from the ordinary curve without
+implying any stability information this problem type does not
+actually have - IPS_GENERAL_BVP is not one of the problem types
+Auto-07p itself evaluates stability for, so every point here is
+results.Stability.NOT_EVALUATED).
+
 Run this example with:
 
     source .venv/bin/activate
@@ -51,7 +72,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 KNOWN_CRITICAL_LAMBDA = 3.513830719
 
@@ -131,6 +154,12 @@ def main():
         f"(closed-form value: {KNOWN_CRITICAL_LAMBDA:.9f}) - "
         f"beyond this point, Bratu's equation has no solution at all."
     )
+
+    ax = diagrams.bifurcation_diagram(result, x="lambda", y="solution_measure")
+    ax.set_xlabel("lambda")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("exp: Bratu's equation")
+    plt.show()
 
 
 if __name__ == "__main__":
