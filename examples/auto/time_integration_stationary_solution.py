@@ -32,6 +32,17 @@ population/quantity-with-saturation model - is:
 with p1=0, p2=3, p3=5, p4=3 held fixed, starting from u(0)=0.3,
 v(0)=0.3.
 
+Ends by plotting the trajectory with bifpy.diagrams.bifurcation_diagram:
+t (Auto-07p's own reserved TIME_INDEX parameter) against the L2-norm
+solution measure. ivp ships no plaut04.rc of its own - this matches
+abc's own axis choice (a plain 2D bifurcation diagram, first icu entry
+against the L2-norm), the same default this directory already uses
+whenever a real demo has no view of its own to match. Uses
+coloring="type" rather than stability - IPS_TIME_INTEGRATION has no
+evaluated stability (a marched-forward trajectory is not itself an
+equilibrium/periodic-orbit family Auto-07p evaluates eigenvalues for,
+even once it settles near one).
+
 Run this example with:
 
     source .venv/bin/activate
@@ -40,9 +51,10 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
 
 
 def equation(state, parameters):
@@ -127,6 +139,12 @@ def main():
         "bifpy was never told this formula, only the equations "
         "themselves."
     )
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    ax.set_xlabel("t")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("ivp: finding a stationary solution by time integration")
+    plt.show()
 
 
 if __name__ == "__main__":
