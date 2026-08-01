@@ -78,6 +78,20 @@ narrow, near-degenerate floating-point sensitivity
 enzyme_two_cell_branch_switching.py's own docstring already describes
 for a different demo, not a new defect.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram,
+matching branch_point_locus_continuation.py's own layout exactly (this
+demo's own algebraic counterpart, which its own docstring already
+explains ships no plaut04.rc and whose own real workflow never merges
+its runs into one file either - the same is true here): left, Run 1
+(p1 against the L2-norm solution measure), colored by stability
+(coloring="stability" - this demo's own IPS_PERIODIC_ORBIT, unlike
+apbp's own algebraic problem, is one Auto-07p does evaluate stability
+for); right, the branch point's own locus (the non-generic run, both
+directions overlaid) in (p1, p2) - the generic locus is not drawn
+separately, for the exact same reason apbp's own docstring gives:
+confirmed above to retrace the non-generic locus exactly (p1 = p2
+throughout, p3 staying at 0 even though nothing forces it to).
+
 Run this example with:
 
     source .venv/bin/activate
@@ -86,7 +100,13 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 ISW_BRANCH_POINT_LOCUS_NON_GENERIC = 2  # see branch_point_locus_continuation.py's own docstring for the full ISW=2/ISW=3 convention
 ISW_BRANCH_POINT_LOCUS_GENERIC = 3
@@ -205,6 +225,7 @@ def main():
     )
     print_points(switch.branches[0].points, p1_period_columns)
 
+    locus_results = []
     for isw, label in (
         (ISW_BRANCH_POINT_LOCUS_NON_GENERIC, "non-generic"),
         (ISW_BRANCH_POINT_LOCUS_GENERIC, "generic"),
@@ -246,6 +267,28 @@ def main():
         )
         print("  backward:")
         print_points(backward.branches[0].points, columns)
+
+        if isw == ISW_BRANCH_POINT_LOCUS_NON_GENERIC:
+            locus_results = [forward, backward]
+
+    fig, (crossing_axes, locus_axes) = plt.subplots(1, 2, figsize=(11, 5))
+    diagrams.bifurcation_diagram(
+        result_1, x=0, y="solution_measure", ax=crossing_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    crossing_axes.set_xlabel("p1")
+    crossing_axes.set_ylabel("L2-norm (solution measure)")
+    crossing_axes.set_title("Run 1: crossing the branch point")
+
+    for locus in locus_results:
+        diagrams.bifurcation_diagram(locus, x=0, y=1, ax=locus_axes, coloring=None, color_list=["#0072B2"])
+    locus_axes.set_xlabel("p1")
+    locus_axes.set_ylabel("p2")
+    locus_axes.set_aspect("equal")
+    locus_axes.set_title("Run 2: the branch point's own locus (p1 = p2)")
+
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
