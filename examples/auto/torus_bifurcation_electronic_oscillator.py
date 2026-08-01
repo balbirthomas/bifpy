@@ -78,15 +78,34 @@ that holds throughout every earlier point in this directory is enough,
 here alone, to produce a large difference in period specifically,
 without either corrector's own converged state actually disagreeing.
 
+Ends by plotting three panels with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own three separately-saved files (r1+r2+r3 to
+'1'; r5 to 'tor'; r6 to 'tor3'): the left panel shows Runs 1-3 together
+(rn against the solution measure, colored by stability), the middle
+panel shows Run 5's own 2-parameter torus-bifurcation locus (rn against
+be), and the right panel shows Run 6's own 3-parameter locus (rn
+against ga, the new third free parameter, rather than repeating rn
+against be already shown in the middle panel). tor ships no plaut04.rc
+of its own. The locus panels use coloring=None in one fixed color
+rather than "stability": a torus-bifurcation locus like this is not
+usefully "stable"/"unstable" the way an ordinary branch is, even though
+settings["ips"] stays IPS_PERIODIC_ORBIT (stability-aware in general)
+throughout every run, including these two.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/torus_bifurcation_electronic_oscillator.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
 
@@ -258,6 +277,28 @@ def main():
     )
     rn_be_ga_columns = [("rn", 0), ("be", 1), ("ga", 2)]
     print_points(locus_3param.branches[0].points, rn_be_ga_columns)
+
+    fig, (equilibrium_axes, locus_2param_axes, locus_3param_axes) = plt.subplots(1, 3, figsize=(18, 7))
+    branches = list(result_1.branches) + list(result_2.branches) + list(result_3.branches)
+    diagrams.bifurcation_diagram(
+        branches, x=0, y="solution_measure", ax=equilibrium_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    equilibrium_axes.set_xlabel("rn")
+    equilibrium_axes.set_title("Runs 1-3: equilibrium and its own periodic-orbit families")
+
+    diagrams.bifurcation_diagram(locus_2param, x=0, y=1, ax=locus_2param_axes, coloring=None, color_list=["#0072B2"])
+    locus_2param_axes.set_xlabel("rn")
+    locus_2param_axes.set_ylabel("be")
+    locus_2param_axes.set_title("Run 5: torus locus (rn, be free)")
+
+    diagrams.bifurcation_diagram(locus_3param, x=0, y=2, ax=locus_3param_axes, coloring=None, color_list=["#D55E00"])
+    locus_3param_axes.set_xlabel("rn")
+    locus_3param_axes.set_ylabel("ga")
+    locus_3param_axes.set_title("Run 6: torus locus (rn, be, ga free)")
+
+    fig.suptitle("tor: torus bifurcation, three-transistor electronic oscillator")
+    plt.show()
 
 
 if __name__ == "__main__":
