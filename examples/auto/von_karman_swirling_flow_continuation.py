@@ -58,6 +58,15 @@ docstring for another instance), not a wrong result. The final point
 (where the corrector genuinely stops converging) is the least
 precisely reproducible of all, for the same reason.
 
+Ends by plotting the branch with bifpy.diagrams.bifurcation_diagram:
+gamma against the L2-norm solution measure. kar ships no plaut04.rc
+of its own - this matches abc's own axis choice (a plain 2D
+bifurcation diagram, first icu entry against the L2-norm), the same
+default this directory already uses whenever a real demo has no view
+of its own to match. Uses coloring="type" rather than stability -
+IPS_GENERAL_BVP has no evaluated stability, matching
+bratu_equation_fold_continuation.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -66,7 +75,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def swirling_flow(state, parameters):
@@ -166,6 +177,12 @@ def main():
         bcnd=boundary_conditions, uzr={1: 0.0},
     )
     print_points(result.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    ax.set_xlabel("gamma")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("kar: Von Karman swirling flow")
+    plt.show()
 
 
 if __name__ == "__main__":
