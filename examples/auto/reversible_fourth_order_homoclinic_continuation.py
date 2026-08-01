@@ -74,6 +74,19 @@ narrow, near-degenerate floating-point sensitivity already documented
 elsewhere in this directory (see a_to_b_reaction_hopf_continuation.py's
 own docstring for another instance).
 
+Ends by plotting two curves with bifpy.diagrams.bifurcation_diagram, in
+one fixed color each (coloring=None, not "type" - the same "curves
+themselves, not their own special points, are what this view exists to
+distinguish" reasoning henon_map_bifurcation_continuation.py's own
+docstring already gives): p against the solution measure, Runs 1+2 (the
+first bundled orbit, both directions) in one color and Runs 3+4 (the
+second, differently-symmetric orbit, both directions) in another - the
+same "one fixed color per curve" idiom koper_van_der_pol_saddle_node_homoclinic_continuation.py's
+own docstring already establishes for a HomCont demo with no plaut04.rc
+of its own to match, exactly rev's own situation too. Its own real
+rev.auto saves each pair to its own separate file ('1' and '3'
+respectively), matching this plot's own two curves.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -82,7 +95,18 @@ Run this example with:
 
 import pathlib
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# One fixed, deliberate color per curve (not matplotlib's own default
+# cycle) - the Okabe-Ito colorblind-safe palette, matching
+# koper_van_der_pol_saddle_node_homoclinic_continuation.py's own
+# CURVE_COLORS.
+CURVE_COLORS = {
+    "rev1": "#0072B2",
+    "rev3": "#D55E00",
+}
 
 REV1_DAT_PATH = pathlib.Path(__file__).parent / "data" / "rev1.dat"
 REV3_DAT_PATH = pathlib.Path(__file__).parent / "data" / "rev3.dat"
@@ -228,6 +252,25 @@ def main():
         uzr={1: [-1.0, 0.0, 1.0, 1.6, 1.7]},
     )
     print_points(result_4.branches[0].points, [("p", 0)])
+
+    fig, ax = plt.subplots(figsize=(9, 7))
+    for name, results_for_curve in [
+        ("rev1", (result_1, result_2)),
+        ("rev3", (result_3, result_4)),
+    ]:
+        branches = [branch for result in results_for_curve for branch in result.branches]
+        diagrams.bifurcation_diagram(
+            branches, x=0, y="solution_measure", ax=ax,
+            coloring=None, color_list=[CURVE_COLORS[name]], legend=False,
+        )
+    ax.set_xlabel("p")
+    ax.set_title("rev: reversible fourth-order homoclinic orbit")
+    handles = [
+        plt.Line2D([], [], color=color, label=name)
+        for name, color in CURVE_COLORS.items()
+    ]
+    ax.legend(handles=handles)
+    plt.show()
 
 
 if __name__ == "__main__":
