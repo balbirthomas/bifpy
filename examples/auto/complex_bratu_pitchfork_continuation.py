@@ -70,6 +70,23 @@ instead of repr()) and how it was found.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running ezp.auto unmodified.
 
+Ends by plotting all three runs together with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view exactly (confirmed
+directly in its own plaut04.rc, shipped alongside ezp.f90/c.ezp): a 2D
+bifurcation diagram ("3D = No"), "X/Y Axis Bifurcation = 0, 1" - p1
+against the L2-norm solution measure. That same plaut04.rc also asks
+for its own label-based coloring ("Coloring Method = -2"), the same
+PLAUT04 bifurcation-diagram bug bratu_equation_fold_continuation.py's
+own docstring already covers (its own real fold, from the same
+underlying Bratu's equation, sits at the same closed-form value this
+demo's own pitchfork does) - this example uses coloring="type" instead,
+for the same reason: IPS_GENERAL_BVP has no evaluated stability, so
+every point here is results.Stability.NOT_EVALUATED. The complex
+branch's own two legs (Runs 2 and 3) share the same L2-norm at every
+p1 (the model's own symmetry under y1,y2 -> -y1,-y2 - see this
+module's own docstring), so they draw as one visually indistinguishable
+curve here, exactly as PLAUT04's own rendering shows too.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -78,7 +95,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def complex_bratu_equation(state, parameters):
@@ -129,6 +148,7 @@ def main():
         nint=0,                    # no integral constraints
         nmx=50,                    # stop after at most 50 computed points (per run)
         ntst=5, ncol=4, iad=3,     # mesh discretization settings
+        ilp=0,                     # do not detect folds - matches the real demo's own c.ezp exactly; without this, Auto-07p classifies the pitchfork itself as a FOLD instead of a BRANCH_POINT
         isp=2,                     # detect every kind of special point Auto-07p knows about, including branch points
         mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
         iads=1,                    # let Auto-07p adapt its step size automatically
@@ -166,6 +186,14 @@ def main():
         isw=-1, bcnd=boundary_conditions, uzr={1: [2.0, 5.0]}, uzstop={1: 6.0},
     )
     print_points(result_3.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(result_1, x=0, y="solution_measure")
+    for result in (result_2, result_3):
+        diagrams.bifurcation_diagram(result, x=0, y="solution_measure", ax=ax, legend=False)
+    ax.set_xlabel("p1")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("ezp: complex Bratu's equation pitchfork")
+    plt.show()
 
 
 if __name__ == "__main__":
