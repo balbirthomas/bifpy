@@ -154,13 +154,43 @@ correct, faithful reproduction of Auto-07p's continuation all along;
 the ground truth it was originally checked against had simply gone
 stale by the time of that comparison.
 
+Ends by plotting four curves together (Runs 4+5, 7, 8 and 9 - not
+Runs 1-3, 6, 10-13, each either a precursor/setup run or continued in
+a third parameter epsilon rather than staying in the shared lambda/k
+plane the other four live in) with bifpy.diagrams.bifurcation_diagram,
+in the (lambda, k) plane those four curves themselves live in. kpr
+ships no plaut04.rc of its own, and the real demo's own kpr.auto
+script never calls plot() either - the same situation
+fitzhugh_nagumo_inclination_flip_continuation.py's own docstring
+already covers. Runs 4 and 5 share one seed point and trace the same
+inclination-flip curve in opposite directions (see this module's own
+docstring above), so they share one color; Runs 7, 8 and 9 each get
+their own (see CURVE_COLORS below) - the same "one fixed color per
+curve, not coloring="type"" reasoning
+henon_map_bifurcation_continuation.py's own docstring already
+explains. Uses coloring=None rather than "type" for the same reason:
+the curves themselves, not their own special points, are what this
+view exists to distinguish.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/koper_van_der_pol_saddle_node_homoclinic_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# One fixed, deliberate color per curve (not matplotlib's own default
+# cycle) - the Okabe-Ito colorblind-safe palette, matching
+# henon_map_bifurcation_continuation.py's own LOCUS_COLORS.
+CURVE_COLORS = {
+    "inclination_flip": "#0072B2",
+    "saddle_node_homoclinic": "#D55E00",
+    "central_saddle_node": "#009E73",
+    "big_homoclinic": "#CC79A7",
+}
 
 
 def koper_van_der_pol(state, parameters):
@@ -445,6 +475,28 @@ def main():
         uzr={},
     )
     print_points(result_13.branches[0].points, epsilon_columns)
+
+    fig, ax = plt.subplots(figsize=(9, 7))
+    for name, results_for_curve in [
+        ("inclination_flip", (result_4, result_5)),
+        ("saddle_node_homoclinic", (result_7,)),
+        ("central_saddle_node", (result_8,)),
+        ("big_homoclinic", (result_9,)),
+    ]:
+        branches = [branch for result in results_for_curve for branch in result.branches]
+        diagrams.bifurcation_diagram(
+            branches, x=0, y=1, ax=ax,
+            coloring=None, color_list=[CURVE_COLORS[name]], legend=False,
+        )
+    ax.set_xlabel("lambda")
+    ax.set_ylabel("k")
+    ax.set_title("kpr: Koper's extended Van der Pol model")
+    handles = [
+        plt.Line2D([], [], color=color, label=name.replace("_", " ").title())
+        for name, color in CURVE_COLORS.items()
+    ]
+    ax.legend(handles=handles)
+    plt.show()
 
 
 if __name__ == "__main__":
