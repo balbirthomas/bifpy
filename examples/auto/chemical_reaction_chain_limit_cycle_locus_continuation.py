@@ -93,6 +93,38 @@ Continuing straight through a point where the continuation problem's
 own Jacobian is singular is inherently sensitive to whatever
 last-digit input noise is already present - not a defect.
 
+Run 3's own forward direction matches NMX=50 (not 45 - abcb.auto's own
+"sw3=load(sw3,ICP=[2,1,11],NMX=50,RL1=10.0)" reassigns it before the
+forward run alone; the backward run's own separate "NMX=45" stays 45).
+With that corrected, this port's own forward run - like the real
+demo's own - approaches a genuine fold (a local extremum in alpha) at
+almost exactly its own final point; the real demo's own corrector
+reaches NMX before confirming it (ending in an ordinary EP, its own
+alpha still very slightly decreasing point to point at PT=49-50), while
+this port's own run, converging to the same location from a
+last-digit-different direction, does confirm it one step earlier (a
+FOLD immediately preceding its own EP) - the same near-degenerate,
+last-digit-sensitive territory already documented above, one step
+later in the same run rather than a new problem.
+
+Ends by plotting a 2x2 grid with bifpy.diagrams.bifurcation_diagram, one
+panel per this demo's own four genuinely distinct stages - abcb ships
+no plaut04.rc of its own, and its own real Auto-07p workflow saves
+every one of Run 3's/Run 5's own switch/forward/backward stages to its
+own separate file too (five more sv(...) calls beyond Runs 1/2/4's own
+three), so there is no single official view to match, the same
+situation branch_point_locus_continuation.py's own docstring already
+covers: d against the solution measure, colored by stability, for Runs
+1+2 (top left) and Run 4's own two directions (bottom left) - both
+IPS_EQUILIBRIUM/IPS_PERIODIC_ORBIT problem types, both stability-aware;
+d against alpha, one fixed color (not stability - a locus is not
+usefully "stable"/"unstable" the way an ordinary branch is, the same
+reasoning torus_bifurcation_electronic_oscillator.py's own docstring
+already gives), for Run 3's own fold-of-cycles locus (top right) and
+Run 5's own branch-point-of-cycles locus (bottom right, projecting away
+its own third free parameter beta) - the same (d, alpha) plane for both
+loci, so their own different shapes are directly comparable.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -101,9 +133,14 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 ISW_ORDINARY_CONTINUATION = 1  # see periodically_forced_fitzhugh_nagumo_continuation.py's own docstring for the full ISW convention
 ISW_BRANCH_POINT_LOCUS_GENERIC = 3  # Auto-07p's own ISW=3 - see branch_point_locus_continuation.py's own docstring for the full ISW=2/ISW=3 convention (ISW=2 here is auto.ISW_SPECIAL_POINT_LOCUS, reused directly)
@@ -261,7 +298,7 @@ def main():
     alpha_d_period_columns = [("alpha", 0), ("d", 1), ("period", 2)]
 
     forward_3 = auto.restart(
-        reaction_chain, dict(settings_3, nmx=45), icu=icu_3, jac=make_jac(icu_3), thl=THL,
+        reaction_chain, dict(settings_3, nmx=50), icu=icu_3, jac=make_jac(icu_3), thl=THL,
         restart_point=seed_3, isw=auto.ISW_SPECIAL_POINT_LOCUS,
         uzstop={1: 1.0},
     )
@@ -336,6 +373,41 @@ def main():
     )
     print("  backward:")
     print_points(backward_5.branches[0].points, d_alpha_beta_period_columns)
+
+    fig, ((eq_axes, lp_axes), (cycle_axes, bp_axes)) = plt.subplots(2, 2, figsize=(14, 12))
+
+    diagrams.bifurcation_diagram(
+        list(result_1.branches) + list(result_2.branches), x=0, y="solution_measure", ax=eq_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    eq_axes.set_xlabel("d")
+    eq_axes.set_title("Runs 1+2: equilibrium and its own periodic-orbit family")
+
+    lp_branches = list(forward_3.branches) + list(backward_3.branches)
+    diagrams.bifurcation_diagram(
+        lp_branches, x=1, y=0, ax=lp_axes, coloring=None, color_list=["#0072B2"],
+    )
+    lp_axes.set_xlabel("d")
+    lp_axes.set_ylabel("alpha")
+    lp_axes.set_title("Run 3: fold-of-cycles locus")
+
+    diagrams.bifurcation_diagram(
+        list(backward_4.branches) + list(forward_4.branches), x=0, y="solution_measure", ax=cycle_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    cycle_axes.set_xlabel("d")
+    cycle_axes.set_title("Run 4: cycle continuation in d")
+
+    bp_branches = list(forward_5.branches) + list(backward_5.branches)
+    diagrams.bifurcation_diagram(
+        bp_branches, x=0, y=1, ax=bp_axes, coloring=None, color_list=["#D55E00"],
+    )
+    bp_axes.set_xlabel("d")
+    bp_axes.set_ylabel("alpha")
+    bp_axes.set_title("Run 5: branch-point-of-cycles locus")
+
+    fig.suptitle("abcb: A -> B -> C reaction, limit-cycle loci")
+    plt.show()
 
 
 if __name__ == "__main__":
