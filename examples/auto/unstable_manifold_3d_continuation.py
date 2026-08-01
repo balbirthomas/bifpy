@@ -141,10 +141,17 @@ import math
 import matplotlib
 import matplotlib.colors
 
-from bifpy import auto, views
+from bifpy import auto, results, views
 
 PARNAMES = {1: "theta", 2: "eps", 3: "r0", 4: "r1", auto.PERIOD_INDEX: "Period"}
 UNAMES = {1: "x", 2: "y", 3: "z"}
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with this many overlaid
+# orbits already crowding this one 3D scene, marker glyphs are only
+# clutter that obscures the manifold's own shape, not useful
+# information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
 
 
 def _label_gradient_colors(count):
@@ -300,12 +307,12 @@ def main():
     viewer.solution_view(
         part1.branches[0], x=0, y=1, z=2, labels=True,
         coloring="label", color_list=gradient[:label_count_1], legend=False,
-        xlabel="x", ylabel="y", zlabel="z", glyph_scale=0.02,
+        xlabel="x", ylabel="y", zlabel="z", point_markers=NO_MARKERS,
     )
     viewer.solution_view(
         part2.branches[0], x=0, y=1, z=2, labels=True,
         coloring="label", color_list=gradient[label_count_1:], legend=False,
-        glyph_scale=0.02,
+        point_markers=NO_MARKERS,
     )
     viewer.plotter.add_text("um3: unstable manifold growth (3D)")
     viewer.show()
