@@ -24,6 +24,16 @@ at *both* ends rather than only one.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running stw.auto unmodified, digit for digit.
 
+Ends by plotting the branch with bifpy.diagrams.bifurcation_diagram:
+the homotopy parameter h (icu[0], PAR(1)) against the solution measure.
+stw ships no plaut04.rc of its own and its own stw.auto never calls
+plot() either - this matches abc's own axis choice (a plain 2D
+bifurcation diagram, first icu entry against the solution measure), the
+same default this directory already uses whenever a real demo has no
+view of its own to match. Uses coloring="type" rather than stability -
+IPS_GENERAL_BVP has no evaluated stability, matching
+bratu_equation_fold_continuation.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -32,7 +42,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def field_and_jacobian(state, parameters):
@@ -184,6 +196,11 @@ def main():
         thl={11: 0.0}, uzr={1: 1.0},
     )
     print_points(result.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    ax.set_xlabel("homotopy parameter h")
+    ax.set_title("stw: sharp traveling wave, homotopy continuation")
+    plt.show()
 
 
 if __name__ == "__main__":
