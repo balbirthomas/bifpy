@@ -41,6 +41,17 @@ system of ODEs rather than a map's own fixed point.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running lor.auto unmodified.
 
+Ends by plotting all three runs together with bifpy.diagrams.bifurcation_diagram:
+rho against the solution measure (the integral of x, IPLT=4 - see
+periodically_forced_fitzhugh_nagumo_continuation.py's own docstring
+for the general IPLT convention), colored by stability. lor ships no
+plaut04.rc of its own - this matches abc's own axis choice (a plain 2D
+bifurcation diagram, first icu entry against the solution measure),
+the same default this directory already uses whenever a real demo has
+no view of its own to match; all three runs share rho as their own
+icu[0], so - unlike cir's or ffn's own two-panel layouts - they
+overlay naturally on one shared axis here, the same abc/ab pattern.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -49,11 +60,17 @@ Run this example with:
 
 import pathlib
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 LOR_DAT_PATH = pathlib.Path(__file__).parent / "data" / "lor.dat"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters whenever the period is a free parameter
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def lorenz_equations(state, parameters):
@@ -159,6 +176,20 @@ def main():
         f"{pd_3.parameters[1]:.4f}), the start of the "
         "Lorenz system's own period-doubling route to chaos at this rho."
     )
+
+    ax = diagrams.bifurcation_diagram(
+        run_1, x=0, y="solution_measure",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    for run in (run_2, run_3):
+        diagrams.bifurcation_diagram(
+            run, x=0, y="solution_measure", ax=ax,
+            coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+        )
+    ax.set_xlabel("rho")
+    ax.set_ylabel("integral of x (solution measure)")
+    ax.set_title("lor: Lorenz equations period-doubling cascade")
+    plt.show()
 
 
 if __name__ == "__main__":
