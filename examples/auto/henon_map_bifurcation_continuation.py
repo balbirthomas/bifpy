@@ -83,13 +83,46 @@ already stopped) - not a different result, just a longer prefix of the
 same curve. Every value printed below matches the real installed
 Auto-07p running hen.auto unmodified, digit for digit.
 
+Ends by plotting the three loci together (Runs 2, 3 and 5 - not Runs 1
+and 4, each a one-parameter precursor run in its own separate variable
+entirely) with bifpy.diagrams.bifurcation_diagram, in the (alpha, beta)
+plane those loci themselves live in - matching the real demo's own
+final merged 'hen' file exactly (its own merge('hen')/relabel('hen')
+combine exactly these three loci, not Runs 1/4's own one-parameter
+branches). hen ships no plaut04.rc of its own, but the real demo's own
+default PLAUT04 view of that merged file (X/Y Axis Bifurcation = 0, 4 -
+alpha against beta, the raw column layout an (alpha, beta)-continued
+run always has for this model) is reproduced directly here rather than
+falling back to abc's own borrowed default, since alpha/beta are named
+parameters (see icu=["alpha", "beta"] above) bifpy can already resolve
+this same view by name. Each locus is drawn in its own fixed color
+(coloring=None, color_list=[a single locus color] - see LOCUS_COLORS
+below), not coloring="type" (bifurcation_diagram's own default),
+since the three loci themselves, not their own special points, are
+what this view exists to distinguish - a special point's own marker
+shape (see bifpy.diagrams._style.DEFAULT_POINT_TYPE_MARKERS) still
+marks it regardless of coloring, just not with its own separate color
+here.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/henon_map_bifurcation_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# One fixed, deliberate color per locus (not matplotlib's own default
+# cycle) - matching the same reasoning bifpy.diagrams._style's own
+# DEFAULT_POINT_TYPE_COLORS documents for point-type markers, applied
+# here to whole curves instead: the Okabe-Ito colorblind-safe palette.
+LOCUS_COLORS = {
+    "torus": "#0072B2",
+    "period_doubling": "#009E73",
+    "fold": "#D55E00",
+}
 
 # Auto-07p's own UZSTOP bounds for this demo (c.hen), reused for every
 # run below - see this module's own docstring for why these, not
@@ -216,6 +249,11 @@ def run_locus_both_directions(func, settings, icu, restart_point, ds):
     bifpy has no equivalent of Auto-07p's own file-level append/merge/
     relabel commands (see this module's own docstring for why no
     equivalent is needed: every point is already returned directly).
+
+    Also returns the forward/backward branches themselves (not just
+    their own flattened points), for plotting - see this module's own
+    docstring on why the final plot needs a results.SolutionBranch,
+    not a plain list of results.SolutionPoint.
     """
     forward_settings = dict(settings, ds=ds)
     forward = auto.restart(
@@ -227,7 +265,8 @@ def run_locus_both_directions(func, settings, icu, restart_point, ds):
         func, backward_settings, icu=icu, restart_point=restart_point, uzstop=UZSTOP,
         jac=make_jac([1, 2]), parnames=PARNAMES, unames=UNAMES,
     )
-    return list(reversed(forward.branches[0].points)) + list(backward.branches[0].points)
+    combined_points = list(reversed(forward.branches[0].points)) + list(backward.branches[0].points)
+    return combined_points, forward.branches[0], backward.branches[0]
 
 
 def main():
@@ -253,7 +292,7 @@ def main():
     # --- Run 2: the torus (Neimark-Sacker) locus in two parameters --
     print("Run 2: restarting from the torus point, alpha and beta both free...")
     settings_2 = dict(base, ilp=0, rl0=-2.0, rl1=4.0)
-    torus_locus = run_locus_both_directions(
+    torus_locus, torus_forward, torus_backward = run_locus_both_directions(
         henon_map, settings_2, icu=["alpha", "beta"], restart_point=torus_1, ds=0.01,
     )
     print_special_points(torus_locus, ["alpha", "beta"])
@@ -265,7 +304,7 @@ def main():
     # --- Run 3: the period-doubling locus in two parameters --------
     print("Run 3: restarting from the period-doubling point, alpha and beta both free...")
     settings_3 = dict(base, ilp=0, rl0=-2.0, rl1=4.0)
-    pd_locus = run_locus_both_directions(
+    pd_locus, pd_forward, pd_backward = run_locus_both_directions(
         henon_map, settings_3, icu=["alpha", "beta"], restart_point=period_doubling_1, ds=0.01,
     )
     print_special_points(pd_locus, ["alpha", "beta"])
@@ -294,7 +333,7 @@ def main():
     # --- Run 5: the fold locus in two parameters --------------------
     print("Run 5: restarting from the fold point, alpha and beta both free...")
     settings_5 = dict(base, ilp=0, rl0=-2.0, rl1=4.0)
-    fold_locus = run_locus_both_directions(
+    fold_locus, fold_forward, fold_backward = run_locus_both_directions(
         henon_map, settings_5, icu=["alpha", "beta"], restart_point=fold_4, ds=0.01,
     )
     print_special_points(fold_locus, ["alpha", "beta"])
@@ -306,6 +345,26 @@ def main():
         "run 3's own period-doubling locus, for the same reason with FOLD "
         "and PERIOD_DOUBLING in place of TORUS and FOLD."
     )
+
+    fig, ax = plt.subplots(figsize=(9, 7))
+    for name, branches in [
+        ("torus", (torus_forward, torus_backward)),
+        ("period_doubling", (pd_forward, pd_backward)),
+        ("fold", (fold_forward, fold_backward)),
+    ]:
+        diagrams.bifurcation_diagram(
+            branches, x="alpha", y="beta", ax=ax,
+            coloring=None, color_list=[LOCUS_COLORS[name]], legend=False,
+        )
+    ax.set_xlabel("alpha")
+    ax.set_ylabel("beta")
+    ax.set_title("hen: Henon map bifurcation loci")
+    handles = [
+        plt.Line2D([], [], color=color, label=name.replace("_", " ").title())
+        for name, color in LOCUS_COLORS.items()
+    ]
+    ax.legend(handles=handles)
+    plt.show()
 
 
 if __name__ == "__main__":
