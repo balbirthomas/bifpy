@@ -50,6 +50,21 @@ for every parabolic-PDE sub-mode).
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running pd2.auto unmodified, digit for digit.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram,
+the same layout parabolic_fisher_equation_time_evolution.py's own pd1
+demo already establishes: each run's own free parameter (time, then
+the growth rate) against the solution measure - here the integral of
+the prey population (IPLT=3 in c.pd2, NDIM=2: the integral of the
+first state component - see periodically_forced_fitzhugh_nagumo_continuation.py's
+own docstring for the general IPLT convention), not the standard
+L2-norm. pd2 ships no plaut04.rc of its own; time and the growth rate
+are two genuinely different parameter spaces, so both runs are drawn as
+two separate panels rather than overlaid, the same reasoning pd1's own
+docstring already gives. Uses coloring="type" rather than stability -
+neither IPS_PARABOLIC_TIME_EVOLUTION nor IPS_PARABOLIC_STATIONARY_STATE
+has an evaluated stability, matching bratu_equation_fold_continuation.py's
+own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -58,7 +73,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def predator_prey_reaction(state, parameters):
@@ -170,6 +187,18 @@ def main():
         isw=1, bcnd=boundary_conditions, uzstop={1: 0.0},
     )
     print_points(result_2.branches[0].points, "growth_rate", 0)
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(result_1, x=0, y="solution_measure", ax=left_axes)
+    left_axes.set_xlabel("time")
+    left_axes.set_title("Run 1: marching towards the stationary state")
+
+    diagrams.bifurcation_diagram(result_2, x=0, y="solution_measure", ax=right_axes)
+    right_axes.set_xlabel("growth rate a")
+    right_axes.set_title("Run 2: continuing the stationary state")
+
+    fig.suptitle("pd2: predator-prey reaction-diffusion PDE")
+    plt.show()
 
 
 if __name__ == "__main__":
