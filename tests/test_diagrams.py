@@ -312,6 +312,16 @@ def test_bifurcation_diagram_branch_coloring_reuses_a_color_for_a_repeated_branc
     assert len(curve_colors) == 2
 
 
+def test_bifurcation_diagram_curve_coloring_legend_reflects_draw_order_not_branch_number():
+    # Two branches sharing one branch_number still get two distinct
+    # legend entries under coloring="curve" (not both labeled with the
+    # same shared branch_number, which would look like a duplicate).
+    branch = _cusp_result().branches[0]
+    ax = diagrams.bifurcation_diagram([branch, branch], coloring="curve")
+    legend_labels = [text.get_text() for text in ax.get_legend().get_texts()]
+    assert legend_labels == ["Curve 1", "Curve 2"]
+
+
 def test_bifurcation_diagram_stability_coloring_uses_color_list_positionally():
     result = _cusp_result()
     assert any(p.stability.name == "UNSTABLE" for p in result.branches[0].points)

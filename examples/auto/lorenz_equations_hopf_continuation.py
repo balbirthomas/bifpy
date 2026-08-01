@@ -77,13 +77,38 @@ reproduce faithfully (see AGENTS.md's Design Principle), not a defect -
 every value below matches the real installed Auto-07p running
 lrz.auto unmodified, digit for digit.
 
+Ends by plotting five curves together with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view exactly (confirmed
+directly in its own plaut04.rc, shipped alongside lrz.f90/c.lrz.*): a
+2D bifurcation diagram ("3D = No"), "X/Y Axis Bifurcation = 0, 2" - rho
+against x (Auto-07p's own raw bifurcation-diagram column 2 is the
+state variable U(1)/MAX U(1), i.e. x here, resolved below by its own
+registered unames name instead), colored by curve number
+(coloring="curve" - plaut04.rc's own "Coloring Method = -4"), not
+stability: unlike most demos in this directory, this is the real
+demo's own deliberate, working choice (no known PLAUT04 bug involved,
+unlike nonlinear_ode_eigenvalue_branch_switching.py's own coloring="branch"
+fallback), reproduced directly rather than overridden with this
+directory's own usual stability-coloring default. result.branches[1]
+(nontrivial_branch below) actually holds *both* symmetric wings
+concatenated into one branch object (two HOPF_BIFURCATION points, two
+END_POINTs - Auto-07p's own automatic branch-switching traces one
+wing, reaches its own end point, then starts the next from the same
+BRANCH_POINT, all under one branch_number) - split at the first
+END_POINT below into two separate curves for plotting, matching
+PLAUT04's own rendering (no line connecting the two wings) rather than
+drawing one continuous curve through a jump that was never physically
+there.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/lorenz_equations_hopf_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 SIGMA = 10.0
 BETA = 8.0 / 3.0
@@ -189,6 +214,7 @@ def main():
     # ICP = ['rho', 'PERIOD'], with no separate registration needed.
     icu = ["rho", "PERIOD"]
 
+    orbit_branches = []
     for index, hopf in enumerate(hopf_points, start=1):
         print(f"Branch-switching onto the periodic orbits bifurcating from wing {index}'s own Hopf point...")
         orbits = auto.restart(
@@ -196,6 +222,7 @@ def main():
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
             parnames=parnames, unames=unames,
         )
+        orbit_branches.extend(orbits.branches)
         points = orbits.branches[0].points
         print(f"Computed {len(points)} points; rho decreases towards a homoclinic explosion as the period grows:\n")
         print(f"{'rho':>10}  {'max x':>10}  {'max y':>10}  {'max z':>10}  {'period':>12}")
@@ -213,6 +240,25 @@ def main():
             max_x, max_y, max_z = point.state
             print(f"{rho:10.6f}  {max_x:10.6f}  {max_y:10.6f}  {max_z:10.6f}  {period:12.6f}")
         print()
+
+    # nontrivial_branch holds both wings concatenated - split at the
+    # first END_POINT (see this module's own docstring above).
+    first_end_index = next(
+        index for index, point in enumerate(nontrivial_branch.points)
+        if point.point_type == auto.PointType.END_POINT
+    )
+    wing_1 = nontrivial_branch[:first_end_index + 1]
+    wing_2 = nontrivial_branch[first_end_index + 1:]
+
+    ax = diagrams.bifurcation_diagram(
+        [trivial_branch, wing_1, wing_2] + orbit_branches, x="rho", y="x",
+        coloring="curve",
+        color_list=["#000000", "#D55E00", "#009E73", "#0072B2", "#F0E442"],
+    )
+    ax.set_xlabel("rho")
+    ax.set_ylabel("x")
+    ax.set_title("lrz: Lorenz equations Hopf continuation")
+    plt.show()
 
 
 if __name__ == "__main__":

@@ -371,8 +371,8 @@ def bifurcation_diagram(
             for branch_number, color in line_colors.items():
                 handles.append(Line2D([], [], color=color, label=f"Branch {branch_number}"))
         elif coloring == "curve":
-            for index, branch in enumerate(branches):
-                handles.append(Line2D([], [], color=line_colors[index], label=f"Branch {branch.branch_number}"))
+            for index in range(len(branches)):
+                handles.append(Line2D([], [], color=line_colors[index], label=f"Curve {index + 1}"))
         elif coloring == "stability":
             handles.append(Line2D([], [], linestyle="-", color=color_list[0], label="Stable"))
             handles.append(Line2D([], [], linestyle="--", color=color_list[1], label="Unstable"))
