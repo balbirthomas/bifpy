@@ -39,15 +39,35 @@ excitable-to-oscillatory transition real neurons undergo as injected
 current increases, here located and followed numerically via Auto-07p
 rather than merely simulated forward in time.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view exactly (confirmed
+directly in its own plaut04.rc, shipped alongside fhn.f90/c.fhn.*): a
+2D bifurcation diagram ("3D = No"), "X/Y Axis Bifurcation = 0, 2" - a
+against x (Auto-07p's own raw bifurcation-diagram column 2 is the
+state variable U(1), i.e. x here; this demo's own c.fhn registers no
+parnames/unames, so bifpy's own auto-generated placeholder name
+"U(1)" is used to reach it, exactly as real Auto-07p's own manual
+names it), colored by stability (coloring="stability" - plaut04.rc's
+own "Coloring Method = -6"; STABLE_COLOR/UNSTABLE_COLOR below
+approximate PLAUT04's own blue/red). fhn.auto saves the equilibrium
+and periodic-orbit runs to one file ("fhn") and the Hopf locus (both
+directions) to a separate one ("hb") - the left panel matches the
+former, the right panel the latter.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/fitzhugh_nagumo_hopf_continuation.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def fitzhugh_nagumo(state, parameters):
@@ -139,12 +159,14 @@ def main():
     locus_settings = dict(equilibrium_settings)
     locus_settings["nmx"] = 200
 
+    locus_branches = []
     for ds, direction in [(0.01, "increasing c"), (-0.01, "decreasing c")]:
         locus_settings["ds"] = ds
         locus = auto.restart(
             fitzhugh_nagumo, locus_settings, icu=[1, 3], restart_point=hopf,
             uzstop={1: 0.0, 3: 10.0},
         )
+        locus_branches.extend(locus.branches)
         points = locus.branches[0].points
         print(f"  {direction}: {len(points)} points along the Hopf locus")
         print(f"  {'a':>12}  {'c':>12}")
@@ -152,6 +174,30 @@ def main():
             a, c = point.parameters
             print(f"  {a:12.6f}  {c:12.6f}")
         print()
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(
+        result, x=0, y="U(1)", ax=left_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    diagrams.bifurcation_diagram(
+        orbits, x=0, y="U(1)", ax=left_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+    )
+    left_axes.set_xlabel("a")
+    left_axes.set_ylabel("x")
+    left_axes.set_title("Equilibrium + periodic orbits")
+
+    diagrams.bifurcation_diagram(
+        locus_branches, x=0, y="U(1)", ax=right_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    right_axes.set_xlabel("a")
+    right_axes.set_ylabel("x")
+    right_axes.set_title("Hopf locus (a, c)")
+
+    fig.suptitle("fhn: FitzHugh-Nagumo Hopf continuation")
+    plt.show()
 
 
 if __name__ == "__main__":
