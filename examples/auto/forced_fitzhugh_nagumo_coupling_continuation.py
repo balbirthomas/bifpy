@@ -41,6 +41,22 @@ own response growing without the a-parameter drift run 2 explores.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running ffn.auto unmodified.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view exactly (confirmed
+directly in its own plaut04.rc, shipped alongside ffn.f90/c.ffn.*): a
+2D bifurcation diagram ("3D = No"), each run's own first icu entry
+against x ("X/Y Axis Bifurcation = 0, 2" - column 2 is Auto-07p's own
+state variable MAX U(1), i.e. x, for a periodic-orbit problem),
+stability-colored (coloring="stability" - plaut04.rc's own "Coloring
+Method = -6"). ffn.auto saves each of its own three runs to its own
+separate file, not one combined one - but Runs 1 and 3 share the same
+icu[0] (amp), and Run 3 restarts from Run 1's own very first point, so
+the left panel overlays them (Run 3's own longer trace extends past
+Run 1's own shorter one, not a genuinely different curve the way
+cir's own two-panel layout needed). Run 2's own icu[0] is a different
+parameter (a) entirely, so it gets its own, separate right panel, the
+same reason apbp's own two-panel layout exists.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -49,9 +65,14 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see periodically_forced_fitzhugh_nagumo_continuation.py's own docstring for the full convention
 
@@ -168,6 +189,30 @@ def main():
         uzstop={"amp": 10.0}, parnames=PARNAMES, unames=UNAMES,
     )
     print_points(run_3.branches[0].points, "amp")
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(
+        run_2, x="a", y="x", ax=left_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    left_axes.set_xlabel("a")
+    left_axes.set_ylabel("x")
+    left_axes.set_title("Run 2: varying a")
+
+    diagrams.bifurcation_diagram(
+        run_1, x="amp", y="x", ax=right_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    diagrams.bifurcation_diagram(
+        run_3, x="amp", y="x", ax=right_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+    )
+    right_axes.set_xlabel("amp")
+    right_axes.set_ylabel("x")
+    right_axes.set_title("Runs 1+3: increasing the forcing amplitude")
+
+    fig.suptitle("ffn: periodically forced FitzHugh-Nagumo coupling")
+    plt.show()
 
 
 if __name__ == "__main__":
