@@ -41,13 +41,28 @@ finds a third fold before running out of continuation parameter range,
 so it ends naturally instead (via nmx); the asymmetric branch does,
 and stops there.
 
+Ends by plotting both branches together with bifpy.diagrams.bifurcation_diagram:
+s0 against the L2-norm solution measure, colored by stability
+(coloring="stability" - STABLE_COLOR/UNSTABLE_COLOR below approximate
+PLAUT04's own blue/red). enz ships no plaut04.rc of its own - this
+matches abc's own (a plain 2D bifurcation diagram, its first icu entry
+against the L2-norm, stability-colored), the same default this
+directory already uses whenever a real demo has no view of its own to
+match.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/enzyme_two_cell_branch_switching.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def enzyme_cells(state, parameters):
@@ -127,6 +142,15 @@ def main():
                 f"{point.state['s1']:12.5f}  {point.state['s2']:12.5f}"
             )
         print()
+
+    ax = diagrams.bifurcation_diagram(
+        result, x="s0", y="solution_measure",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    ax.set_xlabel("s0")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("enz: two-cell enzyme model")
+    plt.show()
 
 
 if __name__ == "__main__":
