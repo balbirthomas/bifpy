@@ -1,8 +1,8 @@
-"""Continuing the periodic orbits bifurcating from a three-species
-food chain's own Hopf bifurcation, stopping the run once a combined
-norm - computed inside pvls via Auto-07p's own real GETP function,
-not approximated - crosses a bound, with bifpy's Auto Python API
-(bifpy.auto).
+"""Continuing the periodic orbits bifurcating from each of a
+three-species food chain's own four Hopf bifurcations in turn, stopping
+each run once a combined norm - computed inside pvls via Auto-07p's own
+real GETP function, not approximated - crosses a bound, with bifpy's
+Auto Python API (bifpy.auto).
 
 This is a direct port of Auto-07p's own "pp3" demo (see
 examples/auto/README.md for the full demo correspondence table) - same
@@ -31,19 +31,39 @@ a combined L2-norm across all three state variables, computed over the
 real, weighted-quadrature norm function - reproduced below almost
 verbatim as extras.getp('NRM', 1)/2/3. c.pp3's own UZSTOP bounds this
 same PAR(9) at 1.20, stopping the continuation once the orbit's own
-combined amplitude gets that large (not reached by the branch
-followed below, whose own UZSTOP=0.30 bound on PAR(1) is what actually
-stops it first - see the module's own run 2 below).
+combined amplitude gets that large - not reached by any of the four
+branches followed below, whose own shared UZSTOP=0.30 bound on PAR(1)
+is what actually stops each of them first.
 
-Only two of the real pp3.auto script's three runs are ported here: the
-initial equilibrium continuation (needed to find the Hopf bifurcation
-to branch-switch from) and the periodic-orbit continuation that
-actually exercises PVLS/GETP. The real demo's own third run (continuing
-the same Hopf bifurcation as a two-parameter locus) does not use PVLS
-at all and is, model-equations-wise, identical in structure to
-predator_prey_chain_hopf_continuation.py's own already-ported run 3 -
-porting it again here would add no further verification of anything
-new.
+Run 1 continues the equilibrium in p1, and, exactly like
+fish_harvest_hopf_continuation.py's own pp2 demo, Auto-07p's own
+automatic branch-switching (settings["mxbf"]) follows every branch
+point it finds onto a whole new branch in both directions - three
+branches in total, carrying four Hopf bifurcations between them (two on
+each of the two non-trivial branches). Run 2 then branch-switches from
+each of those four Hopf points in turn (matching the real demo's own
+"for solution in pp3('HB')" loop) onto its own bifurcating
+periodic-orbit family, all four continued with identical settings.
+
+Only two of the real pp3.auto script's three top-level runs are ported
+here: the initial equilibrium continuation (Run 1 above) and the
+periodic-orbit continuation loop that actually exercises PVLS/GETP (Run
+2 above, covering every Hopf point Run 1 finds). The real demo's own
+third run (continuing one specific Hopf bifurcation as a two-parameter
+locus) does not use PVLS at all and is, model-equations-wise, identical
+in structure to predator_prey_chain_hopf_continuation.py's own
+already-ported run 3 - porting it again here would add no further
+verification of anything new.
+
+Ends by plotting Run 1 and all four of Run 2's own periodic-orbit
+families together with bifpy.diagrams.bifurcation_diagram, matching the
+real demo's own default PLAUT04 view (its own plaut04.rc: "Graph Type
+= 1", "3D = No", "X/Y Axis Bifurcation = 0, 2" - PLAUT04's own raw
+column 2 is U(1)/"max u1", not the L2-norm every other example in this
+directory defaults to), colored by stability ("Coloring Method
+Bifurcation = -6"). Its own final save(pp3,'pp3') combines every one of
+these five branches into one file, matching this plot's own single
+shared set of axes rather than several separate panels.
 
 Run this example with:
 
@@ -53,7 +73,13 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL"
 
@@ -140,35 +166,54 @@ def main():
             print(f"  {point.point_type.name:<22} label={point.label:<3} p1={point.parameters[0]:10.6f}  "
                   f"u1={point.state[0]:9.6f}  u2={point.state[1]:9.6f}  u3={point.state[2]:9.6f}")
 
-    hopf_1 = next(point for point in all_points if point.label == 5)
-    print(f"\n  -> HB1 (the first Hopf bifurcation found), at p1 = {hopf_1.parameters[0]:.6f}\n")
+    hopf_points = [point for point in all_points if point.point_type == auto.PointType.HOPF_BIFURCATION]
+    print(f"\n  -> found {len(hopf_points)} Hopf bifurcations: "
+          f"{', '.join(f'HB{n} (label {p.label}, p1={p.parameters[0]:.6f})' for n, p in enumerate(hopf_points, start=1))}\n")
 
-    # --- Run 2: branch-switch onto the bifurcating periodic orbits,
-    # stopping via a pvls-computed bound on the combined norm --------
-    print("Run 2: branch-switching onto the periodic orbits bifurcating from HB1...")
+    # --- Run 2: branch-switch onto each Hopf point's own bifurcating
+    # periodic orbits in turn, stopping via a pvls-computed bound on
+    # the combined norm - matching the real demo's own
+    # "for solution in pp3('HB')" loop exactly (see this module's own
+    # docstring: only run 3, structurally identical to ppp's own
+    # already-ported one, is skipped) ---------------------------------
     periodic_orbit_settings = dict(equilibrium_settings)
     periodic_orbit_settings["ips"] = auto.IPS_PERIODIC_ORBIT
     periodic_orbit_settings["ilp"] = 0
     periodic_orbit_settings["nmx"] = 50
     periodic_orbit_settings["ds"] = 0.1
     periodic_orbit_settings["dsmax"] = 0.02
-    orbits = auto.restart(
-        food_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
-        restart_point=hopf_1, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
-        pvls=combined_norm_pvls, thl=THL,
-        uzr={1: [0.15, 0.20, 0.25, 0.35, 0.40]},
-        uzstop={1: [1.0, 0.0, 0.30], 9: 1.20},
+    orbit_results = []
+    for n, hopf_point in enumerate(hopf_points, start=1):
+        print(f"Run 2, from HB{n}: branch-switching onto its own bifurcating periodic orbits...")
+        orbits = auto.restart(
+            food_chain, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
+            restart_point=hopf_point, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
+            pvls=combined_norm_pvls, thl=THL,
+            uzr={1: [0.15, 0.20, 0.25, 0.35, 0.40]},
+            uzstop={1: [1.0, 0.0, 0.30], 9: 1.20},
+        )
+        orbit_results.append(orbits)
+        branch = orbits.branches[0]
+        print(f"Computed {len(branch.points)} points; labeled points:\n")
+        print(f"{'p1':>10}  {'PAR(9)':>10}  {'max u1':>10}  {'max u2':>10}  {'period':>10}  {'type':<20}")
+        for point in branch.labeled_points:
+            p1 = point.parameters[0]
+            combined_norm = point.all_parameters[8]  # PAR(9), 0-based
+            max_u1, max_u2, _max_u3 = point.state
+            period = point.parameters[1]
+            print(f"{p1:10.6f}  {combined_norm:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  "
+                  f"{period:10.6f}  {point.point_type.name:<20}")
+        print()
+
+    branches = list(result.branches) + [orbits.branches[0] for orbits in orbit_results]
+    ax = diagrams.bifurcation_diagram(
+        branches, x=0, y="U(1)",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
     )
-    branch = orbits.branches[0]
-    print(f"Computed {len(branch.points)} points; labeled points:\n")
-    print(f"{'p1':>10}  {'PAR(9)':>10}  {'max u1':>10}  {'max u2':>10}  {'period':>10}  {'type':<20}")
-    for point in branch.labeled_points:
-        p1 = point.parameters[0]
-        combined_norm = point.all_parameters[8]  # PAR(9), 0-based
-        max_u1, max_u2, _max_u3 = point.state
-        period = point.parameters[1]
-        print(f"{p1:10.6f}  {combined_norm:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  "
-              f"{period:10.6f}  {point.point_type.name:<20}")
+    ax.set_xlabel("p1")
+    ax.set_ylabel("u1")
+    ax.set_title("pp3: three-species food chain, PVLS-bounded periodic orbits")
+    plt.show()
 
 
 if __name__ == "__main__":
