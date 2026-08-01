@@ -56,15 +56,35 @@ call in this example still uses ndim=2 and icu=["p1"], never a larger
 state - the branch switch itself, not any explicit dimension change,
 is what moves onto the next period-doubled family.
 
+Ends by plotting Runs 1, 3 and 4 together with bifpy.diagrams.bifurcation_diagram:
+p1 against the L2-norm solution measure, colored by stability
+(coloring="stability" - STABLE_COLOR/UNSTABLE_COLOR below approximate
+PLAUT04's own blue/red). dd2 ships no plaut04.rc of its own - this
+matches abc's own (a plain 2D bifurcation diagram, its first icu entry
+against the L2-norm, stability-colored), the same default this
+directory already uses whenever a real demo has no view of its own to
+match; it also matches the real demo's own dd2.auto exactly in which
+runs share a single saved file (Run 1 saved as "dd2", Runs 3 and 4
+each appended to it - matching this plot's own three overlaid calls),
+leaving Run 2's own period-doubling locus (saved separately, as "pd",
+since it is a curve in two parameters rather than a branch in one) out
+of this particular plot, exactly as the real demo's own file layout
+does.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/two_dimensional_map_period_doubling_cascade.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 UZSTOP = {"p1": [0.0, 5.0]}  # Auto-07p's own c.dd2 UZSTOP bound on p1, reused for every run
 
@@ -256,6 +276,20 @@ def main():
     )
     print("  This branch's own final point is one point of the genuine period-4 cycle:")
     print_cycle(user_specified.state, user_specified.all_parameters, iterations=4)
+
+    ax = diagrams.bifurcation_diagram(
+        run_1, x="p1", y="solution_measure",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    for run in (period_2, period_4):
+        diagrams.bifurcation_diagram(
+            run, x="p1", y="solution_measure", ax=ax,
+            coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR], legend=False,
+        )
+    ax.set_xlabel("p1")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("dd2: two-dimensional map period-doubling cascade")
+    plt.show()
 
 
 if __name__ == "__main__":
