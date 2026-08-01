@@ -214,7 +214,7 @@ def main():
     crossing_axes.set_title("Run 1: crossing the branch point")
 
     for locus in locus_results:
-        diagrams.bifurcation_diagram(locus, x=0, y=1, ax=locus_axes, coloring=None, color_list=["tab:blue"])
+        diagrams.bifurcation_diagram(locus, x=0, y=1, ax=locus_axes, coloring=None, color_list=["#0072B2"])
     locus_axes.set_xlabel("p1")
     locus_axes.set_ylabel("p2")
     locus_axes.set_aspect("equal")
