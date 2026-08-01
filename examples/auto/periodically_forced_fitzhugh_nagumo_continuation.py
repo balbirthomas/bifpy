@@ -61,6 +61,17 @@ restarting from a special one does, since bifpy.auto's own
 restart reads its starting data from restart_point
 directly either way).
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram:
+each run's own first icu entry against the L2-norm solution measure,
+colored by stability. frc ships no plaut04.rc of its own - this
+matches abc's own (a plain 2D bifurcation diagram, its first icu entry
+against the L2-norm, stability-colored), the same default this
+directory already uses whenever a real demo has no view of its own to
+match. frc.auto saves each of its own two runs to its own separate
+file (r1's own icu[0] is r, r2's is beta) - the same reason
+forced_fitzhugh_nagumo_coupling_continuation.py's own two-panel layout
+exists.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -69,9 +80,14 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 ISW_ORDINARY_CONTINUATION = 1  # Auto-07p's own "normal value" of ISW - see this module's own docstring
 
@@ -138,7 +154,7 @@ def main():
         ntst=20, ncol=4, iad=3,    # mesh discretization settings
         ilp=1,                     # detect folds (this run has none, but it is harmless to ask)
         isp=2,                     # detect every kind of special point Auto-07p knows about
-        mxbf=10,                   # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one
+        mxbf=5,                    # max branch points to auto-trace from a branch point; positive traces mxbf in both directions, negative traces abs(mxbf) in one - matches the real demo's own c.frc exactly
         iads=1,                    # let Auto-07p adapt its step size automatically
         itmx=8, itnw=7, nwtn=3,    # Auto-07p's own Newton-iteration tuning constants
         jac=0,                     # let Auto-07p compute the equations' Jacobian itself
@@ -148,7 +164,7 @@ def main():
         a0=-1e300, a1=1e300,       # no bound on the solution measure
         epsl=1e-7, epsu=1e-7, epss=1e-4,  # convergence tolerances
         iid=2,                     # write regular diagnostic output to fort.9
-        iplt=0,                    # report the L2-norm as the solution measure (Auto-07p's own default)
+        iplt=2 * 4 + 1,            # report the L2-norm of v (state component 1) alone, not the whole state - matches the real demo's own c.frc (IPLT=9); Auto-07p's own manual names this exact demo as the IPLT=2*NDIM+i example
     )
 
     print("Run 1: homotopy in r (beta fixed at 100) from the known r=0 solution to r=0.2...")
@@ -180,6 +196,26 @@ def main():
         beta, period = point.parameters
         max_v, max_w, max_x, max_y = point.state
         print(f"{beta:10.6f}  {max_v:10.6f}  {max_w:10.6f}  {max_x:10.6f}  {max_y:10.6f}  {period:10.6f}")
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(
+        result, x=0, y="solution_measure", ax=left_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    left_axes.set_xlabel("r")
+    left_axes.set_ylabel("L2-norm (solution measure)")
+    left_axes.set_title("Run 1: homotopy in r")
+
+    diagrams.bifurcation_diagram(
+        result_2, x=0, y="solution_measure", ax=right_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    right_axes.set_xlabel("beta")
+    right_axes.set_ylabel("L2-norm (solution measure)")
+    right_axes.set_title("Run 2: varying beta")
+
+    fig.suptitle("frc: periodically forced FitzHugh-Nagumo")
+    plt.show()
 
 
 if __name__ == "__main__":
