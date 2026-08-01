@@ -41,6 +41,21 @@ constants file's own (overridden, and so misleading) literal value.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running pd1.auto unmodified, digit for digit.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram:
+each run's own free parameter (time, then the reaction rate) against
+the solution measure (IPLT=0 in both c.pd1.1/c.pd1.2 - the standard
+L2-norm). pd1 ships no plaut04.rc of its own - this matches fsh's own
+axis choice (each run's own first icu entry against the solution
+measure, drawn as two separate panels since the real demo's own
+pd1.auto saves each of its own two runs to its own separate file, '1'
+and '2'); time and the reaction rate are two genuinely different
+parameter spaces, so overlaying both runs on one shared axis (the way
+this directory otherwise defaults to whenever a real demo has no view
+of its own to match) would not be meaningful here. Uses coloring="type"
+rather than stability - neither IPS_PARABOLIC_TIME_EVOLUTION nor
+IPS_PARABOLIC_STATIONARY_STATE has an evaluated stability, matching
+bratu_equation_fold_continuation.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -49,7 +64,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def fisher_reaction(state, parameters):
@@ -147,6 +164,18 @@ def main():
         isw=1, bcnd=boundary_conditions,
     )
     print_points(result_2.branches[0].points, [("reaction_rate", 0)])
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(result_1, x=0, y="solution_measure", ax=left_axes)
+    left_axes.set_xlabel("time")
+    left_axes.set_title("Run 1: marching towards the stationary front")
+
+    diagrams.bifurcation_diagram(result_2, x=0, y="solution_measure", ax=right_axes)
+    right_axes.set_xlabel("reaction rate")
+    right_axes.set_title("Run 2: continuing the stationary state")
+
+    fig.suptitle("pd1: Fisher's equation")
+    plt.show()
 
 
 if __name__ == "__main__":
