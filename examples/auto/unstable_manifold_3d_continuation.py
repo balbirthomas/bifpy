@@ -85,6 +85,51 @@ documented for other near-degenerate points elsewhere in this
 directory (e.g. `chemical_reaction_chain_limit_cycle_locus_continuation.py`'s
 own docstring).
 
+Ends by plotting both of Run 3's own directions together with
+bifpy.views.Viewer.solution_view - not bifpy.diagrams, unlike every
+other demo in this directory: a genuinely 3D manifold this dense (over
+400 overlaid orbits combined) rotates far more slowly under
+matplotlib's own software-rendered Axes3D than it does under
+bifpy.views's own PyVista-backed, GPU-accelerated Viewer, which is
+built for exactly this "many overlaid 3D curves, rotated interactively"
+case - see that module's own docstring. Matches the real demo's own
+default PLAUT04 view otherwise (its own plaut04.rc: "Graph Type = 0" -
+a solution diagram - "3D = Yes", "Graph Style = 0" - lines, not tubes
+or a stitched surface - "X/Y/Z Axis Solution = 1, 2, 3" - x, y and z in
+phase space, "Coloring Method = -2" - by label, "Labels = -3" - every
+labeled solution shown): with npr=1, both parts save every single
+computed point as its own labeled orbit, directly showing the
+2-dimensional unstable manifold's own genuine surface shape in 3D
+phase space - the same idea unstable_manifold_growth_continuation.py's
+own um2 demo already establishes in 2D (still with bifpy.diagrams
+there - a single ~70-orbit 2D manifold rotates/pans fine under
+matplotlib; this one, over 5 times as many orbits and genuinely 3D,
+does not).
+
+The real demo's own script merges and relabels both parts into one
+continuous label sequence before saving them together
+(`save(relabel(merge(part1+part2)),'3')`); this plot instead overlays
+them as two separate solution_view calls on shared axes, each given its
+own slice of one shared, continuously-sampled rainbow color_list (see
+_label_gradient_colors below) sized to both parts' own combined label
+count together - so the gradient itself still runs smoothly from part1's
+own first orbit through part2's own last one, exactly matching what a
+genuine merge would produce, even though the two parts are never
+actually concatenated into one Python object. PLAUT04's own "LABL"
+coloring is this same kind of smooth, continuous hue-by-label gradient,
+not bifpy.views's own coloring="label" default (a small, discrete,
+repeating color_list, cycled - see bifpy.views._style.assign_category_colors) -
+passing a color_list this size (one distinct color per label, no
+repeats) is what turns that same discrete-cycling mechanism into a
+smooth-looking gradient here, with no bifpy source changes needed.
+legend=False, the same reason um2's own docstring already gives for
+this many labeled orbits (also: a rainbow-gradient legend with one
+entry per label would not be a legend a reader could use anyway).
+
+Needs bifpy's own "views" extra (PyVista) installed - the first example
+in this directory to require it, since every other one only ever needs
+bifpy.diagrams (matplotlib, already a core bifpy dependency regardless).
+
 Run this example with:
 
     source .venv/bin/activate
@@ -93,10 +138,29 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib
+import matplotlib.colors
+
+from bifpy import auto, views
 
 PARNAMES = {1: "theta", 2: "eps", 3: "r0", 4: "r1", auto.PERIOD_INDEX: "Period"}
 UNAMES = {1: "x", 2: "y", 3: "z"}
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - approximates PLAUT04's own smooth "color by label"
+    gradient (its own "Coloring Method = -2", LABL) using bifpy's own
+    existing discrete-color_list-cycling mechanism (see this module's
+    own docstring): giving it as many distinct colors as there are
+    labels, in label order, means each label gets its own point along
+    the gradient rather than repeating a small palette.
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
 
 
 def unstable_manifold_3d_orbit(state, parameters):
@@ -227,6 +291,24 @@ def main():
         parnames=PARNAMES, unames=UNAMES,
     )
     print_points(part2.branches[0].points, ["theta", "Period"])
+
+    label_count_1 = len(part1.branches[0].labeled_points)
+    label_count_2 = len(part2.branches[0].labeled_points)
+    gradient = _label_gradient_colors(label_count_1 + label_count_2)
+
+    viewer = views.Viewer()
+    viewer.solution_view(
+        part1.branches[0], x=0, y=1, z=2, labels=True,
+        coloring="label", color_list=gradient[:label_count_1], legend=False,
+        xlabel="x", ylabel="y", zlabel="z", glyph_scale=0.02,
+    )
+    viewer.solution_view(
+        part2.branches[0], x=0, y=1, z=2, labels=True,
+        coloring="label", color_list=gradient[label_count_1:], legend=False,
+        glyph_scale=0.02,
+    )
+    viewer.plotter.add_text("um3: unstable manifold growth (3D)")
+    viewer.show()
 
 
 if __name__ == "__main__":
