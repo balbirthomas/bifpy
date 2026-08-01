@@ -63,15 +63,38 @@ the model must do it manually - but only there.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running ph1.auto unmodified, digit for digit.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram.
+The left panel matches the real demo's own default PLAUT04 view for
+its own combined "sa" output (Runs 1+2 - its own plaut04.rc: "Graph
+Type = 1", "3D = No", "X/Y Axis Bifurcation = 0, 2" - PLAUT04's own raw
+column 2 is U(1) - the substrate concentration s, the first state
+component - not the L2-norm every other example in this directory
+defaults to; that same plaut04.rc's own "Coloring Method = -6" is
+ordinary stability coloring, so coloring="stability" is used here,
+matching STABLE_COLOR/UNSTABLE_COLOR). The right panel shows Run 3
+instead (saved to its own separate 'ph1' file in the real demo, not
+part of "sa", so no view of "sa"'s own plaut04.rc applies to it): PAR(9)
+(the phase parameter Run 3 actually continues in) against that same
+U(1), tracing the already-known periodic orbit's own shape in s as the
+phase sweeps once around it - IPS_GENERAL_BVP has no evaluated
+stability, so this panel uses coloring="type" instead, the same
+reasoning bratu_equation_fold_continuation.py's own docstring already
+gives.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/enzyme_periodic_orbit_phase_shift_continuation.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 ISW_ORDINARY_CONTINUATION = 1  # see periodically_forced_fitzhugh_nagumo_continuation.py's own docstring for the full ISW convention - the same numeric value as auto.ISW_HOPF_TO_PERIODIC_ORBIT, but not that case here (settings["ips"] does not change across this restart)
 
@@ -217,6 +240,24 @@ def main():
         uzstop={9: 30.0},
     )
     print_points(result_3.branches[0].points, [("period", 0), ("phase", 1)])
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    sa_branches = [result_1.branches[0]] + [result.branches[0] for result in periodic_results]
+    diagrams.bifurcation_diagram(
+        sa_branches, x=0, y="U(1)", ax=left_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    left_axes.set_xlabel("rh")
+    left_axes.set_ylabel("s")
+    left_axes.set_title("Runs 1+2: stationary states and their own periodic-orbit families")
+
+    diagrams.bifurcation_diagram(result_3, x=1, y="U(1)", ax=right_axes)
+    right_axes.set_xlabel("phase (PAR(9))")
+    right_axes.set_ylabel("s")
+    right_axes.set_title("Run 3: re-parametrizing the orbit's own starting phase")
+
+    fig.suptitle("ph1: enzyme model, periodic-orbit phase shift")
+    plt.show()
 
 
 if __name__ == "__main__":
