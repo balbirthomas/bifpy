@@ -134,13 +134,31 @@ directory's first use of it) is, like `ITWIST`/`ISTART`, already a
 plain pass-through settings entry - no bifpy code change was needed to
 exercise it correctly end-to-end for the first time.
 
+Ends by plotting Runs 4 and 7 together with bifpy.diagrams.bifurcation_diagram:
+a against c (icu_4's and icu_7's own shared first two entries). fnb
+ships no plaut04.rc of its own, and the real demo's own fnb.auto script
+never calls plot() either - there is no reference view of any kind to
+match here, the same situation
+fitzhugh_nagumo_inclination_flip_continuation.py's own docstring
+already covers. Run 4's own branch is the one that finds the
+Shil'nikov saddle-focus in the first place (its own UZ5 - see this
+module's own docstring above); Run 7's own branch is the genuine
+2-homoclinic orbit found by branch-switching there, continued as an
+ordinary homoclinic orbit in the same two parameters - the two share
+one axis pair naturally, showing how the 2-homoclinic branch relates
+to the original 1-homoclinic one in (a, c) space. Uses coloring="type"
+rather than stability - IPS_HOMCONT has no evaluated stability,
+matching homoclinic_bifurcation_electronic_circuit.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/fitzhugh_nagumo_shilnikov_branch_switching_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def fitzhugh_nagumo_traveling_wave(state, parameters):
@@ -364,6 +382,13 @@ def main():
         uzr={2: [0.0, -0.01, 0.02, 0.05, 0.1, 0.2]},
     )
     print_points(result_7.branches[0].points, [("a", 1), ("c", 0)])
+
+    ax = diagrams.bifurcation_diagram(result_4, x=0, y=1)
+    diagrams.bifurcation_diagram(result_7, x=0, y=1, ax=ax, legend=False)
+    ax.set_xlabel("a")
+    ax.set_ylabel("c")
+    ax.set_title("fnb: FitzHugh-Nagumo Shil'nikov branch switching")
+    plt.show()
 
 
 if __name__ == "__main__":
