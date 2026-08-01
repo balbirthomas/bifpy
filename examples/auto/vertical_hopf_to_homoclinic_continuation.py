@@ -30,6 +30,15 @@ homoclinic geometry.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running vhb.auto unmodified.
 
+Ends by plotting both runs together with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view (its own plaut04.rc:
+"Graph Type = 1", "3D = No", "X/Y Axis Bifurcation = 0, 2" - PLAUT04's
+own raw column 2 is U(1)/"max u1", not the L2-norm
+hopf_to_homoclinic_orbit_continuation.py's own phs demo defaults to,
+having no plaut04.rc of its own), colored by stability ("Coloring
+Method = -6"). Its own final save(r1+r2,'vhb') combines both runs into
+one file, matching this plot's own single shared set of axes.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -38,7 +47,13 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once the period is a free parameter
 
@@ -134,6 +149,16 @@ def main():
         "hopf_to_homoclinic_orbit_continuation.py, since both models "
         "share the same second equation."
     )
+
+    branches = list(result.branches) + list(orbits.branches)
+    ax = diagrams.bifurcation_diagram(
+        branches, x=0, y="U(1)",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    ax.set_xlabel("p")
+    ax.set_ylabel("max u1")
+    ax.set_title("vhb: vertical Hopf bifurcation to a homoclinic orbit")
+    plt.show()
 
 
 if __name__ == "__main__":
