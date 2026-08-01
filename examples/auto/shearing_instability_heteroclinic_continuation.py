@@ -46,6 +46,19 @@ branch in the opposite direction.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running she.auto unmodified.
 
+Ends by plotting two fixed-color curves with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own two separately-saved files (r1 alone to
+'1'; r2+r3 combined to '2'): sigma against mu (icu throughout, shared
+by every run), Run 1 (IEQUIB=-2, both equilibria solved for) in one
+color and Runs 2+3 (IEQUIB=-1, both equilibria fixed at their own
+closed form) in another - directly showing the same heteroclinic
+branch traced two different ways, this module's own docstring's "real
+demo's own explicit point of comparison between the two IEQUIB
+conventions". The same "one fixed color per curve, not coloring="type""
+idiom koper_van_der_pol_saddle_node_homoclinic_continuation.py's own
+docstring already establishes for a HomCont demo with no plaut04.rc of
+its own to match, exactly she's own situation too.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -55,7 +68,18 @@ Run this example with:
 import math
 import pathlib
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# One fixed, deliberate color per curve (not matplotlib's own default
+# cycle) - the Okabe-Ito colorblind-safe palette, matching
+# koper_van_der_pol_saddle_node_homoclinic_continuation.py's own
+# CURVE_COLORS.
+CURVE_COLORS = {
+    "solved_equilibria": "#0072B2",
+    "fixed_equilibria": "#D55E00",
+}
 
 SHE_DAT_PATH = pathlib.Path(__file__).parent / "data" / "she.dat"
 
@@ -215,6 +239,26 @@ def main():
         isw=1, jac=make_jac(icu), pvls=fixed_equilibria,
     )
     print_points(result_3.branches[0].points)
+
+    fig, ax = plt.subplots(figsize=(9, 7))
+    for name, results_for_curve in [
+        ("solved_equilibria", (result_1,)),
+        ("fixed_equilibria", (result_2, result_3)),
+    ]:
+        branches = [branch for result in results_for_curve for branch in result.branches]
+        diagrams.bifurcation_diagram(
+            branches, x=0, y=1, ax=ax,
+            coloring=None, color_list=[CURVE_COLORS[name]], legend=False,
+        )
+    ax.set_xlabel("sigma")
+    ax.set_ylabel("mu")
+    ax.set_title("she: shearing instability heteroclinic orbit")
+    handles = [
+        plt.Line2D([], [], color=color, label=name.replace("_", " ").title())
+        for name, color in CURVE_COLORS.items()
+    ]
+    ax.legend(handles=handles)
+    plt.show()
 
 
 if __name__ == "__main__":
