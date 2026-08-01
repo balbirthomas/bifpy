@@ -44,13 +44,27 @@ point's own locus in both directions from that seed.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running sspg.auto unmodified.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram,
+the same layout branch_point_locus_continuation.py's own apbp demo
+already establishes: the left panel shows Run 1's own crossing (m
+against the solution measure) together with the standalone branch
+switch's own five steps onto the nontrivial family, both colored by
+type; the right panel shows Run 2's own locus (both directions) in
+(m, s). sspg ships no plaut04.rc of its own, and its own real Auto-07p
+workflow never merges these runs into one file either (sspg.auto's own
+five separate sv(...) calls, inspected individually) - so there is no
+single official view to match here, the same situation apbp's own
+docstring already covers.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/plant_growth_branch_point_locus_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def plant_growth_model(state, parameters):
@@ -197,6 +211,23 @@ def main():
         bcnd_jac=make_bcnd_jac(icu_2),
     )
     print_points(backward_2.branches[0].points, [("m", 0), ("s", 1)])
+
+    fig, (crossing_axes, locus_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(result_1, x=0, y="solution_measure", ax=crossing_axes, coloring="type")
+    diagrams.bifurcation_diagram(
+        result_1sw, x=0, y="solution_measure", ax=crossing_axes, coloring="type", legend=False,
+    )
+    crossing_axes.set_xlabel("m")
+    crossing_axes.set_title("Run 1: trivial solution and its own branch switch")
+
+    locus = list(forward_2.branches) + list(backward_2.branches)
+    diagrams.bifurcation_diagram(locus, x=0, y=1, ax=locus_axes, coloring=None, color_list=["#0072B2"])
+    locus_axes.set_xlabel("m")
+    locus_axes.set_ylabel("s")
+    locus_axes.set_title("Run 2: the branch point's own locus")
+
+    fig.suptitle("sspg: size-structured plant-growth model")
+    plt.show()
 
 
 if __name__ == "__main__":
