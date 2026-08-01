@@ -74,13 +74,39 @@ solution.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running wav.auto unmodified, digit for digit.
 
+Ends by plotting three panels with bifpy.diagrams.bifurcation_diagram.
+The left panel matches the real demo's own default PLAUT04 view for
+its own combined 'wav' file (Runs 2+3 - its own plaut04.rc: "Graph
+Type = 1", "3D = No", "X/Y Axis Bifurcation = 0, 1" - PLAUT04's own raw
+column 1 is the solution measure, the standard L2-norm, the same
+default abc's own docstring already establishes for a demo with no
+view of its own to match - here confirmed directly by a real
+plaut04.rc instead), colored by stability ("Coloring Method = -6" -
+both IPS_PARABOLIC_WAVES and IPS_PARABOLIC_WAVE_TRAIN are
+stability-aware, unlike the parabolic time-evolution/stationary-state
+problem types parabolic_fisher_equation_time_evolution.py's own
+docstring already covers). The middle panel shows Run 4 ('rng', waves
+on a ring), saved to its own separate file with no view of its own to
+match - the same abc-style fallback, p3 against the solution measure,
+still colored by stability (IPS_PARABOLIC_WAVE_TRAIN throughout, same
+as Run 3's own panel). The right panel shows Run 5 ('tim', time
+evolution) - time against the solution measure, not stability-colored:
+IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC is not in
+bifpy.auto._parsing._STABILITY_AWARE_IPS_VALUES at all.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/parabolic_wave_glycolytic_oscillator_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def glycolytic_oscillator(state, parameters):
@@ -224,6 +250,29 @@ def main():
         source_ips=auto.IPS_PARABOLIC_WAVE_TRAIN, stpnt=starting_point, thl=thl,
     )
     print_points(result_5.branches[0].points, [("time", 0)])
+
+    fig, (wav_axes, rng_axes, tim_axes) = plt.subplots(1, 3, figsize=(18, 7))
+    branches_wav = list(result_2.branches) + list(result_3.branches)
+    diagrams.bifurcation_diagram(
+        branches_wav, x=0, y="solution_measure", ax=wav_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    wav_axes.set_xlabel("p3")
+    wav_axes.set_title("Runs 2+3: PDE equilibrium and wave-train family")
+
+    diagrams.bifurcation_diagram(
+        result_4, x=0, y="solution_measure", ax=rng_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    rng_axes.set_xlabel("p3")
+    rng_axes.set_title("Run 4: waves on a ring")
+
+    diagrams.bifurcation_diagram(result_5, x=0, y="solution_measure", ax=tim_axes)
+    tim_axes.set_xlabel("time")
+    tim_axes.set_title("Run 5: time evolution")
+
+    fig.suptitle("wav: glycolytic-oscillator parabolic wave train")
+    plt.show()
 
 
 if __name__ == "__main__":
