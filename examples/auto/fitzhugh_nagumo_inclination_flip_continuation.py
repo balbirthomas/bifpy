@@ -153,13 +153,31 @@ already covered structurally by tests/test_homcont_ipsi_ifixed.py -
 this is simply the first time it is exercised inside a full, real,
 multi-run demo rather than in isolation.
 
+Ends by plotting the one genuine locus this demo successfully traces
+end to end (Runs 10 and 11 - the real Belyakov locus, IFIXED=[2])
+with bifpy.diagrams.bifurcation_diagram: a 3D bifurcation diagram of
+epsilon, c and a (icu_10's own order). fhh ships no plaut04.rc of its
+own, and the real demo's own fhn.auto script never calls plot() either
+- there is no reference view of any kind to match here, unlike every
+other demo in this directory. Runs 4-9's own more tentative results
+(a near-miss "inclination flip" that turns out to be the same
+Belyakov point instead, fold-detection differences, a test function
+passing through a pole rather than a clean zero - all documented
+above) are left out of the plot for the same reason they get so much
+discussion above: they are not the kind of clean, reproducible locus a
+static plot could honestly represent. Uses coloring="type" rather than
+stability - IPS_HOMCONT has no evaluated stability, matching
+homoclinic_bifurcation_electronic_circuit.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/fitzhugh_nagumo_inclination_flip_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def fitzhugh_nagumo_traveling_wave(state, parameters):
@@ -452,6 +470,14 @@ def main():
         icu=icu_10, jac=make_jac(icu_10), ipsi=[2, 9, 10], ifixed=[2],
     )
     print_points(result_11.branches[0].points, belyakov_locus_columns)
+
+    ax = diagrams.bifurcation_diagram(result_10, x=0, y=1, z=2)
+    diagrams.bifurcation_diagram(result_11, x=0, y=1, z=2, ax=ax, legend=False)
+    ax.set_xlabel("epsilon")
+    ax.set_ylabel("c")
+    ax.set_zlabel("a")
+    ax.set_title("fhh: FitzHugh-Nagumo Belyakov locus")
+    plt.show()
 
 
 if __name__ == "__main__":
