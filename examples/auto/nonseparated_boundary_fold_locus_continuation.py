@@ -62,6 +62,20 @@ is more sensitive to derivative accuracy than an ordinary continuation
 - this example is a direct, concrete demonstration of that sensitivity
 in practice, not merely a citation of it.
 
+Ends by plotting Run 1 and the fold locus (Run 3, not Run 2's own
+intermediate "generating starting data" restart - the real demo's own
+int.auto does not save that one to a file either) together with
+bifpy.diagrams.bifurcation_diagram: p1 against the L2-norm solution
+measure. int ships no plaut04.rc of its own - this matches abc's own
+axis choice (a plain 2D bifurcation diagram, first icu entry against
+the L2-norm), the same default this directory already uses whenever a
+real demo has no view of its own to match; both runs share p1 as their
+own icu[0], so - unlike cir's or ffn's own two-panel layouts - they
+overlay naturally on one shared axis here, the same abc/ab pattern.
+Uses coloring="type" rather than stability - IPS_GENERAL_BVP has no
+evaluated stability, matching bratu_equation_fold_continuation.py's
+own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -70,7 +84,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 THL = {2: 0.0}  # p2 is excluded from the pseudo-arclength weighting once it becomes free - see predator_prey_chain_hopf_continuation.py's own "A note on THL"
 
@@ -227,6 +243,13 @@ def main():
         p1, p2 = point.parameters
         max_u1, max_u2 = point.state
         print(f"{p1:10.6f}  {p2:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  ({point.point_type.name})")
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    diagrams.bifurcation_diagram(locus, x=0, y="solution_measure", ax=ax, legend=False)
+    ax.set_xlabel("p1")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("int: nonseparated boundary value problem fold locus")
+    plt.show()
 
 
 if __name__ == "__main__":
