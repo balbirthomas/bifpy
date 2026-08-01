@@ -50,6 +50,18 @@ exactly matching the real demo's own second run), is genuinely
 nonlinear - no closed form - so its own values below are a direct,
 digit-for-digit cross-check against the real installed Auto-07p.
 
+Ends by plotting both runs together with bifpy.diagrams.bifurcation_diagram:
+p1 against the L2-norm solution measure. ext ships no plaut04.rc of
+its own - this matches abc's own (a plain 2D bifurcation diagram, its
+first icu entry against the L2-norm), the same default this directory
+already uses whenever a real demo has no view of its own to match,
+except for its own coloring: bifurcation_diagram's own default
+coloring="type" is used instead of "stability", since IPS_GENERAL_BVP
+(this demo's own problem type, like nonlinear_ode_eigenvalue_branch_switching.py's
+own "bvp" and bratu_equation_fold_continuation.py's own "exp") is not
+one Auto-07p itself evaluates stability for - every point here is
+results.Stability.NOT_EVALUATED.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -58,7 +70,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def spurious_bvp(state, parameters):
@@ -150,6 +164,13 @@ def main():
         p1 = point.parameters[0]
         max_u1, max_u2 = point.state
         print(f"{p1:10.6f}  {max_u1:10.6f}  {max_u2:10.6f}  {point.point_type.name:<20}")
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    diagrams.bifurcation_diagram(switched, x=0, y="solution_measure", ax=ax, legend=False)
+    ax.set_xlabel("p1")
+    ax.set_ylabel("L2-norm (solution measure)")
+    ax.set_title("ext: spurious solutions to a BVP under a coarse mesh")
+    plt.show()
 
 
 if __name__ == "__main__":
