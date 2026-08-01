@@ -60,6 +60,19 @@ point, an ordinary end point.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running lin.auto unmodified.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram:
+p1 against the L2-norm solution measure. lin ships no plaut04.rc of
+its own - this matches abc's own axis choice (a plain 2D bifurcation
+diagram, first icu entry against the L2-norm), the same default this
+directory already uses whenever a real demo has no view of its own to
+match; lin.auto itself saves Runs 1+2 to one file ("lin") and Run 3 to
+a separate one ("2p") - the left panel overlays the former, the right
+panel is the latter, matching that same file grouping rather than
+combining all three into one panel just because every run happens to
+share p1 as its own icu[0]. Uses coloring="type" rather than
+stability - IPS_GENERAL_BVP has no evaluated stability, matching
+bratu_equation_fold_continuation.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -68,7 +81,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def linear_eigenvalue_problem(state, parameters):
@@ -176,6 +191,21 @@ def main():
         isw=1, bcnd=boundary_conditions, icnd=integral_constraint, uzstop=uzstop,
     )
     print_points(result_3.branches[0].points, [("p1", 0), ("p2", 1)])
+
+    fig, (lin_axes, twop_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(result_1, x=0, y="solution_measure", ax=lin_axes)
+    diagrams.bifurcation_diagram(result_2, x=0, y="solution_measure", ax=lin_axes, legend=False)
+    lin_axes.set_xlabel("p1")
+    lin_axes.set_ylabel("L2-norm (solution measure)")
+    lin_axes.set_title("Runs 1+2: eigenvalues and the first amplitude family")
+
+    diagrams.bifurcation_diagram(result_3, x=0, y="solution_measure", ax=twop_axes)
+    twop_axes.set_xlabel("p1")
+    twop_axes.set_ylabel("L2-norm (solution measure)")
+    twop_axes.set_title("Run 3: two-parameter curve of eigenvalues")
+
+    fig.suptitle("lin: linear ODE eigenvalue problem")
+    plt.show()
 
 
 if __name__ == "__main__":
