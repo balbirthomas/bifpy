@@ -47,6 +47,14 @@ boundary) is the negative of its value at the left boundary.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running pvl.auto unmodified.
 
+Ends by plotting the solution family with bifpy.diagrams.bifurcation_diagram:
+lambda (icu[0], PAR(1) - pvl's own c.pvl registers no parnames for it,
+unlike exp's own c.exp) against the solution measure - the same axis
+choice bratu_equation_fold_continuation.py's own docstring already
+establishes directly from exp's own real plaut04.rc, reused here since
+pvl ships no plaut04.rc of its own but continues the exact same
+model/equation.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -55,7 +63,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def bratu_equation(state, parameters):
@@ -140,6 +150,11 @@ def main():
         bcnd=boundary_conditions, pvls=record_diagnostics, uzr={1: 2.0, 2: 3.0, 4: 5.0},
     )
     print_points(result.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    ax.set_xlabel("lambda")
+    ax.set_title("pvl: Bratu's equation, PVLS diagnostics")
+    plt.show()
 
 
 if __name__ == "__main__":
