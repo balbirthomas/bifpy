@@ -46,6 +46,15 @@ bifurcating family of periodic orbits.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running pp2.auto unmodified.
 
+Ends by plotting both runs together with bifpy.diagrams.bifurcation_diagram,
+matching the real demo's own default PLAUT04 view (its own plaut04.rc:
+"Graph Type = 1", "3DBif = No", "X/Y Axis Bifurcation = 0, 2" - PLAUT04's
+own raw column 2 is U(1)/"fish", not the L2-norm every other example in
+this directory defaults to), colored by stability ("Coloring Method
+Bifurcation = -6"). Its own final append('pp2') combines both runs into
+one file, matching this plot's own single shared set of axes rather
+than two separate panels.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -54,7 +63,13 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 PARNAMES = {1: "quota", 9: "fish"}
 UNAMES = {1: "fish", 2: "sharks"}
@@ -163,6 +178,15 @@ def main():
             quota, period = point.parameters[0], point.parameters[1]
             max_fish, max_sharks = point.state
             print(f"  {quota:10.6f}  {max_fish:10.6f}  {max_sharks:10.6f}  {period:10.6f}  ({point.point_type.name})")
+
+    branches = list(result.branches) + list(orbits.branches)
+    ax = diagrams.bifurcation_diagram(
+        branches, x=0, y="fish",
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    ax.set_xlabel("quota")
+    ax.set_title("pp2: fish harvest predator-prey model")
+    plt.show()
 
 
 if __name__ == "__main__":
