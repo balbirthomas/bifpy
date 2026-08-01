@@ -57,6 +57,20 @@ crossings, each one repeatedly, from different directions - bifpy
 simply keeps automatically exploring further than the real demo's own
 smaller MXBF allows, not a different result.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram.
+The left panel matches the real demo's own ppp.auto, which saves Runs
+1+2 combined into one file ('ppp'): p1 against the solution measure,
+colored by stability. The right panel shows Run 3 instead (saved to
+its own separate 'hb' file): p1 against p4, the (p1, p4) plane the
+Hopf locus itself lives in, colored by type (bifurcation_diagram's own
+default) so the generalized Hopf points and the Hopf/branch-point
+crossings this module's own docstring discusses each get their own
+distinct marker directly on the (single, repeatedly-retraced) curve -
+unlike henon_map_bifurcation_continuation.py's own coloring=None
+loci, there is only the one curve here, so no separate fixed color per
+curve is needed to tell multiple loci apart. ppp ships no plaut04.rc
+of its own and its own ppp.auto never calls plot() either.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -65,7 +79,13 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+# PLAUT04's own default stable/unstable colors (see chemical_reaction_chain_hopf_continuation.py's own docstring)
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see this module's own docstring's "A note on THL"
 
@@ -195,6 +215,22 @@ def main():
     print("Points where the Hopf locus meets an ordinary equilibrium branch point:")
     for point in distinct(branch_points):
         print(f"  p1 = {point.parameters[0]:.6f}  p4 = {point.parameters[1]:.6f}")
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(
+        list(result.branches) + list(orbits.branches), x=0, y="solution_measure", ax=left_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    left_axes.set_xlabel("p1")
+    left_axes.set_title("Runs 1+2: equilibrium and its own periodic-orbit family")
+
+    diagrams.bifurcation_diagram(locus, x=0, y=1, ax=right_axes)
+    right_axes.set_xlabel("p1")
+    right_axes.set_ylabel("p4")
+    right_axes.set_title("Run 3: the Hopf bifurcation's own locus in (p1, p4)")
+
+    fig.suptitle("ppp: three-species food chain, Hopf to Bautin bifurcation")
+    plt.show()
 
 
 if __name__ == "__main__":
