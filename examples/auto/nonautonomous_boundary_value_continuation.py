@@ -34,6 +34,17 @@ bound - not a UZR/UZSTOP-triggered point, an ordinary end point.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running non.auto unmodified.
 
+Ends by plotting the branch with bifpy.diagrams.bifurcation_diagram: p
+against the solution measure (IPLT=0 in c.non - the standard L2-norm),
+showing the fold directly. non ships no plaut04.rc of its own and its
+own non.auto never calls plot() either - this matches abc's own axis
+choice (a plain 2D bifurcation diagram, first icu entry against the
+solution measure), the same default this directory already uses
+whenever a real demo has no view of its own to match. Uses
+coloring="type" rather than stability - IPS_GENERAL_BVP has no
+evaluated stability, matching bratu_equation_fold_continuation.py's own
+reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -42,7 +53,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def nonautonomous_problem(state, parameters):
@@ -115,6 +128,11 @@ def main():
         bcnd=boundary_conditions, uzr={1: [1.0, 3.0]},
     )
     print_points(result.branches[0].points)
+
+    ax = diagrams.bifurcation_diagram(result, x=0, y="solution_measure")
+    ax.set_xlabel("p")
+    ax.set_title("non: non-autonomous boundary value problem")
+    plt.show()
 
 
 if __name__ == "__main__":
