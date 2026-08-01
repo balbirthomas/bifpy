@@ -55,13 +55,31 @@ UZSTOP={1: 10.0} (also inherited unchanged) ends the run.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running nep.auto unmodified.
 
+Ends by plotting both branches together with bifpy.diagrams.bifurcation_diagram,
+on the same p1/p2 axes as the real demo's own default PLAUT04 view (its
+own plaut04.rc: "Graph Type = 1", "3D = No", "X/Y Axis Bifurcation =
+0, 5" - PLAUT04's own raw column 5 and bifpy's own icu-relative y=1
+both mean PAR(2), i.e. p2, here). That same plaut04.rc also asks for
+its own label-based coloring ("Coloring Method = -2"), which
+nonlinear_ode_eigenvalue_branch_switching.py's own docstring already
+explains PLAUT04's own bifurcation-diagram drawing code has no real
+case for (reading colors from an array it never wrote, different every
+time the same run is drawn again). This example uses coloring="branch"
+instead, the same fallback that docstring settles on: Auto-07p's own
+genuine branch numbering gives the trivial branch continued in Run 1
+branch number 1, and the bifurcating family from Run 2 branch number 2,
+so the two are drawn in two colors, distinguishing "trivial" from
+"bifurcating" the same way Auto-07p's own branch numbers already do.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/nonlinear_ode_eigenvalue_boundary_switching.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def nonlinear_eigenvalue_problem(state, parameters):
@@ -148,6 +166,13 @@ def main():
         isw=-1, bcnd=boundary_conditions, uzr=uzr, uzstop=uzstop,
     )
     print_points(result_2.branches[0].points, columns)
+
+    branches = list(result_1.branches) + list(result_2.branches)
+    ax = diagrams.bifurcation_diagram(branches, x=0, y=1, coloring="branch")
+    ax.set_xlabel("p1")
+    ax.set_ylabel("p2")
+    ax.set_title("nep: nonlinear ODE eigenvalue problem, boundary-condition branch switching")
+    plt.show()
 
 
 if __name__ == "__main__":
