@@ -53,6 +53,21 @@ sweeps around, not just a handful of samples.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running um2.auto unmodified.
 
+Ends by plotting Run 3's own every labeled orbit together with
+bifpy.diagrams.solution_diagram, matching the real demo's own default
+PLAUT04 view (its own plaut04.rc: "Graph Type = 0" - a solution
+diagram, not a bifurcation diagram - "3D = No", "X/Y Axis Solution =
+1, 2" - x against y in phase space, "Coloring Method = -2" - by label,
+"Labels = -3" - every labeled solution shown): with NPR=1, Run 3 saves
+every single computed point as its own labeled orbit, so overlaying
+them all - each one plain x-versus-y curve, coloring="label" - directly
+shows the unstable manifold's own overall fan shape as theta sweeps
+around the r0-circle, verified directly against a live real plaut04
+window (the same fan shape, same central gap where the circle itself
+sits). legend=False: with as many labeled orbits as this run computes,
+a legend entry per curve would be unreadable, the same reason PLAUT04's
+own "LABL" coloring mode has no legend of its own either.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -61,7 +76,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 PARNAMES = {1: "theta", 2: "eps", 3: "r0", 4: "r1", auto.PERIOD_INDEX: "Period"}
 UNAMES = {1: "x", 2: "y"}
@@ -177,6 +194,14 @@ def main():
         parnames=PARNAMES, unames=UNAMES,
     )
     print_points(result_3.branches[0].points, [("theta", 0), ("Period", 1)])
+
+    ax = diagrams.solution_diagram(
+        result_3.branches[0], x=0, y=1, labels=True, coloring="label", legend=False,
+    )
+    ax.set_xlabel("x")
+    ax.set_ylabel("y")
+    ax.set_title("um2: unstable manifold growth")
+    plt.show()
 
 
 if __name__ == "__main__":
