@@ -129,6 +129,7 @@ def bifurcation_diagram(
     coloring="type",
     color_list=None,
     point_markers=None,
+    point_colors=None,
     label_points=False,
     legend=True,
     xlabel=None,
@@ -190,8 +191,11 @@ def bifurcation_diagram(
         number get the same color), "curve" sequentially in the order
         branches were drawn (always distinct, even if two branches
         happen to share a branch_number), "type", which colors each
-        special point's own marker by its results.PointType instead,
-        leaving the curve itself a single neutral color, or
+        special point's own marker by its results.PointType instead
+        (see point_colors for the fixed color each type gets, and why
+        it is not drawn from color_list the way "branch"/"curve" are),
+        leaving the curve itself a single neutral color (see
+        bifpy.diagrams._style.NEUTRAL_CURVE_COLOR), or
         "stability", which colors each solid/dashed run directly by
         its own results.Stability (color_list[0] for stable runs,
         color_list[1] for unstable ones - Auto-07p's own PLAUT04
@@ -218,6 +222,16 @@ def bifurcation_diagram(
         defaults) - a type mapped to None draws no marker for that
         type at all. Unlisted types keep their own default.
     :type point_markers: collections.abc.Mapping[results.PointType, str | None] | None
+    :param point_colors: Overrides the default color used for one or
+        more results.PointType values under coloring="type" (see
+        bifpy.diagrams._style.DEFAULT_POINT_TYPE_COLORS for the
+        defaults - a fixed mapping, not color_list: the same point
+        type always gets the same color, in any figure, regardless of
+        what else is being plotted alongside it). Unlisted types keep
+        their own default. Has no effect under any other coloring
+        option. Ignored for a type not otherwise given a marker at all
+        (results.PointType.REGULAR by default - see point_markers).
+    :type point_colors: collections.abc.Mapping[results.PointType, str] | None
     :param label_points: Annotates a point with its own label number
         (results.SolutionPoint.label) next to its marker. True for
         every labeled point; a container of ints for only those
@@ -280,6 +294,9 @@ def bifurcation_diagram(
     markers = dict(_style.DEFAULT_POINT_TYPE_MARKERS)
     if point_markers:
         markers.update(point_markers)
+    point_type_colors = dict(_style.DEFAULT_POINT_TYPE_COLORS)
+    if point_colors:
+        point_type_colors.update(point_colors)
 
     if coloring == "branch":
         line_colors = _style.assign_category_colors(
@@ -289,13 +306,13 @@ def bifurcation_diagram(
         line_colors = _style.assign_category_colors(range(len(branches)), color_list)
 
     if coloring == "type":
-        special_types = (
+        special_types = dict.fromkeys(
             point.point_type
             for branch in branches
             for point in branch.points
             if markers.get(point.point_type) is not None
         )
-        marker_colors = _style.assign_category_colors(special_types, color_list)
+        marker_colors = {point_type: point_type_colors[point_type] for point_type in special_types}
     else:
         marker_colors = None
 
@@ -313,6 +330,8 @@ def bifurcation_diagram(
             line_color = line_colors[branch.branch_number]
         elif coloring == "curve":
             line_color = line_colors[index]
+        elif coloring == "type":
+            line_color = _style.NEUTRAL_CURVE_COLOR
         else:
             line_color = color_list[0]
 

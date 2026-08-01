@@ -58,6 +58,75 @@ using matplotlib's own built-in marker characters, with no custom
 marker paths required.
 """
 
+DEFAULT_POINT_TYPE_COLORS = {
+    results.PointType.REGULAR: None,
+    results.PointType.FOLD: "#E69F00",
+    results.PointType.BRANCH_POINT: "#56B4E9",
+    results.PointType.HOPF_BIFURCATION: "#009E73",
+    results.PointType.PERIOD_DOUBLING: "#F0E442",
+    results.PointType.TORUS: "#0072B2",
+    results.PointType.END_POINT: "#000000",
+    results.PointType.USER_SPECIFIED_VALUE: "#D55E00",
+    results.PointType.ABNORMAL_TERMINATION: "#CC79A7",
+    results.PointType.USER_SPECIFIED_OUTPUT: "#E69F00",
+    results.PointType.BOGDANOV_TAKENS: "#56B4E9",
+    results.PointType.CUSP: "#009E73",
+    results.PointType.ZERO_HOPF: "#F0E442",
+    results.PointType.GENERALIZED_HOPF: "#0072B2",
+    results.PointType.FOLD_FLIP: "#000000",
+    results.PointType.FOLD_TORUS: "#D55E00",
+    results.PointType.FLIP_TORUS: "#CC79A7",
+    results.PointType.TORUS_TORUS: "#E69F00",
+    results.PointType.RESONANCE_1_1: "#56B4E9",
+    results.PointType.RESONANCE_1_2: "#009E73",
+    results.PointType.RESONANCE_1_3: "#F0E442",
+    results.PointType.RESONANCE_1_4: "#0072B2",
+}
+"""bifpy's own default, *fixed* color for each kind of special point
+(see results.PointType), used by coloring="type" (on both diagram
+functions) whenever a caller does not override one via their own
+point_colors argument. REGULAR maps to None, matching
+DEFAULT_POINT_TYPE_MARKERS's own reasoning - an ordinary point has no
+marker to color in the first place.
+
+Deliberately a fixed mapping, not assign_category_colors's own "first
+seen, drawn from an endlessly repeated color_list" scheme every other
+coloring option uses: that scheme assigns colors by *draw order*, so
+the same point type gets a different color from one diagram to the
+next depending on which other types happen to appear alongside it and
+in what order - a real inconsistency (the same PointType.END_POINT
+marker rendering blue in one figure and orange in another) that
+coloring="type" existing specifically to make a point type visually
+identifiable would otherwise undermine. A fixed mapping instead gives
+every call to either diagram function, in any script, the same color
+for the same point type, independent of what else is on the plot.
+
+The eight colors used are the Okabe-Ito palette (Okabe & Ito, "Color
+Universal Design", 2008), chosen for the same reason
+chemical_reaction_chain_hopf_continuation.py's own STABLE_COLOR/
+UNSTABLE_COLOR are user-specified rather than matplotlib's own tab10
+defaults: visually distinct and colorblind-safe, not an arbitrary
+library default. There are more point types than palette colors, so
+the mapping above cycles through the eight, in a deliberately chosen
+order (not results.PointType's own declaration order) that keeps the
+point types most likely to appear together in the same diagram - FOLD,
+BRANCH_POINT, HOPF_BIFURCATION, PERIOD_DOUBLING, TORUS, END_POINT,
+USER_SPECIFIED_VALUE, ABNORMAL_TERMINATION - each on its own distinct
+color; only the rarer codimension-two point types (BOGDANOV_TAKENS
+onward) ever repeat a color, and even then remain distinguishable by
+their own distinct marker shape (see DEFAULT_POINT_TYPE_MARKERS).
+"""
+
+NEUTRAL_CURVE_COLOR = "#808080"
+"""The curve color coloring="type" draws with (on both diagram
+functions), leaving color_list entirely for the point-type markers
+that coloring option exists to distinguish - a curve colored from
+color_list too (color_list[0], as an earlier version of this module
+did) is not actually neutral, just whatever the first color in the
+active cycle happens to be, and could clash or be confused with one of
+the marker colors above. A fixed, plain gray is unambiguously neither.
+"""
+
 
 def resolve_color_list(color_list):
     """Returns color_list unchanged if the caller supplied one,

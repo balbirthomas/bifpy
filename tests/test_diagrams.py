@@ -20,6 +20,7 @@ import math
 import matplotlib
 matplotlib.use("Agg")
 
+import matplotlib.colors
 import matplotlib.pyplot as plt
 import pytest
 
@@ -236,6 +237,49 @@ def test_bifurcation_diagram_marks_the_fold():
     assert "Fold" in legend_labels
 
 
+def test_bifurcation_diagram_type_coloring_is_a_fixed_mapping_not_draw_order():
+    # A FOLD point's own marker color must be the same regardless of
+    # what other point types happen to be drawn alongside it - unlike
+    # assign_category_colors's own "first seen" scheme (still used by
+    # coloring="branch"/"curve"), which would assign FOLD a different
+    # color here than in a plot with no HOPF_BIFURCATION drawn first.
+    cusp_result = _cusp_result()
+    hopf_result = _hopf_result()
+    assert any(p.point_type == results.PointType.FOLD for p in cusp_result.branches[0].points)
+    assert any(p.point_type == results.PointType.HOPF_BIFURCATION for p in hopf_result.branches[0].points)
+
+    ax_alone = diagrams.bifurcation_diagram(cusp_result, coloring="type")
+    fold_color_alone = _style.DEFAULT_POINT_TYPE_COLORS[results.PointType.FOLD]
+    assert any(
+        c.get_facecolor()[0].tolist() == list(matplotlib.colors.to_rgba(fold_color_alone))
+        for c in ax_alone.collections
+    )
+
+    plt.figure()  # a fresh current figure/axes - not the one just drawn on above
+    ax_alongside_hopf = diagrams.bifurcation_diagram(
+        [hopf_result.branches[0], cusp_result.branches[0]], coloring="type",
+    )
+    assert any(
+        c.get_facecolor()[0].tolist() == list(matplotlib.colors.to_rgba(fold_color_alone))
+        for c in ax_alongside_hopf.collections
+    )
+
+
+def test_bifurcation_diagram_type_coloring_curve_is_neutral():
+    ax = diagrams.bifurcation_diagram(_cusp_result(), coloring="type")
+    assert {line.get_color() for line in ax.lines} == {_style.NEUTRAL_CURVE_COLOR}
+
+
+def test_bifurcation_diagram_point_colors_overrides_the_default():
+    ax = diagrams.bifurcation_diagram(
+        _cusp_result(), coloring="type", point_colors={results.PointType.FOLD: "#123456"},
+    )
+    assert any(
+        c.get_facecolor()[0].tolist() == list(matplotlib.colors.to_rgba("#123456"))
+        for c in ax.collections
+    )
+
+
 def test_bifurcation_diagram_stability_splits_into_solid_and_dashed_runs():
     result = _hopf_result()
     branch = result.branches[0]
@@ -372,3 +416,45 @@ def test_solution_diagram_coloring_by_label_assigns_distinct_colors():
 def test_solution_diagram_rejects_an_unrecognized_orbit_type():
     with pytest.raises(TypeError, match="orbit must be"):
         diagrams.solution_diagram(42)
+
+
+def test_solution_diagram_type_coloring_is_a_fixed_mapping_not_draw_order():
+    # Mirrors test_bifurcation_diagram_type_coloring_is_a_fixed_mapping_not_draw_order
+    # - the same "same color regardless of what else is drawn alongside
+    # it" guarantee, but exercised the way the demos actually call this
+    # function: two separate calls sharing one Axes, not one combined
+    # orbit argument.
+    periodic_branch = _periodic_orbit_result().branches[0]
+    hopf_branch = _hopf_result().branches[0]
+    assert any(p.point_type == results.PointType.END_POINT for p in periodic_branch.points)
+    assert any(p.point_type == results.PointType.HOPF_BIFURCATION for p in hopf_branch.points)
+    end_point_color = _style.DEFAULT_POINT_TYPE_COLORS[results.PointType.END_POINT]
+
+    ax_alone = diagrams.solution_diagram(periodic_branch, labels=True, coloring="type")
+    assert any(
+        c.get_facecolor()[0].tolist() == list(matplotlib.colors.to_rgba(end_point_color))
+        for c in ax_alone.collections
+    )
+
+    ax_alongside_hopf = diagrams.solution_diagram(hopf_branch, labels=True, coloring="type")
+    diagrams.solution_diagram(periodic_branch, labels=True, coloring="type", ax=ax_alongside_hopf)
+    assert any(
+        c.get_facecolor()[0].tolist() == list(matplotlib.colors.to_rgba(end_point_color))
+        for c in ax_alongside_hopf.collections
+    )
+
+
+def test_solution_diagram_type_coloring_curve_is_neutral():
+    ax = diagrams.solution_diagram(_periodic_orbit_result().branches[0], labels=True, coloring="type")
+    assert {line.get_color() for line in ax.lines} == {_style.NEUTRAL_CURVE_COLOR}
+
+
+def test_solution_diagram_point_colors_overrides_the_default():
+    ax = diagrams.solution_diagram(
+        _periodic_orbit_result().branches[0], labels=True, coloring="type",
+        point_colors={results.PointType.END_POINT: "#123456"},
+    )
+    assert any(
+        c.get_facecolor()[0].tolist() == list(matplotlib.colors.to_rgba("#123456"))
+        for c in ax.collections
+    )

@@ -212,6 +212,7 @@ def solution_diagram(
     coloring=None,
     color_list=None,
     point_markers=None,
+    point_colors=None,
     label_points=False,
     legend=True,
     xlabel=None,
@@ -287,10 +288,12 @@ def solution_diagram(
         in one uniform style regardless of its own stability.
     :type stability: bool
     :param coloring: How to assign colors from color_list across
-        multiple overlaid solutions: by results.PointType, point
-        number, branch number, label, or "stability" - color_list[0]
-        for a stable solution, color_list[1] for an unstable one
-        (Auto-07p's own PLAUT04 convention - see
+        multiple overlaid solutions: by results.PointType (a fixed
+        color per type - see point_colors, not color_list - the same
+        reasoning bifurcation_diagram's own coloring="type" documents),
+        point number, branch number, label, or "stability" -
+        color_list[0] for a stable solution, color_list[1] for an
+        unstable one (Auto-07p's own PLAUT04 convention - see
         bifpy.diagrams.bifurcation_diagram's own coloring for the
         same convention, confirmed directly against its own manual).
         Unlike bifurcation_diagram, a whole solution has only one
@@ -310,6 +313,12 @@ def solution_diagram(
         default marker symbol used for one or more results.PointType
         values.
     :type point_markers: collections.abc.Mapping[results.PointType, str | None] | None
+    :param point_colors: As in bifurcation_diagram - overrides the
+        default, fixed color used for one or more results.PointType
+        values under coloring="type" (see
+        bifpy.diagrams._style.DEFAULT_POINT_TYPE_COLORS for the
+        defaults). Has no effect under any other coloring option.
+    :type point_colors: collections.abc.Mapping[results.PointType, str] | None
     :param label_points: Annotates each overlaid solution with its own
         label number. True for every labeled solution; a container of
         ints for only those specific labels; False (the default) for
@@ -363,6 +372,9 @@ def solution_diagram(
     markers = dict(_style.DEFAULT_POINT_TYPE_MARKERS)
     if point_markers:
         markers.update(point_markers)
+    point_type_colors = dict(_style.DEFAULT_POINT_TYPE_COLORS)
+    if point_colors:
+        point_type_colors.update(point_colors)
 
     category_attribute = {"point": "point_number", "branch": "branch_number", "label": "label"}.get(coloring)
     if category_attribute is not None:
@@ -371,11 +383,11 @@ def solution_diagram(
         )
 
     if coloring == "type":
-        special_types = (
+        special_types = dict.fromkeys(
             solution.point_type for solution in solutions
             if markers.get(solution.point_type) is not None
         )
-        marker_colors = _style.assign_category_colors(special_types, color_list)
+        marker_colors = {point_type: point_type_colors[point_type] for point_type in special_types}
     else:
         marker_colors = None
 
@@ -391,6 +403,8 @@ def solution_diagram(
             line_color = line_colors[getattr(solution, category_attribute)]
         elif coloring == "stability":
             line_color = stability_colors[solution.stability]
+        elif coloring == "type":
+            line_color = _style.NEUTRAL_CURVE_COLOR
         else:
             line_color = color_list[0]
 
