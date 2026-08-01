@@ -43,6 +43,20 @@ wave speed reaches 0.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running fsh.auto unmodified, digit for digit.
 
+Ends by plotting two panels with bifpy.diagrams.bifurcation_diagram:
+each run's own first icu entry against the solution measure (IPLT=-1
+in both c.fsh.1/c.fsh.2 - the minimum of u1, not the standard L2-norm;
+see periodically_forced_fitzhugh_nagumo_continuation.py's own
+docstring for the general IPLT convention). fsh ships no plaut04.rc of
+its own - this matches abc's own axis choice (a plain 2D bifurcation
+diagram, first icu entry against the solution measure), the same
+default this directory already uses whenever a real demo has no view
+of its own to match; fsh.auto saves each of its own two runs to its
+own separate file ('0' and 'fsh'), matching this plot's own two
+panels. Uses coloring="type" rather than stability - IPS_GENERAL_BVP
+has no evaluated stability, matching
+bratu_equation_fold_continuation.py's own reasoning.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -51,7 +65,9 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def field_and_jacobian(state, parameters):
@@ -185,6 +201,20 @@ def main():
         uzr={2: [1.0, 2.0, 3.0, 5.0, 10.0]}, uzstop={2: 0.0},
     )
     print_points(result_2.branches[0].points, ["PAR(2)", "PAR(11)"])
+
+    fig, (left_axes, right_axes) = plt.subplots(1, 2, figsize=(14, 7))
+    diagrams.bifurcation_diagram(result_1, x=0, y="solution_measure", ax=left_axes)
+    left_axes.set_xlabel("PAR(11) (physical time)")
+    left_axes.set_ylabel("min(u1) (solution measure)")
+    left_axes.set_title("Run 1: continuing the physical time")
+
+    diagrams.bifurcation_diagram(result_2, x=0, y="solution_measure", ax=right_axes)
+    right_axes.set_xlabel("PAR(2) (wave speed)")
+    right_axes.set_ylabel("min(u1) (solution measure)")
+    right_axes.set_title("Run 2: continuing the wave speed")
+
+    fig.suptitle("fsh: saddle-node heteroclinic connection")
+    plt.show()
 
 
 if __name__ == "__main__":
