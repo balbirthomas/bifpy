@@ -117,13 +117,44 @@ harder ports elsewhere legitimately show, but a plain, fixable
 oversight once identified, exactly the failure mode this project's own
 established THL-threading rule already anticipated.
 
+sib ships no plaut04.rc of its own - unlike every other "no official
+view" demo in this directory, though, its own sib.auto does call
+plot() three times, on r3, r7 and r6 (this port's own result_3,
+result_7, and result_6+result_8+result_9+result_11+result_12 - the
+same five-branch accumulation sib.auto's own repeated "r6=r6+run(...)"
+idiom builds, see main() below), each with no explicit axes of its
+own, so PLAUT04's own plain built-in default applies rather than any
+demo-specific override - the same "ICP(1) against the L2-norm solution
+measure" default every rc in this directory that sets it explicitly
+agrees on. Ends by plotting three bifpy.diagrams.bifurcation_diagram
+panels matching those same three results, in the same default axes:
+panel 1 (run 3) is b against the solution measure (stability-colored),
+the periodic orbit growing toward period 35; panel 2 (run 7) is
+T1=PAR(21) against the solution measure (stability-colored), the
+2-homoclinic family; panel 3 is alpha against the solution measure for
+all five accumulated runs together, colored by curve (one color each,
+not stability - the narratively interesting structure here is which of
+the five sub-runs a given point belongs to, not its own stability),
+showing where the four distinct 3-homoclinic orbits run 12 finds sit
+relative to the gap-closing and collapsing runs around them.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/homoclinic_normal_form_shilnikov_orbits_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
+
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
+
+# One fixed, distinct color per accumulated run in the "run 6" panel -
+# the Okabe-Ito colorblind-safe palette, matching food_chain_cycle_to_
+# cycle_connection_continuation.py's own CURVE_COLORS.
+RUN_6_COLORS = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#F0E442"]
 
 
 def homoclinic_test_equation(state, parameters):
@@ -391,6 +422,40 @@ def main():
         uzr={4: 0.145}, thl=thl,
     )
     print_points(result_14.branches[0].points, alpha_mu_columns)
+
+    fig, (run_3_axes, run_7_axes, run_6_axes) = plt.subplots(1, 3, figsize=(18, 6))
+
+    diagrams.bifurcation_diagram(
+        result_3, x=0, y="solution_measure", ax=run_3_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    run_3_axes.set_xlabel("b")
+    run_3_axes.set_ylabel("L2-norm (solution measure)")
+    run_3_axes.set_title("Run 3: periodic orbit growing to period 35")
+
+    diagrams.bifurcation_diagram(
+        result_7, x=0, y="solution_measure", ax=run_7_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    run_7_axes.set_xlabel("T1=PAR(21)")
+    run_7_axes.set_ylabel("L2-norm (solution measure)")
+    run_7_axes.set_title("Run 7: the 2-homoclinic orbit family")
+
+    run_6_branches = (
+        list(result_6.branches) + list(result_8.branches) + list(result_9.branches)
+        + list(result_11.branches) + list(result_12.branches)
+    )
+    diagrams.bifurcation_diagram(
+        run_6_branches, x=0, y="solution_measure", ax=run_6_axes,
+        coloring="curve", color_list=RUN_6_COLORS,
+    )
+    run_6_axes.set_xlabel("alpha")
+    run_6_axes.set_ylabel("L2-norm (solution measure)")
+    run_6_axes.set_title("Run 6 (accumulated): closing gaps, collapsing,\nand the four 3-homoclinic orbits")
+
+    fig.suptitle("sib: homoclinic normal form, Shil'nikov multi-pulse orbits")
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
