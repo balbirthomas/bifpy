@@ -37,6 +37,24 @@ already establishes) until PAR(5) reaches 1.1.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running man.auto unmodified, digit for digit.
 
+Ends by plotting Run 2's own every labeled orbit with
+bifpy.views.Viewer.solution_view (not bifpy.diagrams - see
+unstable_manifold_3d_continuation.py's own docstring for why: a
+genuinely 3D, many-orbit view is exactly what PyVista is built for),
+matching the real demo's own default PLAUT04 view for its own final '1'
+save (its own plaut04.rc: "Graph Type = 0" - a solution diagram -
+"Graph Style = 0" - lines - "3D = Yes", "X/Y/Z Axis Solution = 2, 3, 1"
+- U(2), U(3) and U(1) in phase space, "Coloring Method = -2" - by
+label, smooth - "Labels = -3" - every labeled solution shown): with
+NPR=2, Run 2 saves nearly every computed point as its own labeled
+orbit, directly showing the manifold's own two-dimensional surface
+shape as PAR(5) sweeps around it - the same idea unstable_manifold_
+growth_continuation.py's own um2/um3 already establish for a different
+model. One color per orbit, sampled from a continuous rainbow
+color_list (see _label_gradient_colors below), approximating PLAUT04's
+own smooth "color by label" gradient - the same technique those two
+modules' own docstrings already establish.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -45,7 +63,30 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib
+import matplotlib.colors
+
+from bifpy import auto, results, views
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with this many overlaid
+# orbits already crowding this one 3D scene, marker glyphs are only
+# clutter that obscures the manifold's own shape, not useful
+# information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - see unstable_manifold_growth_continuation.py's own
+    docstring for the full explanation (approximating PLAUT04's own
+    smooth "color by label" gradient).
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
 
 
 def eigenvectors(rho):
@@ -187,6 +228,18 @@ def main():
         uzstop={5: [1.1, -0.9]},
     )
     print_points(result_2.branches[0].points, ["PAR(5)", "PAR(11)"])
+
+    gradient = _label_gradient_colors(len(result_2.branches[0].labeled_points))
+    viewer = views.Viewer()
+    for index, point in enumerate(result_2.branches[0].labeled_points):
+        viewer.solution_view(
+            point, x=1, y=2, z=0, style="line",
+            coloring=None, color_list=[gradient[index]], legend=False,
+            xlabel="U(2)", ylabel="U(3)", zlabel="U(1)",
+            point_markers=NO_MARKERS,
+        )
+    viewer.plotter.add_text("man: Lorenz equations, stable manifold of the origin")
+    viewer.show()
 
 
 if __name__ == "__main__":
