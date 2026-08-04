@@ -42,13 +42,28 @@ step-size limits, until gamma reaches Auto-07p's own UZSTOP=-2.2.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running spb.auto unmodified.
 
+Ends by plotting three bifpy.diagrams.bifurcation_diagram panels, one
+per file the real demo's own spb.auto saves (its own '0', '1' and
+'2') - matching that file's own plaut04.rc directly (confirmed against
+a live real plaut04 window on all three saved files): each run's own
+continued parameter against the L2-norm solution measure ("X/Y Axis
+Bifurcation = 0, 1"), one fixed color per panel (isp=0 throughout, so
+no stability is ever computed to color by - matching "Coloring Method =
+-2", LABEL, which reduces to a single color here since each panel is
+one uninterrupted run under one label sequence). Panel 1 (run 1) is
+the rl homotopy; panel 2 (run 2) the sharp hyperbola of L2-norm growth
+as eps shrinks toward zero; panel 3 (runs 3+4 together) the sharp-layer
+branch's own continuation in gamma.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/singularly_perturbed_bvp_continuation.py
 """
 
-from bifpy import auto
+import matplotlib.pyplot as plt
+
+from bifpy import auto, diagrams
 
 
 def singularly_perturbed_problem(state, parameters):
@@ -149,6 +164,34 @@ def main():
         isw=1, bcnd=boundary_conditions, uzstop={1: -2.2},
     )
     print_points(result_3.branches[0].points, [("gamma", 0)])
+
+    fig, (homotopy_axes, shrink_axes, gamma_axes) = plt.subplots(1, 3, figsize=(16, 5))
+
+    diagrams.bifurcation_diagram(
+        result_0, x=0, y="solution_measure", ax=homotopy_axes, coloring=None, color_list=["#0072B2"],
+    )
+    homotopy_axes.set_xlabel("rl")
+    homotopy_axes.set_ylabel("L2-norm (solution measure)")
+    homotopy_axes.set_title("Run 1: homotopy from rl=0 to rl=1")
+
+    diagrams.bifurcation_diagram(
+        result_1, x=0, y="solution_measure", ax=shrink_axes, coloring=None, color_list=["#0072B2"],
+    )
+    shrink_axes.set_xlabel("eps")
+    shrink_axes.set_ylabel("L2-norm (solution measure)")
+    shrink_axes.set_title("Run 2: eps shrinking towards 0")
+
+    diagrams.bifurcation_diagram(
+        [result_2.branches[0], result_3.branches[0]], x=0, y="solution_measure", ax=gamma_axes,
+        coloring=None, color_list=["#0072B2"],
+    )
+    gamma_axes.set_xlabel("gamma")
+    gamma_axes.set_ylabel("L2-norm (solution measure)")
+    gamma_axes.set_title("Runs 3+4: the sharp-layer branch in gamma")
+
+    fig.suptitle("spb: singularly perturbed BVP, sharp transition layer")
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
