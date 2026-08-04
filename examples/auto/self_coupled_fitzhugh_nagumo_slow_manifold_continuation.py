@@ -114,6 +114,22 @@ defect - the same kind of last-few-digit sensitivity already documented
 for other near-degenerate points elsewhere in this directory (e.g.
 `unstable_manifold_3d_continuation.py`'s own docstring).
 
+Ends by plotting the attracting/repelling manifolds' own twelve points
+and both canard-orbit families with bifpy.views.Viewer.solution_view
+(not bifpy.diagrams - see unstable_manifold_3d_continuation.py's own
+docstring for why: a genuinely 3D, many-orbit view is exactly what
+PyVista is built for), matching the real demo's own default PLAUT04
+view (its own plaut04.rc: "Graph Type = 0" - a solution diagram -
+"Graph Style = 0" - lines - "3D = Yes", "X/Y/Z Axis Solution = 2, 3, 1"
+- h, s and v in phase space, "Coloring Method = -2" - by label, smooth
+- "Labels = -3" - every labeled solution shown). One color per orbit,
+sampled from one shared, continuously-sampled rainbow color_list
+(see _label_gradient_colors below) spanning every attracting/repelling
+manifold point and every canard orbit together, approximating PLAUT04's
+own smooth "color by label" gradient - the same technique
+unstable_manifold_growth_continuation.py's own docstring already
+establishes.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -122,10 +138,29 @@ Run this example with:
 Expect this to take noticeably longer than most examples in this
 directory: the canard-orbit stage's own NTST=500 (matching the real
 demo's own c.fnc) means each of its twelve runs drives Auto-07p through
-a substantially finer mesh than almost anything else ported so far.
+a substantially finer mesh than almost anything else ported so far -
+and, since this whole demo runs on jac=0 (full finite differences, the
+same convention every c.fnc/c.attr/c.rep file uses), each of those mesh
+points needs several calls through bifpy's own Python func callback
+just to finite-difference one Jacobian - see food_chain_cycle_to_cycle_
+connection_continuation.py's own docstring for the general reason
+bifpy's own runtime for a large, jac=0 general-BVP problem does not
+track real Auto-07p's own (pure compiled Fortran, no per-call Python
+overhead) runtime at all closely, even though both compute the
+identical mathematical result.
 """
 
-from bifpy import auto
+import matplotlib
+import matplotlib.colors
+
+from bifpy import auto, results, views
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with this many overlaid
+# orbits already crowding this one 3D scene, marker glyphs are only
+# clutter that obscures the manifold's own shape, not useful
+# information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
 
 
 def slow_manifold_orbit(state, parameters):
@@ -573,6 +608,7 @@ def continue_canard_orbits(attracting_points, repelling_points):
     thl = {"Tc": 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters once Tc is a free parameter
     icu = ["epsilon", "va0", "sr1", "Tc"]
 
+    canard_runs = []
     for index, (attracting_point, repelling_point) in enumerate(zip(attracting_points, repelling_points), start=1):
         times, states, tc = concatenate_orbits(attracting_point, repelling_point)
         starting_point = make_canard_orbit_starting_point(
@@ -603,6 +639,24 @@ def continue_canard_orbits(attracting_points, repelling_points):
             parnames=CANARD_ORBIT_PARAMETER_NAMES, unames=STATE_VARIABLE_NAMES,
         )
         print_labeled_points(epsilon_increasing.branches[0].points)
+        canard_runs.append((epsilon_decreasing, epsilon_increasing))
+
+    return canard_runs
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - approximates PLAUT04's own smooth "color by label"
+    gradient (its own "Coloring Method = -2", LABEL) using bifpy's own
+    existing discrete-color_list-cycling mechanism - see
+    unstable_manifold_growth_continuation.py's own docstring for the
+    full explanation.
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
 
 
 def main():
@@ -613,7 +667,33 @@ def main():
     repelling_points = compute_repelling_slow_manifold()
 
     print("\nContinuing the family of canard orbits connecting them...")
-    continue_canard_orbits(attracting_points, repelling_points)
+    canard_runs = continue_canard_orbits(attracting_points, repelling_points)
+
+    canard_points = [
+        result.branches[0].points[-1]
+        for epsilon_decreasing, epsilon_increasing in canard_runs
+        for result in (epsilon_decreasing, epsilon_increasing)
+    ]
+    gradient = _label_gradient_colors(len(attracting_points) + len(repelling_points) + len(canard_points))
+    manifold_gradient = gradient[:len(attracting_points) + len(repelling_points)]
+    canard_gradient = gradient[len(attracting_points) + len(repelling_points):]
+
+    viewer = views.Viewer()
+    for index, point in enumerate(attracting_points + repelling_points):
+        viewer.solution_view(
+            point, x=1, y=2, z=0, style="line",
+            coloring=None, color_list=[manifold_gradient[index]], legend=False,
+            xlabel="h", ylabel="s", zlabel="v",
+            point_markers=NO_MARKERS,
+        )
+    for index, point in enumerate(canard_points):
+        viewer.solution_view(
+            point, x=1, y=2, z=0, style="line",
+            coloring=None, color_list=[canard_gradient[index]], legend=False,
+            point_markers=NO_MARKERS,
+        )
+    viewer.plotter.add_text("fnc: self-coupled FitzHugh-Nagumo slow manifolds and canard orbits")
+    viewer.show()
 
 
 if __name__ == "__main__":
