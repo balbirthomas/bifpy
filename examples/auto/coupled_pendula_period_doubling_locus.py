@@ -79,6 +79,16 @@ residual is enough to make the two solutions numerically
 distinguishable, and each implementation's own last-digit rounding
 favors a different one of the two.
 
+pen ships no plaut04.rc of its own and its own pen.auto never calls
+plot() either, so there is no official PLAUT04 view to match here -
+ends instead by plotting two panels of bifpy.diagrams.bifurcation_
+diagram: RI against the solution measure for runs 1-4 together
+(stability-colored, Auto-07p's own usual default axes for a periodic-
+orbit family), and EPS against RI for the period-doubling locus itself,
+runs 5-6 together (one fixed color, the same two-parameter-locus idiom
+limit_cycle_branch_point_locus_continuation.py's own p1-p2 panel
+already establishes).
+
 Run this example with:
 
     source .venv/bin/activate
@@ -88,13 +98,17 @@ Run this example with:
 import math
 import pathlib
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
 
 PEN_DAT_PATH = pathlib.Path(__file__).parent / "data" / "pen.dat"
 
 THL = {auto.PERIOD_INDEX: 0.0}  # see predator_prey_chain_hopf_continuation.py's own "A note on THL" for why this matters whenever the period is a free parameter
+
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def coupled_pendula(state, parameters):
@@ -230,6 +244,32 @@ def main():
         isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
     )
     print_points(result_6.branches[0].points, eps_ri_period_columns)
+
+    fig, (rotation_axes, locus_axes) = plt.subplots(1, 2, figsize=(11, 5))
+
+    rotation_branches = (
+        list(result_1.branches) + list(result_2.branches)
+        + list(result_3.branches) + list(result_4.branches)
+    )
+    diagrams.bifurcation_diagram(
+        rotation_branches, x=0, y="solution_measure", ax=rotation_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    rotation_axes.set_xlabel("RI")
+    rotation_axes.set_ylabel("L2-norm (solution measure)")
+    rotation_axes.set_title("Runs 1-4: in-phase rotation and its branch-switched families")
+
+    locus_branches = list(result_5.branches) + list(result_6.branches)
+    diagrams.bifurcation_diagram(
+        locus_branches, x=0, y=1, ax=locus_axes, coloring=None, color_list=["#0072B2"],
+    )
+    locus_axes.set_xlabel("EPS")
+    locus_axes.set_ylabel("RI")
+    locus_axes.set_title("Runs 5-6: the period-doubling point's own locus")
+
+    fig.suptitle("pen: coupled pendula, period-doubling locus")
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
