@@ -74,6 +74,16 @@ more or fewer steps to cover the same final approach, landing on the
 same gI and period to 7+ significant digits either way, not a
 different result.
 
+pla ships no plaut04.rc of its own and its own pla.auto never calls
+plot() either, so there is no official PLAUT04 view to match here -
+ends instead by plotting two bifpy.diagrams.bifurcation_diagram
+panels: gI against the solution measure for run 1 (stability-colored,
+showing the equilibrium branch's own two Hopf bifurcations and the
+folds between them), and gI against period, on a log scale, for runs 2
+and 3 together (one fixed color each) - directly showing Plant's own
+unbounded-period-growth signature as each periodic-orbit family
+approaches its own homoclinic-like limit.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -82,9 +92,13 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 # pla.f90's own FUNC hardcodes these directly in its own right-hand
 # side, as literals with no D0 suffix - gfortran evaluates each as
@@ -241,6 +255,31 @@ def main():
     period_period_column = [("gI", 0), ("period", 1)]
     print_points(points_3, period_period_column)
     print(f"  {len(points_3)} points computed\n")
+
+    fig, (equilibrium_axes, period_axes) = plt.subplots(1, 2, figsize=(13, 6))
+
+    diagrams.bifurcation_diagram(
+        result_1, x=0, y="solution_measure", ax=equilibrium_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    equilibrium_axes.set_xlabel("gI")
+    equilibrium_axes.set_ylabel("L2-norm (solution measure)")
+    equilibrium_axes.set_title("Run 1: the equilibrium branch")
+
+    diagrams.bifurcation_diagram(
+        result_2, x=0, y=1, ax=period_axes, coloring=None, color_list=["#0072B2"], legend=False,
+    )
+    diagrams.bifurcation_diagram(
+        result_3, x=0, y=1, ax=period_axes, coloring=None, color_list=["#D55E00"], legend=False,
+    )
+    period_axes.set_yscale("log")
+    period_axes.set_xlabel("gI")
+    period_axes.set_ylabel("period (log scale)")
+    period_axes.set_title("Runs 2+3: unbounded period growth from each Hopf point")
+
+    fig.suptitle("pla: Plant's bursting nerve cell model")
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
