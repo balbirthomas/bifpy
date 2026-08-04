@@ -73,6 +73,24 @@ restart) reaches an abnormal termination immediately past that same
 fold, matching the real demo's own run stopping at exactly the same
 point rather than continuing on to a different one.
 
+tfc ships no plaut04.rc of its own and its own tfc.auto never calls
+plot() either, so there is no official PLAUT04 view to match here -
+ends instead by plotting five bifpy.diagrams.bifurcation_diagram
+panels: d1 against the solution measure for runs 1+2 together
+(stability-colored, the equilibrium and its own periodic-orbit
+family); d2 against the solution measure for run 3 (stability-colored,
+continuing that family further); run 4's own branch-point locus (fw +
+bw + the NPR restart, together) directly in the (d2, d1) plane it
+lives in (one fixed color, the same two-parameter-locus idiom
+limit_cycle_branch_point_locus_continuation.py's own p1-p2 panel
+already establishes); run 5's own isola directly in the (d1, a1) plane
+it lives in (stability-colored, still meaningful here since these are
+still periodic orbits with real Floquet multipliers even though the
+period itself is held fixed); and run 6's own second branch-point
+locus (fw + bw + the restart, together), also in the (d1, a1) plane,
+one fixed color, showing where it threads across the isola's own
+plane.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -81,9 +99,13 @@ Run this example with:
 
 import math
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto, results
+from bifpy import auto, diagrams, results
+
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
 
 
 def metabolism(state, parameters):
@@ -340,6 +362,52 @@ def main():
         restart_point=npr_points_6[1], isw=auto.ISW_SPECIAL_POINT_LOCUS, pvls=pvls,
     )
     print_points(rs_6.branches[0].points, d1_a1_d2_columns)
+
+    fig, axes = plt.subplots(2, 3, figsize=(18, 10))
+    (eq_axes, d2_axes, locus_4_axes), (iso_axes, locus_6_axes, unused_axes) = axes
+    unused_axes.set_axis_off()
+
+    diagrams.bifurcation_diagram(
+        list(result_1.branches) + list(result_2.branches), x=0, y="solution_measure", ax=eq_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    eq_axes.set_xlabel("d1")
+    eq_axes.set_title("Runs 1+2: equilibrium and its periodic-orbit family")
+
+    diagrams.bifurcation_diagram(
+        result_3, x=0, y="solution_measure", ax=d2_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    d2_axes.set_xlabel("d2")
+    d2_axes.set_title("Run 3: continuing in d2")
+
+    locus_4_branches = list(fw_4.branches) + list(bw_4.branches) + list(rs_4.branches)
+    diagrams.bifurcation_diagram(
+        locus_4_branches, x=0, y=1, ax=locus_4_axes, coloring=None, color_list=["#0072B2"],
+    )
+    locus_4_axes.set_xlabel("d2")
+    locus_4_axes.set_ylabel("d1")
+    locus_4_axes.set_title("Run 4: the branch point's own locus")
+
+    diagrams.bifurcation_diagram(
+        result_5, x=0, y=1, ax=iso_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    iso_axes.set_xlabel("d1")
+    iso_axes.set_ylabel("a1")
+    iso_axes.set_title("Run 5: the isola of periodic orbits (fixed period)")
+
+    locus_6_branches = list(fw_6.branches) + list(bw_6.branches) + list(rs_6.branches)
+    diagrams.bifurcation_diagram(
+        locus_6_branches, x=0, y=1, ax=locus_6_axes, coloring=None, color_list=["#D55E00"],
+    )
+    locus_6_axes.set_xlabel("d1")
+    locus_6_axes.set_ylabel("a1")
+    locus_6_axes.set_title("Run 6: the second branch point's own locus")
+
+    fig.suptitle("tfc: two-facilitator metabolism, branch-point loci and an isola")
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
