@@ -68,15 +68,43 @@ documented elsewhere in this directory (see
 a_to_b_reaction_hopf_continuation.py's own docstring for another
 instance), consistent with restarting so close to an isola's own fold.
 
+Ends by plotting three bifpy.diagrams.bifurcation_diagram panels, one
+per file the real demo's own plp.auto saves (its own 'plp', 'loci' and
+'iso') - matching that file's own plaut04.rc directly (confirmed
+against a live real plaut04 window on all three saved files): rh
+against s (state s directly for the equilibrium runs, Auto-07p's own
+MAX U(1) for the periodic-orbit runs - the same single fort.7 column
+either way, "X/Y Axis Bifurcation = 0, 2"), stability-colored
+("Coloring Method = -6"). Panel 1 (runs 1+2) traces the classic
+S-shaped equilibrium/periodic-amplitude curve; panel 2 (runs 3+4) the
+Hopf point's own locus together with the periodic-orbit fold's own
+locus; panel 3 (run 5) the isola itself, a single closed stability-
+colored loop. Every run/restart call below now also passes a bifpy-
+side-only UNAMES (see its own module-level comment) so the plot can
+address state by name.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/enzyme_hopf_fold_locus_isola_continuation.py
 """
 
+import matplotlib.pyplot as plt
 import numpy
 
-from bifpy import auto
+from bifpy import auto, diagrams
+
+STABLE_COLOR = "#012169"
+UNSTABLE_COLOR = "#C8102E"
+
+# The real demo's own c.plp.* files set no UNAMES (unlike, e.g.,
+# lorenz_equations_hopf_continuation.py's own c.lrz) - this is a
+# bifpy-side-only addition, not a real AUTO-constant, threaded through
+# every run/restart call below purely so the plot at the end of main()
+# can address state by name ("s", matching enzyme_model's own state
+# unpacking) rather than by position, the same as every other named
+# quantity in this file.
+UNAMES = {1: "s", 2: "a"}
 
 
 def enzyme_model(state, parameters):
@@ -178,7 +206,7 @@ def main():
     icu_ss = [4]
     result_ss = auto.run(
         enzyme_model, starting_point, settings_ss, icu=icu_ss, jac=make_jac(icu_ss),
-        uzstop={4: 6.0},
+        uzstop={4: 6.0}, unames=UNAMES,
     )
     print_points(result_ss.branches[0].points, [("rh", 0)])
     hopf_points = [p for p in result_ss.branches[0].points if p.point_type == auto.PointType.HOPF_BIFURCATION]
@@ -192,7 +220,7 @@ def main():
         result_ps = auto.restart(
             enzyme_model, settings_ps, icu=icu_ps, jac=make_jac(icu_ps),
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, thl=thl,
-            uzstop={4: 4.0},
+            uzstop={4: 4.0}, unames=UNAMES,
         )
         print_points(result_ps.branches[0].points, [("rh", 0), ("period", 1)])
         periodic_results.append(result_ps)
@@ -204,12 +232,12 @@ def main():
     hopf_1 = hopf_points[0]
     forward_hb = auto.restart(
         enzyme_model, settings_hb, icu=icu_hb, jac=make_jac(icu_hb),
-        restart_point=hopf_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={1: 109.0},
+        restart_point=hopf_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={1: 109.0}, unames=UNAMES,
     )
     settings_hb_bw = dict(settings_hb, ds=-settings_hb["ds"])
     backward_hb = auto.restart(
         enzyme_model, settings_hb_bw, icu=icu_hb, jac=make_jac(icu_hb),
-        restart_point=hopf_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={1: 109.0},
+        restart_point=hopf_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={1: 109.0}, unames=UNAMES,
     )
     print_points(forward_hb.branches[0].points, [("rh", 0), ("s0", 1)])
     print_points(backward_hb.branches[0].points, [("rh", 0), ("s0", 1)])
@@ -226,20 +254,20 @@ def main():
     starting_data_plp = auto.restart(
         enzyme_model, settings_plp, icu=icu_plp, jac=make_jac(icu_plp),
         restart_point=lp_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=thl,
-        uzr={1: 111.0}, uzstop={1: 109.0},
+        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES,
     )
     seed_plp = starting_data_plp.branches[0].points[-1]
 
     forward_plp = auto.restart(
         enzyme_model, settings_plp, icu=icu_plp, jac=make_jac(icu_plp),
         restart_point=seed_plp, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=thl,
-        uzr={1: 111.0}, uzstop={1: 109.0},
+        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES,
     )
     settings_plp_bw = dict(settings_plp, ds=-settings_plp["ds"])
     backward_plp = auto.restart(
         enzyme_model, settings_plp_bw, icu=icu_plp, jac=make_jac(icu_plp),
         restart_point=seed_plp, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=thl,
-        uzr={1: 111.0}, uzstop={1: 109.0},
+        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES,
     )
     print_points(forward_plp.branches[0].points, [("rh", 0), ("s0", 1), ("period", 2)])
     print_points(backward_plp.branches[0].points, [("rh", 0), ("s0", 1), ("period", 2)])
@@ -252,16 +280,49 @@ def main():
     forward_iso = auto.restart(
         enzyme_model, settings_iso, icu=icu_iso, jac=make_jac(icu_iso),
         restart_point=isola_seed, isw=1,
-        uzr={4: 4.0}, stop=["LP1"],
+        uzr={4: 4.0}, stop=["LP1"], unames=UNAMES,
     )
     settings_iso_bw = dict(settings_iso, ds=-settings_iso["ds"])
     backward_iso = auto.restart(
         enzyme_model, settings_iso_bw, icu=icu_iso, jac=make_jac(icu_iso),
         restart_point=isola_seed, isw=1,
-        uzr={4: 4.0}, stop=["LP1"],
+        uzr={4: 4.0}, stop=["LP1"], unames=UNAMES,
     )
     print_points(forward_iso.branches[0].points, [("rh", 0), ("period", 1)])
     print_points(backward_iso.branches[0].points, [("rh", 0), ("period", 1)])
+
+    fig, (plp_axes, loci_axes, iso_axes) = plt.subplots(1, 3, figsize=(16, 5))
+
+    plp_branches = [result_ss.branches[0]] + [result.branches[0] for result in periodic_results]
+    diagrams.bifurcation_diagram(
+        plp_branches, x=0, y="s", ax=plp_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    plp_axes.set_xlabel("rh")
+    plp_axes.set_ylabel("s")
+    plp_axes.set_title("Runs 1+2: equilibrium and its periodic-orbit families")
+
+    loci_branches = [forward_hb.branches[0], backward_hb.branches[0], forward_plp.branches[0], backward_plp.branches[0]]
+    diagrams.bifurcation_diagram(
+        loci_branches, x=0, y="s", ax=loci_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    loci_axes.set_xlabel("rh")
+    loci_axes.set_ylabel("s")
+    loci_axes.set_title("Runs 3+4: the Hopf point's own locus and the fold's own locus")
+
+    iso_branches = [forward_iso.branches[0], backward_iso.branches[0]]
+    diagrams.bifurcation_diagram(
+        iso_branches, x=0, y="s", ax=iso_axes,
+        coloring="stability", color_list=[STABLE_COLOR, UNSTABLE_COLOR],
+    )
+    iso_axes.set_xlabel("rh")
+    iso_axes.set_ylabel("s")
+    iso_axes.set_title("Run 5: the isola of periodic orbits")
+
+    fig.suptitle("plp: enzyme model, Hopf/fold loci and an isola of periodic orbits")
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
