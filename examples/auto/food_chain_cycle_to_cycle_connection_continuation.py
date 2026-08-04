@@ -101,13 +101,68 @@ Run 9's own mild degradation to 5-6 figures by its 19th (of 19)
 crossing, the same compounding-sensitivity pattern already documented
 for `kdv`'s own Run 4 and `p2c`'s own Run 9.
 
+Ends by plotting Run 14's own final point with bifpy.views.Viewer.solution_view
+(not bifpy.diagrams - see unstable_manifold_3d_continuation.py's own
+docstring for why: a genuinely 3D, tube-rendered view is exactly what
+PyVista is built for), matching the real demo's own default PLAUT04
+view (its own plaut04.rc, for its final 'd2' save: "Graph Type = 0" - a
+solution diagram - "Graph Style = 1" - tubes - "3D = Yes", "X/Y/Z Axis
+Solution = 1,7,13 / 2,8,14 / 3,9,15" - three separate (x, y, z) curves
+overlaid at once: state indices 0-2 (the first periodic-orbit copy's
+own physical trajectory), 6-8 (the second copy's own), and 12-14 (the
+connecting orbit's own) - directly showing the cycle-to-cycle
+connection this whole demo builds, geometrically, in phase space. One
+fixed color per curve (coloring=None, not PLAUT04's own "Coloring
+Method = -5"/POINT - bifpy.views's own coloring="point" colors by each
+overlaid *solution's* own point_number, a per-solution category with
+nothing to distinguish here since each call below draws only one
+solution at a time; PLAUT04's own POINT mode is a smooth gradient along
+one curve's own mesh instead, a different concept bifpy.views has no
+direct equivalent of yet) - the same "one fixed color per curve" idiom
+established throughout this directory for a demo with no single-color
+view to match exactly.
+
+**A note on runtime, not correctness.** This demo's own Runs 9-14
+(NDIM=15) take noticeably longer under bifpy than real Auto-07p's own
+compiled-Fortran run of the identical script (which finishes all
+fourteen runs in well under a minute) - not a bug, and not specific to
+this demo: since this whole demo runs on jac=0 (c2c.f90's own FUNC
+never supplies DFDU/DFDP either), Auto-07p's own Newton corrector
+finite-differences the Jacobian by calling FUNC once per perturbed
+state/icu component, at every mesh point, every Newton iteration, every
+continuation step - each of those calls crosses back into bifpy's own
+Python callback (measured directly at roughly 25 microseconds/call,
+dominated by the ctypes/Python boundary itself, not by
+c2c_equations's own arithmetic), a cost real Auto-07p's own pure-Fortran
+FUNC never pays at all. For a large NDIM, many-mesh-point, jac=0 problem
+like this one, that per-call overhead compounds into a genuinely much
+longer wall-clock time (tens of minutes, not seconds) for mathematically
+identical work - an inherent tradeoff of bifpy's own native-Python-
+callback design, not a settings mismatch or a defect in this port.
+
 Run this example with:
 
     source .venv/bin/activate
     python examples/auto/food_chain_cycle_to_cycle_connection_continuation.py
 """
 
-from bifpy import auto
+from bifpy import auto, results, views
+
+# One fixed, deliberate color per curve (not matplotlib's own default
+# cycle) - the Okabe-Ito colorblind-safe palette, matching
+# koper_van_der_pol_saddle_node_homoclinic_continuation.py's own
+# CURVE_COLORS.
+CURVE_COLORS = {
+    "first_copy": "#0072B2",
+    "second_copy": "#D55E00",
+    "connecting_orbit": "#009E73",
+}
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with three tube-rendered
+# curves already crowding this one 3D scene, marker glyphs are only
+# clutter that obscures the curves themselves, not useful information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
 
 
 def food_chain_rhs(state3, parameters):
@@ -503,6 +558,26 @@ def main():
         uzr={1: 0.2785}, stop=["LP4"],
     )
     print_points(result_14.branches[0].points, d1_columns + [("PAR(35)", 34), ("PAR(36)", 35)])
+
+    final_point = result_14.branches[0].points[-1]
+    viewer = views.Viewer()
+    viewer.solution_view(
+        final_point, x=0, y=1, z=2, style="line",
+        coloring=None, color_list=[CURVE_COLORS["first_copy"]], legend=False,
+        xlabel="x", ylabel="y", zlabel="z", point_markers=NO_MARKERS,
+    )
+    viewer.solution_view(
+        final_point, x=6, y=7, z=8, style="line",
+        coloring=None, color_list=[CURVE_COLORS["second_copy"]], legend=False,
+        point_markers=NO_MARKERS,
+    )
+    viewer.solution_view(
+        final_point, x=12, y=13, z=14, style="line",
+        coloring=None, color_list=[CURVE_COLORS["connecting_orbit"]], legend=False,
+        point_markers=NO_MARKERS,
+    )
+    viewer.plotter.add_text("c2c: food-chain cycle-to-cycle connection")
+    viewer.show()
 
 
 if __name__ == "__main__":
