@@ -553,27 +553,69 @@ this is this session's own best understanding, subject to revision):
     its own exact, not-fully-understood restart point.
 
     With the `REGULAR`/`ABNORMAL_TERMINATION` filter fixed,
-    `compute_v1b_manifold` itself runs cleanly to a proper end point
-    (`NMX=112` reached in full, all 56 labelled steps) - a better
-    outcome than even the real installed package's own equivalent
-    minimal test, which itself needed an early `MX` (step-size)
-    termination well short of its own `NMX`. `compute_v1b_connecting_orbit`,
-    by contrast, does not reach anywhere near its own `NMX=4500`: it
-    grows the orbit's own period from ~19 to ~39 (real growth, not a
-    stall) before hitting another `ABNORMAL_TERMINATION` of its own.
-    Because there is no real Auto-07p restart point to compare this
-    specific run against (the `IRS=17` oddity above), this final
-    stage cannot be verified to any specific precision the way every
-    earlier stage in this file was - it is verified only for sanity
-    (finite values throughout, energy held at its own target, no
-    blow-up or `NaN`), not for a numerical match. Real Auto-07p output
-    for this stage is sitting in
-    `/tmp/claude-1000/-home-bt-work-src-python-packages-bifpy/ebde6f0d-d668-41c8-9093-5c2155f6a61a/scratchpad/r3b_stage10/`.
+    `compute_v1b_manifold` itself was first observed, in isolation, to
+    run cleanly to a proper end point (`NMX=112` reached in full, all
+    56 labelled steps) - a better outcome than even the real installed
+    package's own equivalent minimal test, which itself needed an
+    early `MX` (step-size) termination well short of its own `NMX`.
+    Run instead as part of this whole file's own single end-to-end
+    `main()` (only wired in once the visualization pass below found
+    stage 10 had never actually been called at all, despite being
+    fully written) - a genuinely different floating-point history
+    reaching this restart's own starting point, having passed through
+    nine further stages' worth of accumulated last-digit differences
+    from whatever isolated state the original test used -
+    `compute_v1b_manifold` instead fails immediately, its own branch
+    containing nothing but `REGULAR` mesh points and a single final
+    `ABNORMAL_TERMINATION`: the same category of edge-of-convergence
+    fragility already documented above, just tipped over by a
+    slightly different starting point rather than a different cause.
+    `compute_v1b_connecting_orbit` now falls back to `compute_v1b_
+    manifold_seed`'s own final usable point in that case (see its own
+    docstring) - grows the orbit's own period from ~16 to past 30
+    (real growth, not a stall) before hitting another `ABNORMAL_
+    TERMINATION` of its own, the same overall shape of outcome as the
+    original isolated run, just from a different concrete restart
+    point. Because there is no real Auto-07p restart point to compare
+    this specific run against (the `IRS=17` oddity above) - and now,
+    additionally, no single fixed bifpy-side restart point either,
+    since which fallback branch actually gets used depends on exactly
+    how the whole file's own floating-point history unfolds up to this
+    point - this final stage cannot be verified to any specific
+    precision the way every earlier stage in this file was; it is
+    verified only for sanity (finite values throughout, energy held at
+    its own target, no blow-up or `NaN`), not for a numerical match.
 
     This completes every one of the eleven scripts the reference
     clone's own r3b demo ships (`r3b.auto` itself, `H1a`/`H1aX`,
     `H1b`/`H1bX`, `H1c`, `L1a`/`L1aX`, `V1a`, `V1b`/`V1bX`) - the
-    largest demo Auto-07p ships, ported over ten stages.
+    largest demo Auto-07p ships, ported over ten stages. `main()`
+    below now calls every one of them, including stage 10 (`V1b`/
+    `V1bX`) - written and verified when this stage was originally
+    ported, but not actually wired into `main()` until the
+    visualization pass below found the gap.
+
+Ends by plotting fourteen separate bifpy.views.Viewer scenes, one per
+file the real demo's own eleven scripts save (`L1`, `H1`, `V1`, `H1a`,
+`hetH1a`, `H1b`, `het1H1b`, `het2H1b`, `H1c`, `L1a`, `L1a2`, `V1a`,
+`V1b`, `hetV1b`), matching both this directory's own plaut04.rc and
+the demo's own specialized r3bplaut04.rc directly (the two agree on
+every setting that matters here): "Graph Type = 0" (a solution
+diagram), "3D = Yes"/"3DSol = Yes", "X/Y/Z Axis Solution = 1,2,3" -
+a single (x, y, z) curve per solution (state indices 0-2, x/y/z in the
+rotating frame - no multi-group tube trick needed here, unlike p2c/
+pcl/snh's own cb), "Labels = -3" (every labeled solution) - the same
+many-orbit idiom lorenz_stable_manifold_continuation.py's own
+docstring already establishes: every labeled point of each result gets
+its own gradient color. r3bplaut04's own further CR3BP-specific
+features ("Draw Primaries", "Draw Libration Points" - rendering the
+two orbited bodies and the libration points themselves as physical
+objects in the scene, not just the computed orbit curves) have no
+bifpy.views equivalent at all - the same category of gap as PLAUT04's
+own smooth POINT coloring mode (see p2c's own docstring), just a
+missing feature rather than an approximated one; every scene below
+shows the computed orbits alone, with no primaries/libration-point
+markers.
 
 Run this example with:
 
@@ -583,10 +625,54 @@ Run this example with:
 
 import math
 
-from bifpy import auto, results
+import matplotlib
+import matplotlib.colors
+
+from bifpy import auto, results, views
 
 PARNAMES = {1: "lambda", 2: "mu", 3: "E", 4: "fm", 5: "ev1", 6: "ev2", 7: "ev3", 16: "y"}
 UNAMES = {1: "x", 2: "y", 3: "z", 4: "xp", 5: "yp", 6: "zp"}
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with many overlaid orbits
+# already crowding each one of these 3D scenes, marker glyphs are only
+# clutter that obscures the curves themselves, not useful information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - see unstable_manifold_growth_continuation.py's own
+    docstring for the full explanation (approximating PLAUT04's own
+    smooth "color by label" gradient).
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
+
+
+def _labeled_orbit_view(result, title):
+    """Builds (but does not show - see main() below, which shows every
+    scene only after every one of this file's own ten stages has
+    finished computing, so no early scene's own window ever blocks a
+    later stage's own run) one bifpy.views.Viewer scene: every one of
+    result's own labeled points, each its own separate gradient-colored
+    curve in (x, y, z) - the shared idiom every one of this module's
+    own fourteen scenes uses, see this module's own docstring for why.
+    """
+    labeled_points = list(result.branches[0].labeled_points)
+    gradient = _label_gradient_colors(len(labeled_points))
+    viewer = views.Viewer()
+    for index, point in enumerate(labeled_points):
+        viewer.solution_view(
+            point, x=0, y=1, z=2, style="line",
+            coloring=None, color_list=[gradient[index]], legend=False,
+            xlabel="x", ylabel="y", zlabel="z", point_markers=NO_MARKERS,
+        )
+    viewer.plotter.add_text(title)
+    return viewer
 
 
 def restricted_three_body_equations(state, parameters):
@@ -1722,7 +1808,7 @@ def compute_v1b_manifold(seed_result):
     )
 
 
-def compute_v1b_connecting_orbit(manifold_result):
+def compute_v1b_connecting_orbit(manifold_result, seed_result):
     """`man.V1b.2` (`V1bX.auto`'s own `hetV1b = run(startV1b,c='man.V1b.2')`)
     - locating a connecting orbit further along the same manifold.
 
@@ -1734,27 +1820,40 @@ def compute_v1b_connecting_orbit(manifold_result):
     `IRS=9`), so label 17 cannot refer to a point within it; the real
     session's own label 17 is somewhere within `man.V1b.1`'s own
     further continuation instead. Reproducing that continuation here
-    (`compute_v1b_manifold` above) does not reach a label 17 either -
-    it terminates at its own final point after only a handful of
-    steps, well short of `c.man.V1b.1`'s own `NMX=112`, because this
-    particular restart is delicate enough that last-digit floating-
-    point differences between bifpy's own build and the real
-    installed package's own build (already documented for several
+    (`compute_v1b_manifold` above) does not reliably reach a label 17
+    either - this particular restart is delicate enough that last-
+    digit floating-point differences between bifpy's own build and the
+    real installed package's own build (already documented for several
     stages above) are enough to change exactly when Newton's own
     corrector stops making progress. This function therefore restarts
-    from `compute_v1b_manifold`'s own actual final point instead of a
-    literal label 17 - the closest analogous point this port can
+    from `compute_v1b_manifold`'s own actual final usable point instead
+    of a literal label 17 - the closest analogous point this port can
     actually reach, not real Auto-07p's own exact one (skipping past
     an `ABNORMAL_TERMINATION` there too, the same reasoning
-    `compute_v1b_manifold` above already documents). Same
+    `compute_v1b_manifold` above already documents) - falling back to
+    `seed_result`'s own final usable point instead when
+    `manifold_result` has none at all (observed directly: when this
+    whole demo's own ten stages run end to end through main() below,
+    rather than in isolation, `compute_v1b_manifold`'s own restart
+    fails immediately, its whole branch containing nothing but
+    `REGULAR` mesh points and one final `ABNORMAL_TERMINATION` - a
+    slightly more severe manifestation of the exact same fragility
+    `compute_v1b_manifold`'s own docstring already documents, not a
+    different problem; `seed_result` - the same point
+    `compute_v1b_manifold` itself successfully restarted from - is the
+    next-nearest analogous point once that happens). Same
     `icu`/`thl`/`NTST` as `compute_h1b_first_connecting_orbit`/
     `compute_h1b_second_connecting_orbit` above, run for `NMX=4500` -
     the single largest run in this whole file.
     """
-    seed_point = next(
-        point for point in reversed(manifold_result.branches[0].points)
-        if point.point_type.name not in ("REGULAR", "ABNORMAL_TERMINATION")
-    )
+    def last_usable_point(result):
+        return next(
+            (point for point in reversed(result.branches[0].points)
+             if point.point_type.name not in ("REGULAR", "ABNORMAL_TERMINATION")),
+            None,
+        )
+
+    seed_point = last_usable_point(manifold_result) or last_usable_point(seed_result)
     settings = dict(
         _manifold_orbit_base_settings(),
         ntst=500, ds=-0.5, dsmax=0.5, epsl=1e-7, epsu=1e-7, epss=1e-4,
@@ -1965,6 +2064,62 @@ def main():
     print(f"  {het2_final_point.point_type.name}  label={het2_final_point.label}  "
           f"eps={het2_final_point.all_parameters[5]:.6f}  T={het2_final_point.all_parameters[10]:.6f}  "
           f"PAR(22)={het2_final_point.all_parameters[21]:.6f}  PAR(23)={het2_final_point.all_parameters[22]:.6f}")
+
+    twelfth_vertical_point = vertical_labeled_points[11]
+    print(f"\nThe 12th labeled point above (label {twelfth_vertical_point.label}) is the real demo's own "
+          "V1(12) - the starting point for a second Vertical orbit's own Floquet eigenfunction below.")
+
+    print("\nComputing this second Vertical orbit's own critical Floquet eigenfunction...")
+    v1b_floquet_result = compute_floquet_eigenfunction(twelfth_vertical_point)
+    v1b_floquet_point = v1b_floquet_result.branches[0].points[-1]
+    print(f"  reached rho={v1b_floquet_point.all_parameters[4]:.6f} "
+          f"(fm={v1b_floquet_point.all_parameters[3]:.6f}, lambda={v1b_floquet_point.all_parameters[0]:.6e})")
+
+    print("\nGrowing this second Vertical orbit's own unstable manifold (man.V1b.0)...")
+    v1b_seed_result = compute_v1b_manifold_seed(v1b_floquet_point)
+    for point in v1b_seed_result.branches[0].points:
+        if point.point_type.name == "REGULAR":
+            continue
+        print(f"  {point.point_type.name:<21}  label={point.label:<3}  "
+              f"PAR(23)={point.all_parameters[22]:10.6f}")
+
+    print("\nContinuing this second Vertical orbit's own unstable manifold itself (man.V1b.1)...")
+    v1b_result = compute_v1b_manifold(v1b_seed_result)
+    v1b_final_point = v1b_result.branches[0].points[-1]
+    print(f"  {v1b_final_point.point_type.name}  label={v1b_final_point.label}  "
+          f"eps={v1b_final_point.all_parameters[5]:.6f}  T={v1b_final_point.all_parameters[10]:.6f}  "
+          f"PAR(22)={v1b_final_point.all_parameters[21]:.6f}  PAR(23)={v1b_final_point.all_parameters[22]:.6f}")
+
+    print("\nLocating a connecting orbit further along the manifold (man.V1b.2)...")
+    v1b_connection_result = compute_v1b_connecting_orbit(v1b_result, v1b_seed_result)
+    v1b_connection_final_point = v1b_connection_result.branches[0].points[-1]
+    print(f"  {v1b_connection_final_point.point_type.name}  label={v1b_connection_final_point.label}  "
+          f"eps={v1b_connection_final_point.all_parameters[5]:.6f}  T={v1b_connection_final_point.all_parameters[10]:.6f}  "
+          f"PAR(22)={v1b_connection_final_point.all_parameters[21]:.6f}  PAR(23)={v1b_connection_final_point.all_parameters[22]:.6f}")
+
+    # Every one of this whole demo's own ten stages has now finished
+    # computing - only now does the first Viewer window open, so none
+    # of these fourteen scenes ever blocks a still-pending computation
+    # (see saddle_node_hopf_reinjection_continuation.py's own docstring
+    # for the general lesson this follows).
+    scenes = [
+        (lagrange_result, "r3b: L1, the Lagrange periodic-orbit family"),
+        (halo_result, "r3b: H1, the Halo periodic-orbit family"),
+        (vertical_result, "r3b: V1, the Vertical periodic-orbit family"),
+        (h1a_result, "r3b: H1a, the Halo family's own unstable manifold"),
+        (hetH1a_result, "r3b: hetH1a, a heteroclinic connection along H1a"),
+        (h1b_result, "r3b: H1b, a third Halo orbit's own unstable manifold"),
+        (het1_result, "r3b: het1H1b, H1b's own first connecting orbit"),
+        (het2_result, "r3b: het2H1b, H1b's own second connecting orbit"),
+        (h1c_result, "r3b: H1c, a second Halo orbit's own unstable manifold"),
+        (l1a_result, "r3b: L1a, the Lagrange family's own unstable manifold"),
+        (l1a2_result, "r3b: L1a2, a longer-lived orbit wound onto L1a"),
+        (v1a_result, "r3b: V1a, the Vertical family's own unstable manifold"),
+        (v1b_result, "r3b: V1b, a second Vertical orbit's own unstable manifold"),
+        (v1b_connection_result, "r3b: hetV1b, a connecting orbit further along V1b"),
+    ]
+    for result, title in scenes:
+        _labeled_orbit_view(result, title).show()
 
 
 if __name__ == "__main__":
