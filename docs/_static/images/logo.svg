@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="512"
+    height="512"
+    viewBox="0 0 512 512">
+
+    <defs>
+        <!-- Standard upright heart -->
+        <path id="heart"
+            d="
+                M256 464
+                C230 438 104 336 56 238
+                C14 153 60 64 146 64
+                C199 64 235 93 256 128
+                C277 93 313 64 366 64
+                C452 64 498 153 456 238
+                C408 336 282 438 256 464
+                Z"/>
+
+        <!-- Rotate to make the heart horizontal (pointing right) -->
+        <clipPath id="heartClip">
+            <use href="#heart"
+                 transform="rotate(90 256 256)"/>
+        </clipPath>
+    </defs>
+
+    <g clip-path="url(#heartClip)">
+        <!-- Upper half (blue) -->
+        <rect
+            x="0"
+            y="0"
+            width="512"
+            height="250"
+            fill="#012169"/>
+
+        <!-- White divider -->
+        <rect
+            x="0"
+            y="250"
+            width="512"
+            height="12"
+            fill="#FFFFFF"/>
+
+        <!-- Lower half (red) -->
+        <rect
+            x="0"
+            y="262"
+            width="512"
+            height="250"
+            fill="#C8102E"/>
+    </g>
+
+</svg>
