@@ -110,6 +110,34 @@ labeled point despite `jac=0` (full finite differences) throughout.
 No unintended `ABNORMAL_TERMINATION` anywhere in this port, on the
 first real attempt.
 
+Ends by plotting one bifpy.views.Viewer scene, matching p2c.auto's own
+single save() call ('cont', the two-parameter locus) and this
+directory's own plaut04.rc directly (confirmed against a live real
+plaut04 window): "Graph Type = 0" - a solution diagram - "3D = Yes",
+"Graph Style = 1" - tubes, drawn as lines here instead, the same
+substitution every other bifpy.views demo in this directory already
+makes - "X/Y/Z Axis Solution = 1,4,7 / 2,5,8 / 3,6,9" - three separate
+(x, y, z) curves overlaid at once, per solution: state indices 0-2
+(the periodic orbit itself), 3-5 (its own adjoint eigenfunction), and
+6-8 (the connecting orbit) - the same three-group idiom saddle_node_
+hopf_reinjection_continuation.py's own cb already establishes for a
+genuinely analogous structure (a cycle plus an eigenfunction plus a
+connecting orbit, all sharing one state vector). "Labels = -3" (every
+labeled solution) - confirmed live, the real default view overlays
+every one of the 450-step forward/backward run's own many labeled
+connections at once (a family of nested spiral loops), not just one -
+the same many-orbit idiom lorenz_stable_manifold_continuation.py's own
+docstring already establishes, generalized here to three groups per
+orbit instead of one: each labeled point (both directions together)
+gets its own single gradient color, shared across its own three
+groups, so the three curves belonging to one specific connection stay
+visually associated while still being distinguishable from every other
+one. "Coloring Method = -5" (POINT, a smooth gradient along each
+individual curve's own mesh) has no direct bifpy.views equivalent yet
+- approximated by the per-solution LABEL-style gradient instead, the
+same approximation already used throughout this directory wherever
+PLAUT04's own smooth coloring modes have no bifpy.views counterpart.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -118,7 +146,30 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib
+import matplotlib.colors
+
+from bifpy import auto, results, views
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - see unstable_manifold_growth_continuation.py's own
+    docstring for the full explanation (approximating PLAUT04's own
+    smooth "color by label"/"color by point" gradient).
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
+
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with three overlaid curves
+# already crowding this one 3D scene, marker glyphs are only clutter
+# that obscures the curves themselves, not useful information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
 
 
 def lorenz_rhs(state3, parameters):
@@ -401,6 +452,29 @@ def main():
     )
     print("  backward:")
     print_points(result_backward.branches[0].points, r_columns + [("sigma", 2)])
+
+    labeled_points = list(result_forward.branches[0].labeled_points) + list(result_backward.branches[0].labeled_points)
+    gradient = _label_gradient_colors(len(labeled_points))
+    viewer = views.Viewer()
+    for index, point in enumerate(labeled_points):
+        color = gradient[index]
+        viewer.solution_view(
+            point, x=0, y=1, z=2, style="line",
+            coloring=None, color_list=[color], legend=False,
+            xlabel="x", ylabel="y", zlabel="z", point_markers=NO_MARKERS,
+        )
+        viewer.solution_view(
+            point, x=3, y=4, z=5, style="line",
+            coloring=None, color_list=[color], legend=False,
+            point_markers=NO_MARKERS,
+        )
+        viewer.solution_view(
+            point, x=6, y=7, z=8, style="line",
+            coloring=None, color_list=[color], legend=False,
+            point_markers=NO_MARKERS,
+        )
+    viewer.plotter.add_text("p2c: Lorenz point-to-cycle connection")
+    viewer.show()
 
 
 if __name__ == "__main__":
