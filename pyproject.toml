@@ -25,6 +25,8 @@ dependencies = [
 # it at all. Install with `pip install bifpy[views]` to use bifpy.views.
 views = ["pyvista", "imageio-ffmpeg"]
 test = ["pytest", "pyvista", "imageio-ffmpeg"]
+# Builds the Sphinx user manual under docs/ (`sphinx-build docs docs/_build/html`).
+docs = ["sphinx"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }

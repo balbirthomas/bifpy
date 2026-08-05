@@ -2,6 +2,10 @@
 docs/TODO.md
 docs/TODO_HISTORY.md
 
+# Sphinx build output (docs/conf.py, docs/index.rst, ... are the
+# actual documentation sources and are tracked normally).
+docs/_build/
+
 # Fortran build artifacts
 auto/src/*.o
 auto/src/*.mod
