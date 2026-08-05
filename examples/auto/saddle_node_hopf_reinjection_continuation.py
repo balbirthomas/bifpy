@@ -93,6 +93,47 @@ own Python front end while capturing this ground truth - unrelated to
 this port or to Auto-07p's own Fortran solver - see `docs/TODO.md` -
 worked around locally to still capture it in full).
 
+Ends by plotting three separate bifpy.views.Viewer scenes, one per
+sub-demo, matching this directory's own shared plaut04.rc (confirmed
+directly: "Graph Type = 0" - a solution diagram, not a bifurcation
+diagram, unlike every other plaut04.rc-carrying demo in this directory
+so far - "3DSol = Yes", "Graph Style = 0" - lines - "X/Y/Z Axis
+Solution = 1,7,10 / 2,8,11 / 3,9,12" - three separate (x, y, z) curves
+overlaid at once: state indices 0-2 (the periodic orbit itself,
+xgamma/ygamma/phigamma), 6-8 (the first connecting orbit, integrated
+away from it), and 9-11 (the second connecting orbit, integrated
+backwards from equilibrium "b") - the same idiom food_chain_cycle_to_
+cycle_connection_continuation.py's own docstring already establishes,
+here literally the same rc convention that demo's own port also
+matches, just discovered independently). Those three state-index
+groups are only ever all simultaneously populated once NDIM reaches
+12 - true only for `cb` (Run 8 onward) - so each sub-demo's own scene
+uses only as many of the three groups as it actually has: `h1b` (never
+past NDIM=3) gets one group and, since it has no second/third copy to
+distinguish, instead overlays every one of its own twenty-plus labeled
+folds (both directions) as its own separate curve, gradient-colored by
+label - the same many-orbit idiom lorenz_stable_manifold_continuation.py's
+own docstring already establishes, since a single-orbit view here would
+have nothing else to show; `tb` (NDIM=9, no second connecting orbit)
+gets two groups, from its own Run 7's own final point (a FOLD); `cb`
+(NDIM=12) gets all three, from `seed_8` - the point right after Run 7
+closes the Lin gap, not any later point of Run 8's own further
+continuation in nu1/nu2 (profiled directly: Run 8's own final point,
+with delta chased all the way to -3e-3, has its own orbit and second
+connecting orbit both numerically degenerate there - amplitude ~1e-5
+and ~1e-21 respectively against the third group's own ~0.4 scale - two
+of the three "parts" would be invisible dots, not a rendering bug but
+a poor choice of which point to show; see view_cb's own docstring).
+Every scene fully suppresses marker glyphs (point_markers=NO_MARKERS)
+and draws lines, not tubes. Each of the three sub-demos (run_h1b/
+run_cb/run_tb) only ever returns the data its own Viewer scene needs
+(view_h1b/view_cb/view_tb, called separately) - main() runs all three
+sub-demos to completion first and only opens the first Viewer window
+once every one of them is done, so an early sub-demo's own plot window
+never blocks a later sub-demo's own computation (it still blocks the
+*next plot* until closed, same as every other bifpy.views demo in this
+directory, just never a computation).
+
 Run this example with:
 
     source .venv/bin/activate
@@ -102,7 +143,36 @@ Run this example with:
 import dataclasses
 import math
 
-from bifpy import auto
+import matplotlib
+import matplotlib.colors
+
+from bifpy import auto, results, views
+
+# One fixed, deliberate color per curve (not matplotlib's own default
+# cycle) - the Okabe-Ito colorblind-safe palette, matching
+# koper_van_der_pol_saddle_node_homoclinic_continuation.py's own
+# CURVE_COLORS.
+CB_CURVE_COLORS = {"orbit": "#0072B2", "connecting_orbit_1": "#D55E00", "connecting_orbit_2": "#009E73"}
+TB_CURVE_COLORS = {"orbit": "#0072B2", "connecting_orbit": "#D55E00"}
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with several overlaid curves
+# already crowding each one of these 3D scenes, marker glyphs are only
+# clutter that obscures the curves themselves, not useful information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - see unstable_manifold_growth_continuation.py's own
+    docstring for the full explanation (approximating PLAUT04's own
+    smooth "color by label" gradient).
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
 
 
 def saddle_node_hopf_rhs(state3, parameters):
@@ -502,6 +572,29 @@ def run_h1b():
     print("  backward:")
     print_points(result_backward.branches[0].points, [("nu1", 0), ("nu2", 1)])
 
+    return list(result_forward.branches[0].labeled_points) + list(result_backward.branches[0].labeled_points)
+
+
+def view_h1b(labeled_points):
+    """Builds (but does not show - see main() below, which shows every
+    sub-demo's own Viewer only after every one of them has finished
+    computing, so an early one's own window never blocks a later one's
+    own run) run_h1b's own Viewer scene: every one of its own twenty-
+    plus labeled folds (both directions), each its own separate
+    gradient-colored curve - see this module's own docstring for why.
+    """
+    gradient = _label_gradient_colors(len(labeled_points))
+    viewer = views.Viewer()
+    for index, point in enumerate(labeled_points):
+        viewer.solution_view(
+            point, x=0, y=1, z=2, style="line",
+            coloring=None, color_list=[gradient[index]], legend=False,
+            xlabel="xgamma", ylabel="ygamma", zlabel="phigamma",
+            point_markers=NO_MARKERS,
+        )
+    viewer.plotter.add_text("snh (h1b): 1-reinjection homoclinic orbit, every fold")
+    return viewer
+
 
 def run_shared_setup(itmx, dsmin, initial_ds_sign):
     """Runs 1-4, common to both `cb` and `tb`: find equilibrium "a"
@@ -636,6 +729,42 @@ def run_cb():
     print("  backward (to the first fold):")
     print_points(result_8b.branches[0].points, [("nu1", 0), ("nu2", 1), ("delta", 4)])
 
+    return seed_8
+
+
+def view_cb(representative_point):
+    """Builds run_cb's own Viewer scene: the periodic orbit and both
+    connecting orbits, overlaid, from one representative point -
+    seed_8 (right after Run 7 closes the Lin gap), not any later point
+    of Run 8's own further continuation in nu1/nu2: profiling Run 8's
+    own final point directly (delta chased all the way to -3e-3) found
+    its own orbit and second connecting orbit both numerically
+    degenerate there (amplitude ~1e-5 and ~1e-21 respectively, against
+    the third group's own ~0.4 scale) - two of the scene's own three
+    "parts" would be invisible dots, not a rendering bug but a poor
+    choice of which point to show. seed_8 - literally "the resulting
+    connection" this module's own run_cb docstring already describes -
+    has genuinely visible structure in all three groups instead.
+    """
+    viewer = views.Viewer()
+    viewer.solution_view(
+        representative_point, x=0, y=1, z=2, style="line",
+        coloring=None, color_list=[CB_CURVE_COLORS["orbit"]], legend=False,
+        xlabel="x", ylabel="y", zlabel="phi", point_markers=NO_MARKERS,
+    )
+    viewer.solution_view(
+        representative_point, x=6, y=7, z=8, style="line",
+        coloring=None, color_list=[CB_CURVE_COLORS["connecting_orbit_1"]], legend=False,
+        point_markers=NO_MARKERS,
+    )
+    viewer.solution_view(
+        representative_point, x=9, y=10, z=11, style="line",
+        coloring=None, color_list=[CB_CURVE_COLORS["connecting_orbit_2"]], legend=False,
+        point_markers=NO_MARKERS,
+    )
+    viewer.plotter.add_text("snh (cb): periodic orbit and both connecting orbits, Lin's method")
+    return viewer
+
 
 def trace_fold_locus(starting_point, base_settings, lp_point, icu, thl, ds_sign):
     """Traces a fold as its own two-parameter locus (`ISW=2`),
@@ -735,14 +864,48 @@ def run_tb():
     print_points(right_a.branches[0].points, [("nu1", 0), ("nu2", 1), ("delta", 4)])
     print_points(right_b.branches[0].points, [("nu1", 0), ("nu2", 1), ("delta", 4)])
 
+    return result_7.branches[0].points[-1]
+
+
+def view_tb(representative_point):
+    """Builds run_tb's own Viewer scene: the periodic orbit and its
+    one connecting orbit, overlaid, from Run 7's own final point (a
+    FOLD - profiled directly, both groups have genuinely visible
+    structure there, unlike run_cb's own final point - see view_cb's
+    own docstring).
+    """
+    viewer = views.Viewer()
+    viewer.solution_view(
+        representative_point, x=0, y=1, z=2, style="line",
+        coloring=None, color_list=[TB_CURVE_COLORS["orbit"]], legend=False,
+        xlabel="x", ylabel="y", zlabel="phi", point_markers=NO_MARKERS,
+    )
+    viewer.solution_view(
+        representative_point, x=6, y=7, z=8, style="line",
+        coloring=None, color_list=[TB_CURVE_COLORS["connecting_orbit"]], legend=False,
+        point_markers=NO_MARKERS,
+    )
+    viewer.plotter.add_text("snh (tb): periodic orbit and its connecting orbit, tangency method")
+    return viewer
+
 
 def main():
     print("=== h1b ===\n")
-    run_h1b()
+    h1b_labeled_points = run_h1b()
     print("\n=== cb ===\n")
-    run_cb()
+    cb_representative_point = run_cb()
     print("\n=== tb ===\n")
-    run_tb()
+    tb_representative_point = run_tb()
+
+    # Every sub-demo's own computation above finishes first - only then
+    # does the first Viewer window open, so no early sub-demo's own
+    # plot ever blocks a later sub-demo's own run (each Viewer.show()
+    # call still blocks until its own window is closed, same as every
+    # other bifpy.views demo in this directory, but that only ever
+    # holds up the *next plot*, never any further computation).
+    view_h1b(h1b_labeled_points).show()
+    view_cb(cb_representative_point).show()
+    view_tb(tb_representative_point).show()
 
 
 if __name__ == "__main__":
