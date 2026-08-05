@@ -103,6 +103,29 @@ including both of Run 6's own two Poincare-section crossings and both
 directions of Run 8's own two-parameter continuation - no
 `ABNORMAL_TERMINATION` anywhere, on the first full attempt.
 
+Ends by plotting one bifpy.views.Viewer scene, matching pcl.auto's own
+final save() call ('cont', Run 8's own two-parameter locus) and this
+directory's own plaut04.rc directly (confirmed against a live real
+plaut04 window): "Graph Type = 0" (a solution diagram), "3DSol = Yes",
+"Graph Style = 1" - tubes, drawn as lines here instead, the same
+substitution every other bifpy.views demo in this directory already
+makes - "X/Y/Z Axis Solution = 1,7,10 / 2,8,11 / 3,9,12" - three
+separate (x, y, z) curves per solution: state indices 0-2 (the
+periodic orbit itself), 6-8 (the first connecting orbit, integrated
+backwards from it), and 9-11 (the second connecting orbit, integrated
+away from the origin) - the eigenfunction (indices 3-5) is not one of
+the rc's own three groups here, unlike p2c's own analogous scene.
+"Labels = -3" (every labeled solution) - the same many-orbit idiom
+lorenz_point_to_cycle_connection_continuation.py's own p2c scene
+already establishes (confirmed live there too): every labeled point of
+Run 8's own forward and backward directions together gets its own
+single gradient color, shared across its own three groups, so the
+three curves belonging to one connection stay visually associated
+while still distinguishable from every other one. "Coloring Method =
+-5" (POINT, a smooth per-mesh gradient) has no direct bifpy.views
+equivalent yet - approximated by the per-solution gradient instead,
+the same approximation p2c's own docstring already explains.
+
 Run this example with:
 
     source .venv/bin/activate
@@ -111,7 +134,30 @@ Run this example with:
 
 import math
 
-from bifpy import auto
+import matplotlib
+import matplotlib.colors
+
+from bifpy import auto, results, views
+
+
+def _label_gradient_colors(count):
+    """count evenly-spaced colors sampled across a continuous rainbow
+    colormap - see unstable_manifold_growth_continuation.py's own
+    docstring for the full explanation (approximating PLAUT04's own
+    smooth "color by label"/"color by point" gradient).
+    """
+    colormap = matplotlib.colormaps["rainbow"]
+    return [
+        matplotlib.colors.rgb2hex(colormap(index / max(count - 1, 1)))
+        for index in range(count)
+    ]
+
+
+# Suppresses every start-point marker glyph entirely (point_markers
+# maps every results.PointType to None) - with many overlaid orbits
+# already crowding this one 3D scene, marker glyphs are only clutter
+# that obscures the curves themselves, not useful information.
+NO_MARKERS = {point_type: None for point_type in results.PointType}
 
 
 def lorenz_rhs(state3, parameters):
@@ -457,7 +503,7 @@ def main():
 
     print("\nRun 7: seeding and closing the Lin gap (eta to 0), homotopying rho towards the true connection...")
     thl = {11: 0.0, 14: 0.0, 16: 0.0}
-    settings_7 = dict(settings_6, nbc=17, nint=2, ds=-0.01, dsmin=1e-7, dsmax=0.1)
+    settings_7 = dict(settings_6, nbc=17, nint=2, npr=10, ds=-0.01, dsmin=1e-7, dsmax=0.1)
     result_7 = auto.restart(
         pcl_equations, settings_7,
         restart_point=seed_7, isw=1,
@@ -469,7 +515,7 @@ def main():
     seed_8 = _last_usable_point(result_7.branches[0].points)
 
     print("\nRun 8: keeping the gap closed, continuing in rho and beta...")
-    settings_8 = dict(settings_7, ilp=1, ds=0.1, dsmax=1.0)
+    settings_8 = dict(settings_7, ilp=1, npr=200, ds=0.1, dsmax=1.0)
     icu_8 = [1, 2, 15, 17, 16, 14, 12, 11]
     result_8a = auto.restart(
         pcl_equations, settings_8,
@@ -490,6 +536,29 @@ def main():
     )
     print("  backward (to the first fold):")
     print_points(result_8b.branches[0].points, [("rho", 0), ("beta", 1), ("delta", 14)])
+
+    labeled_points = list(result_8a.branches[0].labeled_points) + list(result_8b.branches[0].labeled_points)
+    gradient = _label_gradient_colors(len(labeled_points))
+    viewer = views.Viewer()
+    for index, point in enumerate(labeled_points):
+        color = gradient[index]
+        viewer.solution_view(
+            point, x=0, y=1, z=2, style="line",
+            coloring=None, color_list=[color], legend=False,
+            xlabel="x", ylabel="y", zlabel="z", point_markers=NO_MARKERS,
+        )
+        viewer.solution_view(
+            point, x=6, y=7, z=8, style="line",
+            coloring=None, color_list=[color], legend=False,
+            point_markers=NO_MARKERS,
+        )
+        viewer.solution_view(
+            point, x=9, y=10, z=11, style="line",
+            coloring=None, color_list=[color], legend=False,
+            point_markers=NO_MARKERS,
+        )
+    viewer.plotter.add_text("pcl: Lorenz equilibrium-to-cycle connection, Lin's method")
+    viewer.show()
 
 
 if __name__ == "__main__":
