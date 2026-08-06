@@ -249,25 +249,21 @@ def _as_array(address, length):
     address is a plain int (every FUNC_C/STPNT_C/PVLS_C/BCND_C/ICND_C/
     FOPT_C pointer argument is declared ctypes.c_void_p precisely so
     ctypes delivers one of these here, rather than a ctypes.POINTER
-    instance) - built via ctypes.Array.from_address, never via
-    np.ctypeslib.as_array(pointer, shape=...) on a POINTER instance
-    (what this function used to do): that path calls
-    ctypes.cast(pointer, derived_type).contents internally, which sets
-    up a ctypes-internal keep-alive reference cycle between the new
-    derived array and the source pointer object whenever the source
-    pointer was itself received as a callback argument - confirmed
-    directly via gc.garbage inspection (see bifpy.auto._capi's own
-    FUNC_C-and-friends comment for the full explanation, and
-    docs/TODO_HISTORY.md for the investigation that found it). With
-    this subprocess's cyclic GC permanently disabled (see this
-    module's own gc.disable() call below), such a cycle is never
-    reclaimed - harmless at the call volumes every other demo needs,
-    but a real, confirmed leak that exhausted memory and swap for
-    examples/auto/plant_bursting_nerve_cell_continuation.py's own
-    ~100 million calls. Building the array from a raw address instead
-    has nothing to keep alive in the first place - confirmed leak-free
-    over 8 million calls in isolation, with identical zero-copy
-    semantics.
+    instance), built via ctypes.Array.from_address rather than
+    np.ctypeslib.as_array(pointer, shape=...) on a POINTER instance:
+    that path calls ctypes.cast(pointer, derived_type).contents
+    internally, which sets up a ctypes-internal keep-alive reference
+    cycle between the derived array and the source pointer object
+    whenever the source pointer was itself received as a callback
+    argument (see bifpy.auto._capi's own FUNC_C-and-friends comment for
+    the full explanation). With this subprocess's cyclic GC permanently
+    disabled (see this module's own gc.disable() call below), such a
+    cycle is never reclaimed - harmless at the call volumes most demos
+    need, but enough to exhaust memory and swap for a demo with tens of
+    millions of calls (examples/auto/plant_bursting_nerve_cell_continuation.py's
+    own ~100 million calls, for example). Building the array from a raw
+    address instead has nothing to keep alive in the first place, with
+    identical zero-copy semantics.
     """
     return np.ctypeslib.as_array((ctypes.c_double * length).from_address(address))
 

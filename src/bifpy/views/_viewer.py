@@ -4,8 +4,7 @@ PLAUT04 tool's direct equivalent (see the manual's own "Plotting Tool
 PLAUT04" chapter), covering PLAUT04's core interactive-viewer
 capability (rotate/pan/zoom, several draw styles, coloring, a legend),
 click-to-pick eigenvalues/Floquet/map multipliers (Viewer.enable_picking),
-and orbit/satellite animation (Viewer.animate_solution) - see
-docs/TODO.md's own Task #103 "Phase 2" entry for the full history.
+and orbit/satellite animation (Viewer.animate_solution).
 
 Two pieces are not PLAUT04 ports at all: Viewer.bifurcation_view's own
 surface style (unlike Viewer.solution_view's own surface, which is) is
@@ -1154,14 +1153,10 @@ def solution_view(orbit, x, y, z, **kwargs):
     creates a brand-new, plain Viewer() (no arguments - see below),
     draws orbit onto it, displays it immediately (calling Viewer.show()
     for you), and returns the Viewer in case you want to keep using it
-    - the same "always fresh" pattern pyvista.plot() itself uses
-    (confirmed directly in its own source: a brand-new pyvista.Plotter
-    is created on every call, with no memory of any previous one), not
-    a "reuse the last-created viewer" convenience - see docs/TODO.md's
-    own Task #103 "Phase 2" entry for why that second, statefully-
-    reusing kind of convenience function is a deliberately separate,
-    not-yet-built feature, and for why building this one first does
-    not block building that one later.
+    - the same "always fresh" pattern pyvista.plot() itself uses (a
+    brand-new pyvista.Plotter is created on every call, with no memory
+    of any previous one), not a "reuse the last-created viewer"
+    convenience, which this function does not attempt to provide.
 
     kwargs are forwarded entirely to Viewer.solution_view itself, not
     split between it and the Viewer() constructor - there is no way to

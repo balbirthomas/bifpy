@@ -44,7 +44,9 @@ everything this tutorial left out:
    is instead for contributing to bifpy itself: its package layout,
    its subprocess/worker architecture, and its testing conventions.
 
-If something you need turns out to be missing from bifpy entirely -
-an Auto-07p capability with no bifpy equivalent yet - it is very
-likely already noted, with the specific gap it corresponds to, in the
-project's own ``docs/TODO.md``.
+If something you need turns out to be missing from bifpy entirely - an
+Auto-07p capability with no bifpy equivalent yet - that is a gap to
+close, not a permanent limitation: full feature parity with Auto-07p
+is one of bifpy's own explicit, standing design goals (see
+``AGENTS.md`` at the repository root), and gaps found in practice are
+closed as they turn up.

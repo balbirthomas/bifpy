@@ -76,9 +76,10 @@ If something you need is not covered
 -------------------------------------------
 
 If, while adapting a demo, you find an Auto-07p capability with no
-bifpy equivalent, it belongs in the project's ``docs/TODO.md``,
-naming the specific gap and which demo (if any) it blocks - see
-``docs/TODO.md``'s own guidelines for the expected format.
+bifpy equivalent, that is a gap in bifpy to close, not a permanent
+limitation - see ``AGENTS.md`` at the repository root for the
+project's own standing feature-parity goal and how a contributor
+tracks and works through gaps like this one.
 
 This concludes the User Guide. See :doc:`../api/index` for the
 complete API reference, or :doc:`../reference/index` to start

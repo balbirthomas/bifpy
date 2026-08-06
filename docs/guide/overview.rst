@@ -147,5 +147,6 @@ Auto-07p's own Unix/CLUI-level ``@r``/``@p`` shell commands and its
 Tcl/Tk GUI have no bifpy equivalent at all, by design - bifpy's own
 entry points are :func:`~bifpy.auto.run`/:func:`~bifpy.auto.restart`
 directly, not a wrapped command shell). Any such gap that is a genuine
-Auto-07p feature bifpy still lacks is tracked, with the specific
-blocked capability named, in the project's ``docs/TODO.md``.
+Auto-07p feature bifpy still lacks is a gap to close, not a permanent
+limitation - see ``AGENTS.md`` at the repository root for bifpy's own
+standing feature-parity goal.
