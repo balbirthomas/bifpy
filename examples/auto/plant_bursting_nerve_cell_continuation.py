@@ -74,6 +74,17 @@ more or fewer steps to cover the same final approach, landing on the
 same gI and period to 7+ significant digits either way, not a
 different result.
 
+All three calls below run through bifpy.auto's transpile=True native-
+execution fast path (see docs/guide/native_execution.rst) rather than
+the interpreted default - exactly the regime that path exists for
+(jac=0, thousands of continuation steps, every one of them a finite-
+differenced NDIM=5 residual evaluation - genuinely close to the
+~100 million individual calls that would otherwise each cross the
+Python/ctypes boundary). transpile=True reproduces the point-number
+matches described above exactly (PT221/240/489/1261/3875, all three
+runs' own final point counts) - the whole demo, all three runs
+together, completes in well under two minutes.
+
 pla ships no plaut04.rc of its own and its own pla.auto never calls
 plot() either, so there is no official PLAUT04 view to match here -
 ends instead by plotting two bifpy.diagrams.bifurcation_diagram
@@ -225,7 +236,7 @@ def main():
     print("Run 1: continuing the equilibrium in gI...")
     result_1 = auto.run(
         plant_model, starting_point, equilibrium_settings, icu=[1],
-        uzstop={1: -120.0}, thl=thl,
+        uzstop={1: -120.0}, thl=thl, transpile=True,
     )
     all_points_1 = [p for branch in result_1.branches for p in branch.points]
     print_points(all_points_1, gi_column)
@@ -238,7 +249,7 @@ def main():
     result_2 = auto.restart(
         plant_model, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
         restart_point=hopf_1, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
-        uzstop={auto.PERIOD_INDEX: 10000.0}, thl=thl,
+        uzstop={auto.PERIOD_INDEX: 10000.0}, thl=thl, transpile=True,
     )
     points_2 = result_2.branches[0].points
     last_2 = points_2[-1]
@@ -250,6 +261,7 @@ def main():
         plant_model, periodic_orbit_settings, icu=[1, auto.PERIOD_INDEX],
         restart_point=hopf_2, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT,
         uzr={1: [1.25, 1.5, 1.75, 2.1, 2.62]}, uzstop={auto.PERIOD_INDEX: 50000.0}, thl=thl,
+        transpile=True,
     )
     points_3 = result_3.branches[0].points
     period_period_column = [("gI", 0), ("period", 1)]
