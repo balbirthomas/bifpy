@@ -11,6 +11,7 @@ auto/src/*.o
 auto/src/*.mod
 auto/depends/*.o
 auto/capi/*.o
+auto/native/*.o
 auto/lib/
 
 # auto/update's cache of the upstream auto-07p repository

@@ -2192,3 +2192,182 @@ def write_dat_file(normalized_time, state, path):
         for t, point_state in zip(normalized_time, state):
             values = " ".join(repr(float(v)) for v in (t, *point_state))
             f.write(values + "\n")
+
+
+# BifpySettings' own scalar fields that map directly onto a real
+# AUTO-Constants file's own integer-valued keyword, in Auto-07p's own
+# real spelling (auto/src/io.f90's own ICONSTANTS table) - every entry
+# READC (io.f90) itself recognizes as an integer-valued constant,
+# except nicu/use_dat (bifpy's own struct-internal bookkeeping fields,
+# never caller-facing - see BifpySettings' own class docstring) and
+# nunstab/nstab/iequib/istart/itwist (HomCont-only, listed separately
+# below: auto/src/homcont.f90 parses those, not io.f90).
+_INTEGER_CONSTANT_KEYS = (
+    ("ndim", "NDIM"), ("ips", "IPS"), ("ilp", "ILP"), ("ntst", "NTST"),
+    ("ncol", "NCOL"), ("iad", "IAD"), ("iads", "IADS"), ("isp", "ISP"),
+    ("iplt", "IPLT"), ("nbc", "NBC"), ("nint", "NINT"), ("nmx", "NMX"),
+    ("npr", "NPR"), ("mxbf", "MXBF"), ("iid", "IID"), ("itmx", "ITMX"),
+    ("itnw", "ITNW"), ("nwtn", "NWTN"), ("jac", "JAC"), ("npar", "NPAR"),
+    ("ibr", "IBR"), ("lab", "LAB"), ("iis", "IIS"),
+)
+
+# BifpySettings' own real-valued fields, in Auto-07p's own real
+# spelling (io.f90's own RCONSTANTS table).
+_REAL_CONSTANT_KEYS = (
+    ("ds", "DS"), ("dsmin", "DSMIN"), ("dsmax", "DSMAX"), ("rl0", "RL0"),
+    ("rl1", "RL1"), ("a0", "A0"), ("a1", "A1"), ("epsl", "EPSL"),
+    ("epsu", "EPSU"), ("epss", "EPSS"),
+)
+
+# BifpySettings' own HomCont-only integer fields, parsed by
+# auto/src/homcont.f90's own separate keyword table rather than
+# io.f90's - listed apart from _INTEGER_CONSTANT_KEYS purely to keep
+# that provenance visible; the AUTO-Constants file itself makes no
+# textual distinction between the two tables.
+_HOMCONT_INTEGER_CONSTANT_KEYS = (
+    ("nunstab", "NUNSTAB"), ("nstab", "NSTAB"), ("iequib", "IEQUIB"),
+    ("istart", "ISTART"), ("itwist", "ITWIST"),
+)
+
+# settings dict keys write_constants_file itself consumes directly
+# (isw is a run()/restart() keyword argument, never a BifpySettings
+# field at all - see write_constants_file's own docstring for why).
+_REQUIRED_SETTINGS_KEYS = frozenset(
+    key for key, _ in _INTEGER_CONSTANT_KEYS + _REAL_CONSTANT_KEYS + _HOMCONT_INTEGER_CONSTANT_KEYS
+)
+
+
+def write_constants_file(
+    path, settings, icu=(1,), isw=1, irs=0, uzr=None, uzstop=None, ifixed=None, ipsi=None,
+    irev=None, thl=None, thu=None, stop=None, sp=None, parnames=None, unames=None, dat=None, ty=None,
+):
+    """Writes a real Auto-07p AUTO-Constants file (a "c.<name>" file,
+    in the sense of the Auto-07p manual's "The AUTO-Constants File"
+    section) to path, for bifpy.auto's transpile=True native-execution
+    fast path (bifpy.auto._process.run/restart) to hand to a compiled,
+    standalone Auto-07p executable exactly the way a real Auto-07p user
+    or demo Makefile would - as the file opened on unit 2 ("fort.2") by
+    Auto-07p's own real command-line front end (auto/native/main.f90,
+    PROGRAM AUTO), read by auto/src/io.f90's own READC and (for the
+    HomCont-only fields below) auto/src/homcont.f90's own keyword
+    table.
+
+    Every field is written explicitly - never omitted in reliance on
+    Auto-07p's own real implicit default for a missing key - since
+    settings is already expected to be fully resolved (every
+    BifpySettings field present, exactly the dict bifpy.auto._process's
+    own run/restart already build by merging a caller's settings with
+    bifpy.auto._capi._SETTINGS_DEFAULTS before this function is ever
+    called - see that dict's own docstring). Raises ValueError naming
+    whichever fields are missing if settings is not already fully
+    resolved this way, rather than silently writing a file whose
+    unstated fields would fall back to Auto-07p's own real defaults
+    regardless of what the caller actually intended - this function's
+    caller already has the authoritative merged value for every field
+    and should always pass it through explicitly.
+
+    This function writes Python dict/list-literal syntax throughout
+    (repr() on every value) because that is what a real AUTO-Constants
+    file's own value syntax already is - see AGENTS.md's own "Literal
+    port compatibility" section - not a bifpy-invented format needing
+    its own parser on the Fortran side.
+
+    settings must be a dict already resolved the way
+    bifpy.auto._process.run/restart resolve their own settings
+    argument - see BifpySettings' own class docstring for the full
+    field list and default policy. icu, uzr, uzstop, ifixed, ipsi,
+    irev, thl, thu, stop, sp, parnames, unames and dat all follow
+    exactly the same conventions documented on bifpy.auto._process.run's
+    own docstring for each - passed straight through to this file's
+    own ICP/UZR/UZSTOP/IFIXED/IPSI/IREV/THL/THU/STOP/SP/parnames/
+    unames/dat keys respectively, with no bifpy-side transformation:
+    unlike bifpy_capi.f90's own populate_ac_uzr (which must fold uzstop
+    into uzr via a shared negative-index convention because the ctypes
+    boundary only has one such array to pass), a real AUTO-Constants
+    file already has UZR and UZSTOP as two independent keys, so uzr and
+    uzstop are written separately here, each exactly as given, with no
+    concatenation or index negation of any kind. A str entry in icu,
+    or a str key in uzr/uzstop/thl/thu, is written as a quoted name
+    (Auto-07p's own real parnames/unames-based addressing, resolved by
+    Auto-07p's own file reader itself - unlike bifpy's ctypes path,
+    this function needs no separate name-resolution step of its own).
+
+    isw is Auto-07p's own real ISW AUTO-constant - not a BifpySettings
+    field (bifpy.auto._worker's own bifpy_run call always hardcodes
+    isw=1 at the ctypes boundary; bifpy.auto.restart's own isw=
+    keyword argument is the only place a caller ever chooses a
+    different value) - written here exactly as given, defaulting to 1,
+    Auto-07p's own real default and the only value a fresh run ever
+    uses.
+
+    irs is Auto-07p's own real IRS AUTO-constant: the label, in the
+    "fort.3" restart file this run's own working directory must also
+    contain (bifpy.auto._parsing's own write_restart_record and
+    friends already write that file in the labeled-point-header format
+    Auto-07p's own FINDLB/READSOL expect), to restart from - 0 (this
+    function's own default) for a fresh run with no restart point at
+    all, matching Auto-07p's own real default.
+
+    ty is Auto-07p's own real TY AUTO-constant (bifpy.auto.restart's
+    own ty= keyword argument): a point-type filter narrowing which
+    label FINDLB accepts when more than one point in fort.3 could
+    otherwise match irs - see bifpy.auto._process.restart's own
+    docstring for the exact string values Auto-07p itself recognizes.
+    Omitted (Auto-07p's own real default: no filtering) when None, this
+    function's own default.
+
+    path is the filesystem path to write to (a string or a
+    pathlib.Path) - overwritten if it already exists.
+    """
+    missing_keys = sorted(_REQUIRED_SETTINGS_KEYS - settings.keys())
+    if missing_keys:
+        raise ValueError(
+            f"Cannot write an AUTO-Constants file from a settings dict missing "
+            f"{', '.join(missing_keys)} - write_constants_file expects settings "
+            f"to already be fully resolved (every BifpySettings field present), "
+            f"exactly like bifpy.auto._process.run/restart's own merged settings "
+            f"dict - never partial, since any field left unstated here would "
+            f"silently fall back to Auto-07p's own real default regardless of "
+            f"what the caller actually intended."
+        )
+
+    lines = []
+    for key, name in _INTEGER_CONSTANT_KEYS:
+        lines.append(f"{name} = {int(settings[key])!r}")
+    for key, name in _REAL_CONSTANT_KEYS:
+        lines.append(f"{name} = {float(settings[key])!r}")
+    for key, name in _HOMCONT_INTEGER_CONSTANT_KEYS:
+        lines.append(f"{name} = {int(settings[key])!r}")
+    lines.append(f"ISW = {int(isw)!r}")
+    lines.append(f"IRS = {int(irs)!r}")
+    lines.append(f"ICP = {list(icu)!r}")
+    if uzr:
+        lines.append(f"UZR = {dict(uzr)!r}")
+    if uzstop:
+        lines.append(f"UZSTOP = {dict(uzstop)!r}")
+    if ifixed:
+        lines.append(f"IFIXED = {list(ifixed)!r}")
+    if ipsi:
+        lines.append(f"IPSI = {list(ipsi)!r}")
+    if irev:
+        lines.append(f"IREV = {list(irev)!r}")
+    if thl:
+        lines.append(f"THL = {dict(thl)!r}")
+    if thu:
+        lines.append(f"THU = {dict(thu)!r}")
+    if stop:
+        lines.append(f"STOP = {list(stop)!r}")
+    if sp:
+        lines.append(f"SP = {list(sp)!r}")
+    if parnames:
+        lines.append(f"parnames = {dict(parnames)!r}")
+    if unames:
+        lines.append(f"unames = {dict(unames)!r}")
+    if dat is not None:
+        lines.append(f"dat = {os.fspath(dat)!r}")
+    if ty is not None:
+        lines.append(f"TY = {ty!r}")
+
+    with open(path, "w") as f:
+        for line in lines:
+            f.write(line + "\n")

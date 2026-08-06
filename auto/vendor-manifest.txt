@@ -39,6 +39,21 @@ src/toolboxbv.f90           auto/src/toolboxbv.f90
 src/user_c.f90               auto/src/user_c.f90
 util/utility.f90            auto/src/utility.f90
 
+# Auto-07p's own original command-line front end (PROGRAM AUTO),
+# needed by bifpy.auto's transpile=True native-execution fast path (see
+# docs/TODO.md) to run a generated equation file exactly the way real
+# Auto-07p itself runs a demo. Deliberately placed outside auto/src/ -
+# unlike every file above, this must NOT end up in libbifpy.so/.a: the
+# Makefile's AUTOBJ/MODOBJ wildcard globs that feed the shared/static
+# targets only ever look inside auto/src/ and auto/capi/, so keeping
+# main.f90 here means those targets never link it in. It is instead
+# compiled and linked directly into each generated native-run
+# executable, alongside libbifpy.a - the same thing real Auto-07p's own
+# demo build (cmds.make) does: main.o is never bundled into a
+# shared/static library there either, only ever linked straight into
+# each demo's own executable.
+src/main.f90                 auto/native/main.f90
+
 # Headers
 include/auto.h               auto/include/auto.h
 include/fcon.h                auto/include/fcon.h

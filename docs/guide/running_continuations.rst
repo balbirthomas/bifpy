@@ -16,7 +16,7 @@ documents every argument in full.
    run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=None,
        uzr=None, ifixed=None, ipsi=None, irev=None, dat=None, keep_output=False,
        jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-       uzstop=None, stop=None, sp=None, parnames=None, unames=None)
+       uzstop=None, stop=None, sp=None, parnames=None, unames=None, transpile=False)
 
 Continues a family of solutions starting from a user-supplied initial
 guess, and returns a :class:`~bifpy.results.ContinuationResult`
@@ -125,6 +125,18 @@ files in place afterwards instead of deleting them - see
 Useful for debugging, or for inspecting a file format bifpy does not
 itself parse into the result object.
 
+``transpile`` (default ``False``) runs this continuation through
+bifpy's own native-execution fast path instead of the interpreted
+``ctypes`` one - compiling ``func``/``stpnt``/... straight to a real,
+standalone Auto-07p executable, typically far faster for a model whose
+own residual evaluation dominates run time, with
+:data:`~bifpy.auto.AUTO_JACOBIAN` (an exact, automatically-derived
+analytic Jacobian - see the ``jac``/``bcnd_jac``/``icnd_jac``/
+``fopt_jac`` parameters above) available only through it. See
+:doc:`native_execution` for the complete picture: what it requires,
+what a callback can and cannot do under it, and when it is (and is
+not) worth using.
+
 ``run`` raises ``ValueError`` immediately, without starting a
 subprocess, for a variety of programming errors caught ahead of time
 (an unsupported ``settings["ips"]``, a missing required ``*_jac``
@@ -144,7 +156,8 @@ included in the exception's own message, regardless of
            stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
            ifixed=None, ipsi=None, irev=None, source_ips=None, keep_output=False,
            jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-           uzstop=None, stop=None, sp=None, parnames=None, unames=None, ty=None)
+           uzstop=None, stop=None, sp=None, parnames=None, unames=None, ty=None,
+           transpile=False)
 
 Resumes from a point a previous :func:`~bifpy.auto.run` or
 :func:`~bifpy.auto.restart` call already found (Auto-07p's own
@@ -224,6 +237,12 @@ for ``restart_point`` (normally derived automatically from its own
 ``point_type``) - rarely needed; see the docstring of
 :func:`~bifpy.auto.restart` itself for when Auto-07p's own automatic
 choice is not what is wanted.
+
+``transpile`` follows exactly the same convention as ``run``'s own
+(:doc:`native_execution`) - a restart already writes the real restart
+file (Auto-07p's own ``IRS`` mechanism) this needs regardless of
+``transpile``, so there is nothing restart-specific to know beyond
+what that chapter already covers.
 
 Two worked examples
 -------------------------

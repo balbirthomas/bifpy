@@ -35,8 +35,18 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-# One of these globs matches per platform (see setup.py's own
-# platform-specific BUILT_LIBRARY name, and auto/Makefile's SOEXT) -
-# listed explicitly for all three rather than a single "_lib/*" glob,
-# so an unexpected stray file in _lib/ is not silently packaged too.
-"bifpy.auto" = ["_lib/*.so", "_lib/*.dylib", "_lib/*.dll"]
+# _lib/*.so/.dylib/.dll: one glob matches per platform (see setup.py's
+# own platform-specific BUILT_LIBRARY name, and auto/Makefile's
+# SOEXT) - listed explicitly for all three rather than a single
+# "_lib/*" glob, so an unexpected stray file in _lib/ is not silently
+# packaged too. _lib/*.a, _lib/main.o and _lib/include/*.h are the
+# transpile=True native-execution fast path's own build artifacts
+# (see setup.py's own BuildFortranLibrary and
+# bifpy.auto._process._native_build_paths) - libbifpy.a and main.o are
+# what a generated model's own equation file links against at
+# runtime; include/ is what compiling that equation file itself needs
+# on its own -I search path.
+"bifpy.auto" = [
+    "_lib/*.so", "_lib/*.dylib", "_lib/*.dll",
+    "_lib/*.a", "_lib/main.o", "_lib/include/*.h",
+]

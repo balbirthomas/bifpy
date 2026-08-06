@@ -65,8 +65,22 @@ DEPSRC := $(wildcard $(DEPDIR)/*.f)
 DEPOBJ := $(patsubst %.f,%.o, $(DEPSRC))
 INCDIR := include
 
+# Auto-07p's own original command-line front end (PROGRAM AUTO,
+# vendored at native/main.f90 - see vendor-manifest.txt's own comment
+# on why it lives outside src/), needed by bifpy.auto's transpile=True
+# native-execution fast path. Deliberately NOT part of LIBSRC/AUTOBJ
+# above: it must never end up inside libbifpy.so/.a (it is itself a
+# PROGRAM, and every native run needs its own copy linked directly into
+# a fresh executable, exactly how real Auto-07p's own demo build always
+# links main.o - never through a shared/static library). NATIVEOBJ is
+# built by the same generic .f90.o rule below; the explicit prerequisite
+# rule further down (native/main.o: $(MODOBJ)) makes sure the module
+# interface files it USEs (AUTO_CONSTANTS, IO, SUPPORT, ...) already
+# exist under $(MODDIR) before it is compiled.
+NATIVEOBJ := native/main.o
+
 .SUFFIXES: .o .f90
-.PHONY: $(LIBDIR) update
+.PHONY: $(LIBDIR) update native
 
 all: shared
 
@@ -90,18 +104,27 @@ all: shared
 depends/%.o: depends/%.f
 	$(F77) -c -o $@ $<
 
-static: $(MODOBJ) $(AUTOBJ) $(DEPOBJ) $(LIBDIR) 
+static: $(MODOBJ) $(AUTOBJ) $(DEPOBJ) $(LIBDIR)
 	ar cr $(LIBDIR)/lib$(LIBAUT).a $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
 
 shared: $(MODOBJ) $(AUTOBJ) $(DEPOBJ) $(LIBDIR)
 	$(F90) -shared -o $(LIBDIR)/lib$(LIBAUT).$(SOEXT) $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
 
+# Everything bifpy.auto's transpile=True fast path needs at runtime:
+# lib/libbifpy.a (static, so a generated native executable is
+# self-contained rather than needing libbifpy.so on its own load path)
+# plus native/main.o, ready to be linked directly against a freshly
+# generated equation file's own object - see NATIVEOBJ's own comment
+# above for why main.o is kept separate from both library targets.
+native/main.o: $(MODOBJ)
+
+native: static $(NATIVEOBJ)
 
 $(LIBDIR):
 	$(MKADIR) $(LIBDIR)
 
 clean:
-	$(RM) $(AUTOBJ) $(MODOBJ) $(DEPOBJ)
+	$(RM) $(AUTOBJ) $(MODOBJ) $(DEPOBJ) $(NATIVEOBJ)
 
 distclean: clean
 	$(RM) $(MODDIR)/*.mod

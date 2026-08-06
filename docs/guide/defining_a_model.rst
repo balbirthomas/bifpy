@@ -196,5 +196,13 @@ parameter up to ``settings["npar"]``).
    an extended system internally (a locus continuation,
    :doc:`../tutorial/branch_switching`).
 
+.. tip::
+
+   Writing (and keeping correct) one of these four by hand is not the
+   only option: :doc:`native_execution`'s own ``transpile=True`` path
+   can derive any of them for you automatically, exactly, from the
+   plain callback it pairs with - see that chapter's
+   :ref:`auto-jacobian` section.
+
 Continue to :doc:`running_continuations` for how these callbacks are
 actually driven by :func:`~bifpy.auto.run`/:func:`~bifpy.auto.restart`.

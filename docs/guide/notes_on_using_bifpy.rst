@@ -85,6 +85,11 @@ main levers a caller has are:
   cheaper than full detection, useful once the overall shape of a
   family is already understood and only specific bifurcations are
   being sought.
+- For a run whose own equations, not Auto-07p's own solver overhead,
+  dominate total time, ``run``/``restart``'s own ``transpile=True``
+  compiles them to a standalone Fortran executable instead of
+  interpreting them - see :doc:`native_execution` for what it requires
+  and when it is (and is not) worth reaching for.
 
 Correctness of results
 ---------------------------

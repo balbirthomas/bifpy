@@ -84,10 +84,11 @@ import os
 import pathlib
 import pickle
 import shutil
+import subprocess
 import sys
 import tempfile
 
-from bifpy.auto import _capi, _parsing, _worker
+from bifpy.auto import _capi, _parsing, _transpile, _worker
 from bifpy import results
 
 
@@ -286,6 +287,242 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac,
             f"analytic derivatives from every user routine this problem type actually uses, but "
             f"{', '.join(missing)} {'was' if len(missing) == 1 else 'were'} not supplied. See "
             "bifpy.auto._worker's own module docstring for each callback's convention."
+        )
+
+
+def _check_no_pvls_with_transpile(transpile, pvls):
+    """Raises ValueError immediately if pvls is given together with
+    transpile=True - see bifpy.auto._transpile's own module docstring
+    for why pvls can never be part of the native-execution fast path
+    at all (it inherently needs live runtime access to Auto-07p's own
+    solution state via GETP, not a pure function of (state,
+    parameters) sympy can trace), not just a currently-missing feature
+    the way the ``*_jac`` callbacks once were."""
+    if transpile and pvls is not None:
+        raise ValueError(
+            "pvls cannot be used together with transpile=True - see "
+            "bifpy.auto._transpile's own module docstring for why pvls is out of "
+            "scope for the native-execution fast path entirely (it needs live "
+            "runtime access to Auto-07p's own solution state, which has no "
+            "symbolic representation to trace at all), not just a currently-"
+            "missing feature. Use transpile=False (the default) for a model that "
+            "needs pvls."
+        )
+
+
+def _check_gfortran_available():
+    """Raises RuntimeError, before any tracing or compiling work
+    starts, if gfortran is not found on PATH - bifpy.auto's
+    transpile=True native-execution fast path compiles a generated
+    equation file with it directly (see _run_native below), and,
+    unlike every other requirement this project has, deliberately
+    offers no way to configure a different compiler or a path to one:
+    this project already hard-requires gfortran, unconfigurably, for
+    its own ordinary build (see AGENTS.md's "Building" section), so
+    requiring the exact same thing again here - rather than inventing
+    a second, independent compiler-configuration surface - keeps
+    bifpy's own gfortran story a single, consistent one."""
+    if shutil.which("gfortran") is None:
+        raise RuntimeError(
+            "transpile=True requires gfortran on PATH, to compile the generated "
+            "equation file, but it was not found. Install it the same way this "
+            'project\'s own ordinary build already requires (see AGENTS.md\'s '
+            '"Building" section) - Linux\'s own default gfortran package, Xcode '
+            "Command Line Tools on macOS, or a MinGW/MSYS2 install on Windows."
+        )
+
+
+def _native_build_paths():
+    """Returns (main_object, static_library, include_dir): the three
+    build artifacts bifpy.auto's own transpile=True native-execution
+    fast path needs to compile and link a generated equation file -
+    bundled with this installed copy of bifpy the same way
+    bifpy.auto._capi._library_path() resolves libbifpy.so (see
+    setup.py's own BuildFortranLibrary for where they come from, and
+    pyproject.toml's own package-data table for why an installed copy
+    of bifpy carries them at all, not just a repository checkout)."""
+    lib_dir = pathlib.Path(_capi.__file__).parent / "_lib"
+    return lib_dir / "main.o", lib_dir / "libbifpy.a", lib_dir / "include"
+
+
+def _resolve_icu(icu, parnames):
+    """Returns icu with every str entry (a name registered via
+    parnames) resolved to its real, 1-based PAR(*) index -
+    bifpy.auto._transpile.generate_equation_file's own icu= parameter
+    needs every entry already resolved this way (sympy differentiates
+    against a real par_<i> Symbol, which no str name would ever match
+    - see its own docstring), unlike a real c.<name> file's own ICP
+    entry, which Auto-07p's own file reader resolves itself at run
+    time (see bifpy.auto._parsing.write_constants_file's own
+    docstring) - _run_native below still passes this same, already-
+    resolved icu to that function too, purely for simplicity (writing
+    the resolved integer is exactly equivalent to writing the original
+    name, and avoids carrying two separate versions of icu through
+    _run_native for no functional benefit).
+
+    Mirrors auto/capi/bifpy_capi.f90's own resolve_icu/NAMEIDX exactly:
+    an int entry passes through unchanged; a str entry matching a
+    parnames value resolves to that entry's own index; the one
+    built-in name Auto-07p recognizes with no parnames registration at
+    all, "PERIOD" (bifpy.auto._capi.PERIOD_INDEX), resolves specially,
+    matching auto/src/support.f90's own NAMEIDX. Raises ValueError
+    naming the entry if a str entry matches neither.
+    """
+    names_to_index = {name: index for index, name in (parnames or {}).items()}
+    resolved = []
+    for entry in icu:
+        if not isinstance(entry, str):
+            resolved.append(entry)
+        elif entry == "PERIOD":
+            resolved.append(_capi.PERIOD_INDEX)
+        elif entry in names_to_index:
+            resolved.append(names_to_index[entry])
+        else:
+            raise ValueError(
+                f"icu entry {entry!r} does not match any name registered via parnames "
+                f'(and is not Auto-07p\'s own built-in "PERIOD" name) - transpile=True '
+                f"must resolve every icu entry to its real integer index before tracing "
+                f"an analytic Jacobian against it"
+            )
+    return resolved
+
+
+# Every parabolic-PDE sub-mode Auto-07p's own AUTOPE (auto/src/parabolic.f90)
+# doubles NDIM for, unconditionally, before its own per-problem-type
+# dispatch even begins ("NDIM = 2*NDIM", confirmed by reading AUTOPE
+# directly) - see _stpnt_state_length below for why bifpy.auto._transpile
+# needs to know this ahead of time, unlike the ctypes path.
+_PARABOLIC_DOUBLED_STPNT_IPS = frozenset((
+    _capi.IPS_PARABOLIC_WAVES, _capi.IPS_PARABOLIC_WAVE_TRAIN,
+    _capi.IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC, _capi.IPS_PARABOLIC_TIME_EVOLUTION,
+    _capi.IPS_PARABOLIC_STATIONARY_STATE,
+))
+
+
+def _stpnt_state_length(settings):
+    """Returns the real length of the state array Auto-07p's own
+    STPNT dispatch calls stpnt with, for settings["ips"] - not always
+    settings["ndim"] itself (func/bcnd/icnd/fopt's own real state
+    length, always) - see bifpy.auto._transpile._trace_stpnt_body's
+    own docstring for the full explanation of both real, confirmed
+    exceptions this accounts for (IPS_OPTIMIZATION: one entry longer;
+    every parabolic-PDE sub-mode: exactly double) and why
+    bifpy.auto._transpile itself cannot work this out on its own the
+    way bifpy.auto._worker's own ctypes trampoline does (it has no
+    settings dict, and even if it did, deciding this requires knowing
+    which of Auto-07p's own real dispatch paths a given settings["ips"]
+    reaches - genuinely _process's own concern, not _transpile's)."""
+    ndim = settings["ndim"]
+    if settings["ips"] == _capi.IPS_OPTIMIZATION:
+        return ndim + 1
+    if settings["ips"] in _PARABOLIC_DOUBLED_STPNT_IPS:
+        return 2 * ndim
+    return ndim
+
+
+def _run_native(
+    func, stpnt, settings, icu, bcnd, icnd, fopt, jac, bcnd_jac, icnd_jac, fopt_jac,
+    uzr, uzstop, ifixed, ipsi, irev, thl, thu, stop, sp, parnames, unames, dat,
+    output_dir, stdout_path, irs, isw, ty,
+):
+    """Runs one Auto-07p continuation via bifpy.auto's own
+    transpile=True native-execution fast path: generates a real
+    Auto-07p equation file from func/stpnt/bcnd/icnd/fopt (and their
+    jac/bcnd_jac/icnd_jac/fopt_jac analytic-derivative siblings, if
+    given - see bifpy.auto._transpile.generate_equation_file's own
+    docstring for exactly what each parameter here means to it),
+    compiles and links it directly against this installed copy of
+    bifpy's own bundled native/main.o and lib/libbifpy.a (see
+    _native_build_paths), and runs the result as a standalone
+    subprocess with output_dir as its own working directory - the
+    exact same directory run/restart's own interpreted/ctypes path
+    already writes fort.7/8/9/stdout.txt into, so every step
+    downstream of this function (fort.7/8/9 parsing, keep_output)
+    already works completely unchanged regardless of which path
+    produced them.
+
+    icu must already be fully resolved (see _resolve_icu) - every
+    entry a real 1-based integer, never a str name. irs/isw/ty are
+    Auto-07p's own real IRS/ISW/TY AUTO-constants (see
+    bifpy.auto._parsing.write_constants_file's own docstring for what
+    each means and what to pass for a fresh, non-restart run - 0/1/None
+    respectively). restart_point is not itself an argument here: for a
+    restart, the real fort.3 file (Auto-07p's own IRS restart file)
+    output_dir needs must already exist by the time this function is
+    called - see restart's own call site, which writes it via the same
+    _parsing.write_*_restart_record call its ctypes path already uses,
+    completely unchanged.
+
+    Raises AutoError - the exact same exception type and
+    output_directory contract run/restart's own ctypes path already
+    uses for an Auto-07p failure - if generating, compiling, linking or
+    running the model fails, so a caller catching AutoError never
+    needs to know or care which path actually ran. bifpy.auto._transpile.
+    TranspileError propagates directly, unwrapped, when tracing itself
+    is what failed - a distinct, more specific exception a caller
+    genuinely benefits from being able to catch separately (see
+    bifpy.auto._transpile's own module docstring) rather than folding
+    into AutoError's own "Auto-07p itself failed" contract.
+    """
+    output_dir = pathlib.Path(output_dir)
+    # Written the same way, in the same place, and in the same format
+    # _worker._write_resolved_icu already writes it in for the ctypes
+    # path (icu is already fully resolved by this point either way -
+    # see _resolve_icu) - bifpy.auto._process._apply_names reads this
+    # back afterwards to build name-based access on the result, and
+    # does not otherwise know or care which path actually produced it.
+    (output_dir / _worker.RESOLVED_ICU_FILENAME).write_text(",".join(str(index) for index in icu))
+    source = _transpile.generate_equation_file(
+        func, stpnt, settings["ndim"], bcnd=bcnd, icnd=icnd, fopt=fopt,
+        nbc=settings.get("nbc", 0), nint=settings.get("nint", 0),
+        jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac, icu=icu,
+        stpnt_state_length=_stpnt_state_length(settings),
+    )
+    source_path = output_dir / "model.f90"
+    source_path.write_text(source)
+
+    _parsing.write_constants_file(
+        output_dir / "fort.2", settings, icu=icu, isw=isw, irs=irs,
+        uzr=uzr, uzstop=uzstop, ifixed=ifixed, ipsi=ipsi, irev=irev,
+        thl=thl, thu=thu, stop=stop, sp=sp, parnames=parnames, unames=unames,
+        dat=(_DAT_FILENAME if dat is not None else None), ty=ty,
+    )
+
+    main_object, static_library, include_dir = _native_build_paths()
+    object_path = output_dir / "model.o"
+    executable_path = output_dir / "model_exe"
+
+    compilation = subprocess.run(
+        ["gfortran", "-c", "-I", str(include_dir), "-o", str(object_path), str(source_path)],
+        capture_output=True, text=True,
+    )
+    if compilation.returncode != 0:
+        raise AutoError(
+            f"transpile=True: compiling the generated equation file failed.\n"
+            f"Its raw output files (including the equation file itself, {source_path}) "
+            f"were left in {output_dir} for inspection.\n{compilation.stderr}",
+            output_directory=str(output_dir),
+        )
+
+    linking = subprocess.run(
+        ["gfortran", "-o", str(executable_path), str(main_object), str(object_path), str(static_library)],
+        capture_output=True, text=True,
+    )
+    if linking.returncode != 0:
+        raise AutoError(
+            f"transpile=True: linking the generated equation file failed.\n"
+            f"Its raw output files were left in {output_dir} for inspection.\n{linking.stderr}",
+            output_directory=str(output_dir),
+        )
+
+    execution = subprocess.run([str(executable_path)], cwd=str(output_dir), capture_output=True, text=True)
+    pathlib.Path(stdout_path).write_text(execution.stdout + execution.stderr)
+    if execution.returncode != 0:
+        raise AutoError(
+            f"Auto-07p exited with status {execution.returncode}.\n"
+            f"Its raw output files were left in {output_dir} for inspection.\n"
+            f"{execution.stdout}{execution.stderr}",
+            output_directory=str(output_dir),
         )
 
 
@@ -575,7 +812,7 @@ def _apply_names(result, icu, parnames, unames):
 def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=None,
         uzr=None, ifixed=None, ipsi=None, irev=None, dat=None, keep_output=False,
         jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-        uzstop=None, stop=None, sp=None, parnames=None, unames=None):
+        uzstop=None, stop=None, sp=None, parnames=None, unames=None, transpile=False):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -701,7 +938,46 @@ def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=N
     required (func is always used); bcnd_jac/icnd_jac are additionally
     required whenever settings["nbc"]/settings["nint"] are positive, and
     fopt_jac whenever settings["ips"] == bifpy.auto._capi.IPS_OPTIMIZATION -
-    see the ValueError this function raises for a missing one.
+    see the ValueError this function raises for a missing one. When
+    transpile=True instead (see below), any of these four may also be
+    bifpy.auto._transpile.AUTO_JACOBIAN - the exact analytic derivative,
+    derived automatically via sympy straight from func/bcnd/icnd/fopt's
+    own already-traced expression, with no jac/bcnd_jac/icnd_jac/
+    fopt_jac callback of your own to write at all (see AUTO_JACOBIAN's
+    own docstring for the full detail - this is a capability genuinely
+    unique to the transpile=True path, since the interpreted path used
+    here otherwise has no symbolic model to differentiate).
+
+    transpile=True runs this continuation through bifpy.auto's own
+    native-execution fast path instead of the interpreted one described
+    everywhere else in this docstring: func/stpnt/bcnd/icnd/fopt (and
+    jac/bcnd_jac/icnd_jac/fopt_jac, real or AUTO_JACOBIAN) are traced
+    with sympy and compiled straight to a real Auto-07p equation file
+    (see bifpy.auto._transpile's own module docstring), typically far
+    faster for a model whose own residual evaluation dominates the
+    run's total time (see docs/TODO.md's own native-execution fast path
+    entry for the concrete speedup this addresses) - but only for a
+    model built entirely from ordinary arithmetic and the transcendental
+    functions bifpy.auto._transpile._UFUNC_TO_SYMPY/_MATH_TO_SYMPY
+    understand: a callback with real Python control flow depending on a
+    state/parameter value's own runtime magnitude, a side effect, or a
+    call this module has no symbolic equivalent for raises
+    bifpy.auto._transpile.TranspileError immediately, before anything
+    is compiled or run - transpile=True never silently falls back to
+    the interpreted path. Requires gfortran on PATH (raises RuntimeError
+    immediately, before any tracing, if it is missing - see
+    AGENTS.md's own "Building" section for how to install it; this
+    project's own ordinary build already requires it unconditionally, so
+    this is not a new dependency) and is incompatible with pvls (raises
+    ValueError immediately if both are given - pvls inherently needs
+    live runtime access to Auto-07p's own solution state, which has no
+    symbolic representation to trace at all). keep_output preserves the
+    generated equation file and compiled executable alongside
+    fort.7/8/9, exactly the same way it already preserves those for the
+    interpreted path - one flag, one meaning, regardless of which path
+    actually ran. False (the default) uses the existing, unrestricted
+    interpreted/ctypes path described everywhere else in this
+    docstring, exactly as before this parameter existed.
 
     thl/thu are Auto-07p's own THL/THU AUTO-constants - see
     bifpy.auto._worker.run's own docstring for their conventions.
@@ -802,6 +1078,9 @@ def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=N
     _check_sp_entries(sp)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
     _check_no_nicu(settings)
+    _check_no_pvls_with_transpile(transpile, pvls)
+    if transpile:
+        _check_gfortran_available()
 
     output_dir = tempfile.mkdtemp(prefix="bifpy-")
     stdout_path = pathlib.Path(output_dir) / "stdout.txt"
@@ -809,25 +1088,38 @@ def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=N
     if dat is not None:
         _write_dat_input(dat, output_dir)
 
-    ctx = _multiprocessing_context()
-    process = ctx.Process(
-        target=_run_in_subprocess,
-        args=(
-            func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi, irev,
-            dat is not None, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, sp, parnames, unames,
-        ),
-    )
-    _run_process(process, output_dir)
-
-    if process.exitcode != 0:
-        message = stdout_path.read_text() if stdout_path.exists() else ""
-        raise AutoError(
-            f"Auto-07p exited with status {process.exitcode}.\n"
-            f"Its raw output files were left in {output_dir} for inspection.\n"
-            f"{message}",
-            output_directory=output_dir,
+    if transpile:
+        # A fresh run always has IRS=0 (no restart point) and ISW=1 -
+        # matching bifpy_capi.f90's own bifpy_run, which hardcodes the
+        # exact same two values for the interpreted path (see its own
+        # comment on why) - and TY=None (no restart-label filter, since
+        # there is no restart label to filter in the first place).
+        _run_native(
+            func, stpnt, settings, _resolve_icu(icu, parnames), bcnd, icnd, fopt,
+            jac, bcnd_jac, icnd_jac, fopt_jac,
+            uzr, uzstop, ifixed, ipsi, irev, thl, thu, stop, sp, parnames, unames, dat,
+            output_dir, str(stdout_path), irs=0, isw=1, ty=None,
         )
+    else:
+        ctx = _multiprocessing_context()
+        process = ctx.Process(
+            target=_run_in_subprocess,
+            args=(
+                func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi, irev,
+                dat is not None, output_dir, str(stdout_path),
+                jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, sp, parnames, unames,
+            ),
+        )
+        _run_process(process, output_dir)
+
+        if process.exitcode != 0:
+            message = stdout_path.read_text() if stdout_path.exists() else ""
+            raise AutoError(
+                f"Auto-07p exited with status {process.exitcode}.\n"
+                f"Its raw output files were left in {output_dir} for inspection.\n"
+                f"{message}",
+                output_directory=output_dir,
+            )
 
     try:
         result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")
@@ -987,7 +1279,8 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
             stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
             ifixed=None, ipsi=None, irev=None, source_ips=None, keep_output=False,
             jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-            uzstop=None, stop=None, sp=None, parnames=None, unames=None, ty=None):
+            uzstop=None, stop=None, sp=None, parnames=None, unames=None, ty=None,
+            transpile=False):
     """Restarts an Auto-07p continuation from a point a previous
     run (or restart) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -1221,6 +1514,18 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
     keep_output follows the same convention as run's own
     - see its docstring.
 
+    transpile follows the same convention as run's own (see its
+    docstring for the full detail: what it means, what it requires
+    - gfortran on PATH, no pvls - and AUTO_JACOBIAN, the way to get an
+    exact analytic Jacobian with no jac/bcnd_jac/icnd_jac/fopt_jac
+    callback of your own). One restart-specific detail: this function
+    already writes the real restart file (fort.3, Auto-07p's own IRS
+    mechanism) any restart needs, regardless of transpile - see
+    bifpy.auto._parsing.write_restart_record and its siblings, called
+    below exactly the same way whether transpile is true or false, so
+    transpile=True needs no restart-specific plumbing of its own beyond
+    what run's own docstring already describes.
+
     Raises ValueError immediately, without starting a subprocess, if
     settings["ips"] is not a problem type restart
     currently supports, if restart_point is missing the tangent
@@ -1266,6 +1571,9 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
     _check_sp_entries(sp)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
     _check_no_nicu(settings)
+    _check_no_pvls_with_transpile(transpile, pvls)
+    if transpile:
+        _check_gfortran_available()
     if source_ips is None:
         source_ips = settings["ips"]
 
@@ -1293,25 +1601,37 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
     else:
         _parsing.write_restart_record(restart_point, source_ips, restart_file_path)
 
-    ctx = _multiprocessing_context()
-    process = ctx.Process(
-        target=_run_restart_in_subprocess,
-        args=(
-            func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
-            ifixed, ipsi, irev, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, sp, parnames, unames, ty,
-        ),
-    )
-    _run_process(process, output_dir)
-
-    if process.exitcode != 0:
-        message = stdout_path.read_text() if stdout_path.exists() else ""
-        raise AutoError(
-            f"Auto-07p exited with status {process.exitcode}.\n"
-            f"Its raw output files were left in {output_dir} for inspection.\n"
-            f"{message}",
-            output_directory=output_dir,
+    if transpile:
+        # restart_file_path (fort.3) is already written above, exactly
+        # the same way regardless of transpile - _run_native reads it
+        # from output_dir the same way real Auto-07p's own FINDLB
+        # would for any IRS-driven restart, no extra plumbing needed.
+        _run_native(
+            func, stpnt, settings, _resolve_icu(icu, parnames), bcnd, icnd, fopt,
+            jac, bcnd_jac, icnd_jac, fopt_jac,
+            uzr, uzstop, ifixed, ipsi, irev, thl, thu, stop, sp, parnames, unames, None,
+            output_dir, str(stdout_path), irs=restart_point.label, isw=isw, ty=ty,
         )
+    else:
+        ctx = _multiprocessing_context()
+        process = ctx.Process(
+            target=_run_restart_in_subprocess,
+            args=(
+                func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
+                ifixed, ipsi, irev, output_dir, str(stdout_path),
+                jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, sp, parnames, unames, ty,
+            ),
+        )
+        _run_process(process, output_dir)
+
+        if process.exitcode != 0:
+            message = stdout_path.read_text() if stdout_path.exists() else ""
+            raise AutoError(
+                f"Auto-07p exited with status {process.exitcode}.\n"
+                f"Its raw output files were left in {output_dir} for inspection.\n"
+                f"{message}",
+                output_directory=output_dir,
+            )
 
     try:
         result = _parsing.parse_fort7(pathlib.Path(output_dir) / "fort.7")

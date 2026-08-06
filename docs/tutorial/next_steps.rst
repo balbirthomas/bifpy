@@ -22,8 +22,10 @@ everything this tutorial left out:
    complete rules for defining a model
    (:doc:`../guide/defining_a_model`) and running a continuation
    (:doc:`../guide/running_continuations`), HomCont in full
-   (:doc:`../guide/homcont`), and practical guidance on efficiency and
-   correctness (:doc:`../guide/notes_on_using_bifpy`).
+   (:doc:`../guide/homcont`), practical guidance on efficiency and
+   correctness (:doc:`../guide/notes_on_using_bifpy`), and a
+   native-execution fast path for performance-critical runs
+   (:doc:`../guide/native_execution`).
 
 :doc:`../guide/demos`
    A catalog of every example under ``examples/auto/`` - one

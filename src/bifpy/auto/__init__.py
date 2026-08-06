@@ -25,6 +25,19 @@ Both return a ContinuationResult: a tuple of SolutionBranch objects,
 each holding the SolutionPoints Auto-07p computed. See each class's
 own docstring for the full data model.
 
+Both also accept transpile=True: compiles func/stpnt/bcnd/icnd/fopt
+(and jac/bcnd_jac/icnd_jac/fopt_jac) straight to a real, standalone
+Auto-07p executable via symbolic tracing, instead of interpreting them
+through the ctypes callback path used by default - typically far
+faster for a model whose own residual evaluation dominates run time.
+AUTO_JACOBIAN, this same native-execution path's own way to get an
+exact analytic Jacobian with no jac/bcnd_jac/icnd_jac/fopt_jac
+callback of your own to write, is a capability unique to it (the
+interpreted path always requires an explicit callable there). See
+run's own docstring for the full detail - what transpile=True
+requires, what it does and does not support, and AUTO_JACOBIAN's own
+docstring for the Jacobian feature specifically.
+
 A convention worth knowing up front: icu (and every ``*_INDEX``
 constant this module exports, e.g. PERIOD_INDEX, OBJECTIVE_FUNCTION_INDEX) is
 always a 1-based index into Auto-07p's own PAR array, matching the
@@ -94,6 +107,7 @@ from bifpy.auto._capi import (
     WAVE_TRAIN_WAVELENGTH_INDEX,
 )
 from bifpy.auto._process import AutoError, restart, run
+from bifpy.auto._transpile import AUTO_JACOBIAN, TranspileError
 from bifpy.auto._worker import PvlsExtras
 from bifpy.results import (
     BoundaryValueSolution,
@@ -117,6 +131,8 @@ __all__ = [
     "AutoError",
     "run",
     "restart",
+    "TranspileError",
+    "AUTO_JACOBIAN",
     "IPS_ALGEBRAIC_SYSTEM",
     "IPS_EQUILIBRIUM",
     "IPS_MAP",

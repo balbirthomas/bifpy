@@ -28,4 +28,5 @@ the tutorial already builds up carefully.
    visualization
    notes_on_using_bifpy
    homcont
+   native_execution
    demos

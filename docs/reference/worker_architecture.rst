@@ -126,5 +126,12 @@ ctypes bindings - Auto-07p then runs exactly as it would from its own
 native Fortran/C front end, writing its own raw output files, which
 the parent process parses back in step 5 above.
 
+This is not the only way bifpy drives Auto-07p - see
+:doc:`native_execution_architecture` for the ``transpile=True``
+native-execution fast path, a second, independent architecture
+bypassing everything on this page (the subprocess model above, the
+``ctypes`` boundary, ``bifpy_capi.f90`` itself) in favor of compiling a
+generated model directly into a standalone Auto-07p executable.
+
 Continue to :doc:`testing_conventions` for how this architecture is
 verified.

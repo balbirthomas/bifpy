@@ -15,4 +15,5 @@ confidently.
 
    package_layout
    worker_architecture
+   native_execution_architecture
    testing_conventions
