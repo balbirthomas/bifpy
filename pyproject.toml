@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bifpy"
-version = "0.1.0"
+version = "0.2.0"
 description = "A Python interface to the Auto-07p continuation and bifurcation analysis software"
 readme = "README.md"
 requires-python = ">=3.11"
