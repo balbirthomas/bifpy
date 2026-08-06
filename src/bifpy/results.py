@@ -16,7 +16,7 @@ is everything bifpy parsed from a single continuation run.
 A user of bifpy does not construct any of these directly - they are
 returned by functions that run a continuation (see
 bifpy.auto._process.run). A typical way to use the result of
-one of those functions looks like this:
+one of those functions looks like this::
 
     result = run(...)
     branch = result.branches[0]
@@ -1209,8 +1209,8 @@ class SolutionPoint:
     own INIT2, auto/src/support.f90, unconditionally raises NPAR to
     at least 11 for these problem types before the run even starts).
     Auto-07p then continuously tracks, at every computed point, the
-    period 2*pi/|Im(lambda)| of whichever eigenvalue pair sits closest
-    to the imaginary axis, storing the current estimate there (see
+    period ``2*pi/|Im(lambda)|`` of whichever eigenvalue pair sits
+    closest to the imaginary axis, storing the current estimate there (see
     PVLSAE, auto/src/equilibrium.f90) - so that if and when a Hopf
     bifurcation actually is located, an accurate period estimate for
     the small-amplitude periodic orbit branching off it is already

@@ -247,9 +247,9 @@ def _check_jac_callbacks(settings, jac, bcnd_jac, icnd_jac, fopt_jac,
     restart-only sibling, IPS_OPTIMIZATION_OF_PERIODIC_SOLUTIONS, has no
     run counterpart at all - see restart's own docstring), while
     restart drives both, so its own fopt_required checks for either;
-    bcnd_required/icnd_required: bifpy_capi.f90's own IPS_GENERAL_BVP_
-    WITH_FLOQUET_MULTIPLIERS dispatch depends on isw, which only restart
-    ever varies - run always has isw=1).
+    bcnd_required/icnd_required: bifpy_capi.f90's own
+    ``IPS_GENERAL_BVP_WITH_FLOQUET_MULTIPLIERS`` dispatch depends on
+    isw, which only restart ever varies - run always has isw=1).
 
     Does nothing when settings["jac"] == 0 - jac/bcnd_jac/icnd_jac/fopt_jac
     are never called in that case regardless of whether they were given,
@@ -1006,7 +1006,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
     run).
 
     Example: given a fold found while continuing an algebraic system
-    in one parameter,
+    in one parameter::
 
         result = run(func, stpnt, settings, icu=[1])
         fold = next(
@@ -1026,7 +1026,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
     settings["ips"] set to IPS_PERIODIC_ORBIT (the target problem type,
     deliberately different from restart_point's own IPS_EQUILIBRIUM -
     this is exactly why source_ips exists), isw=ISW_HOPF_TO_PERIODIC_ORBIT,
-    and icu including the period parameter:
+    and icu including the period parameter::
 
         equilibrium_result = run(func, stpnt, equilibrium_settings, icu=[1])
         hopf = next(
@@ -1064,7 +1064,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
     auto/src/periodic.f90) instead produces only a short "generating
     starting data" sub-run - a handful of points ending in one new
     labeled point - not the locus itself. Tracing the actual locus
-    needs a *second* call to this function, from that new point:
+    needs a *second* call to this function, from that new point::
 
         result = run(func, stpnt, settings, icu=[1, 11])
         fold = next(

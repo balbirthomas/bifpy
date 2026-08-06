@@ -261,7 +261,7 @@ def _user_specified_parameter_count(lines: list[str]) -> int:
     continuation, ISW=2/3, which never overrides AP%NICP either), and
     matches AUTOOP's own reduced count exactly when it does. This is
     the only override of AP%NICP found anywhere in Auto-07p's own
-    vendored source (auto/src/*.f90) - confirmed by checking every
+    vendored source (``auto/src/*.f90``) - confirmed by checking every
     other assignment to it - so there is no evidence of a broader rule
     this narrower one might still be missing, but that absence of
     counter-evidence is not the same as a proof there is none.

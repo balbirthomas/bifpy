@@ -1,3 +1,5 @@
+<img src="docs/_static/images/logo.svg" alt="bifpy" width="200">
+
 # bifpy
 
 bifpy is a Python interface to [Auto-07p](https://github.com/auto-07p/auto-07p),

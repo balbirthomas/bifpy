@@ -500,7 +500,7 @@ class BifpySettings(ctypes.Structure):
     run()/restart() keyword argument, flattened via its own
     count+array marshaling, because a ctypes struct cannot hold a
     variable-length array. A callback (func, stpnt, bcnd, icnd, fopt,
-    pvls, and the *_jac analytic-derivative variants) likewise gets
+    pvls, and the ``*_jac`` analytic-derivative variants) likewise gets
     its own keyword argument, becoming a ctypes function-pointer
     trampoline - a struct cannot hold a Python function either. A
     handful of keyword arguments (dat, restart_point, source_ips, isw,

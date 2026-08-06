@@ -88,8 +88,7 @@ own terse Fortran argument lists (e.g. "U" and "PAR"):
         equations are. Optional - omit for a model with no boundary
         conditions to speak of (settings["nbc"] == 0).
 
-    icnd(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters)
-            -> integrand_values
+    icnd(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters) -> integrand_values
         Only used for a general boundary value problem with integral
         constraints (settings["nint"] > 0). Called once per point of
         Auto-07p's own mesh, the same way func is - state is this
@@ -174,16 +173,14 @@ them:
         array - column k is the partial derivative of every equation
         with respect to parameter icu[k].
 
-    bcnd_jac(state_at_left, state_at_right, parameters)
-            -> (d_residuals_d_state_at_left, d_residuals_d_state_at_right, d_residuals_d_icu)
+    bcnd_jac(state_at_left, state_at_right, parameters) -> (d_residuals_d_state_at_left, d_residuals_d_state_at_right, d_residuals_d_icu)
         Pairs with bcnd. Each of the first two is an (nbc, ndim) array
         (row i, column j is the partial derivative of boundary residual
         i with respect to state_at_left[j]/state_at_right[j]
         respectively); d_residuals_d_icu is (nbc, len(icu)), the same
         convention as jac's own d_equations_d_icu.
 
-    icnd_jac(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters)
-            -> (d_integrand_d_state, d_integrand_d_icu)
+    icnd_jac(state, state_at_previous_step, tangent, tangent_at_previous_step, parameters) -> (d_integrand_d_state, d_integrand_d_icu)
         Pairs with icnd. Only state is ever differentiated against -
         state_at_previous_step/tangent/tangent_at_previous_step are
         Auto-07p's own fixed reference data for that call, the same way

@@ -25,8 +25,8 @@ Both return a ContinuationResult: a tuple of SolutionBranch objects,
 each holding the SolutionPoints Auto-07p computed. See each class's
 own docstring for the full data model.
 
-A convention worth knowing up front: icu (and every *_INDEX constant
-this module exports, e.g. PERIOD_INDEX, OBJECTIVE_FUNCTION_INDEX) is
+A convention worth knowing up front: icu (and every ``*_INDEX``
+constant this module exports, e.g. PERIOD_INDEX, OBJECTIVE_FUNCTION_INDEX) is
 always a 1-based index into Auto-07p's own PAR array, matching the
 Auto-07p manual's own numbering directly - unlike parameters/state/
 all_parameters themselves, which are plain, 0-based Python lists (so
@@ -34,7 +34,7 @@ parameters[PERIOD_INDEX - 1], not parameters[PERIOD_INDEX]). See the
 CONVENTION comment atop bifpy.auto._capi's reserved-index constants
 for why this is deliberate rather than an inconsistency.
 
-Example: continuing the algebraic equation f(u, p) = u**2 - p = 0 in p,
+Example: continuing the algebraic equation f(u, p) = u**2 - p = 0 in p::
 
     from bifpy import auto
 
