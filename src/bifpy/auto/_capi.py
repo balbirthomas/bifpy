@@ -380,26 +380,31 @@ isw=1 would suggest."""
 
 
 
-# Auto-07p's own fixed set of special-point type codes its STOP
-# AUTO-constant accepts (see the manual's "STOP" section), each mapped
-# to its own ITP-family index - support.f90's own private
-# ATYPES(-9:14) PARAMETER array, duplicated here the same way this
-# module already duplicates every other Auto-07p-internal constant it
-# needs but cannot import directly (support.f90 does not export
-# ATYPES). Matching Auto-07p's own case-sensitive string comparison
-# exactly - "hb3" is not "HB3". Used by
-# bifpy.auto._process._check_stop_entries (validation, before any
-# subprocess starts) and bifpy.auto._worker._flatten_stop (turning a
-# validated stop list into the same flat (count, indices, values)
-# shape uzr/thl/thu already use, rather than marshalling raw strings
-# across the ctypes boundary).
+# Auto-07p's own fixed set of special-point type codes its STOP AND SP
+# AUTO-constants both accept (see the manual's "STOP" and "SP"
+# sections), each mapped to its own ITP-family index - support.f90's
+# own private ATYPES(-9:14) PARAMETER array, duplicated here the same
+# way this module already duplicates every other Auto-07p-internal
+# constant it needs but cannot import directly (support.f90 does not
+# export ATYPES). Matching Auto-07p's own case-sensitive string
+# comparison exactly - "hb3" is not "HB3". Used by
+# bifpy.auto._process._check_stop_entries/_check_sp_entries
+# (validation, before any subprocess starts) and
+# bifpy.auto._worker._flatten_stop/_flatten_sp (turning a validated
+# stop/sp list into the same flat (count, indices, values) shape
+# uzr/thl/thu already use, rather than marshalling raw strings across
+# the ctypes boundary). STOP and SP share this one table because both
+# read the exact same ATYPES array on the Fortran side (support.f90's
+# own INITSTOPCNTS loops over STOPS and SP identically, one after the
+# other - see auto/capi/bifpy_capi.f90's own populate_ac_stop and
+# populate_ac_sp).
 #
 # "BP" and "LP" each map to two indices: the algebraic/equilibrium
 # family and the BVP family use the same short code for what
 # bifpy.results.SolutionPoint.point_type_code already treats as two
 # raw codes for one conceptual PointType. Auto-07p's own
 # INITSTOPCNTS (support.f90) sets both indices' own stop-counters from
-# a single matching STOP entry, not just one - bifpy mirrors that
+# a single matching STOP/SP entry, not just one - bifpy mirrors that
 # exactly rather than trying to guess which family a caller means.
 STOP_TYPE_INDICES = {
     "MX": (-9,), "R4": (-8,), "R3": (-7,), "R2": (-6,), "R1": (-5,),
@@ -425,6 +430,35 @@ STOP_TYPE_INDICES = {
 # the malformed-entry check (this pattern not matching at all) to stay
 # a separate, distinct failure from the wrong-sign check.
 STOP_ENTRY_PATTERN = re.compile(r"^([A-Za-z]{2,3})(-?[0-9]+)$")
+
+# Splits one sp entry into its own type-code prefix and optional
+# trailing count, e.g. "HB3" -> ("HB", "3"), "LP0" -> ("LP", "0"),
+# "LP" -> ("LP", None) - see the manual's own "SP" section: unlike a
+# STOP entry, the trailing count may be omitted entirely (meaning
+# "turn detection on, with no stop condition") or exactly 0 (meaning
+# "turn detection off"), not only a positive occurrence count. The
+# count group deliberately accepts a leading "-" even though the
+# manual gives no meaning to a negative count for SP at all - the same
+# reason STOP_ENTRY_PATTERN's own docstring gives: rejecting a
+# negative count needs its own specific error message (see
+# _check_sp_entries), which needs the malformed-entry check (this
+# pattern not matching at all) to stay a separate, distinct failure
+# from the wrong-sign check.
+SP_ENTRY_PATTERN = re.compile(r"^([A-Za-z]{2,3})(-?[0-9]+)?$")
+
+# Sentinel bifpy.auto._worker._flatten_sp uses, in the flattened
+# integer values array bifpy_run/bifpy_restart take, for an sp entry
+# whose own trailing count was omitted entirely (e.g. "LP", not
+# "LP0"/"HB3") - "turn detection on, with no stop condition attached"
+# (see the manual's own "SP" section). Chosen as -1 because every
+# legitimate explicit count is >= 0 (0 turns detection off; a positive
+# n stops at the nth occurrence - see SP_ENTRY_PATTERN above and
+# bifpy.auto._process._check_sp_entries), so -1 can never collide with
+# a real, caller-supplied value. auto/capi/bifpy_capi.f90's own
+# populate_ac_sp checks for this same sentinel (sp_values(i) < 0) to
+# decide whether to WRITE the type code alone or the type code
+# immediately followed by the count.
+SP_NO_COUNT = -1
 
 # Every 3-letter code Auto-07p's own GETP function (auto/src/support.f90)
 # recognizes - see bifpy.auto._worker.PvlsExtras.getp's own docstring for
@@ -566,6 +600,8 @@ class BifpySettings(ctypes.Structure):
         ("epsu", ctypes.c_double),
         ("epss", ctypes.c_double),
         ("iis", ctypes.c_int),
+        ("ibr", ctypes.c_int),  # initial branch number BR - 0 (default) means Auto-07p determines it automatically
+        ("lab", ctypes.c_int),  # initial label number LAB - 0 (default) means Auto-07p determines it automatically
     ]
 
 
@@ -621,6 +657,8 @@ _SETTINGS_DEFAULTS = {
     "epsu": 1e-7,
     "epss": 1e-5,
     "iis": 3,
+    "ibr": 0,
+    "lab": 0,
 }
 
 

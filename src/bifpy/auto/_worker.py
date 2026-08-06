@@ -893,9 +893,41 @@ def _flatten_stop(stop):
     return count, c_indices, c_values
 
 
+def _flatten_sp(sp):
+    """Converts sp (a list of Auto-07p's own SP-format strings, e.g.
+    ["LP0", "HB3"] or ["LP"] - already validated by
+    bifpy.auto._process._check_sp_entries, so not re-validated here)
+    into the same (count, indices, values) shape _flatten_stop's own
+    return is, with one difference: an entry whose own trailing count
+    was omitted entirely (e.g. "LP", meaning "turn detection on, no
+    stop condition") is flattened to bifpy.auto._capi.SP_NO_COUNT
+    rather than a real count - see that constant's own docstring for
+    why -1 can never collide with a real, explicit count (0 or a
+    positive n) and how auto/capi/bifpy_capi.f90's own populate_ac_sp
+    tells the two apart.
+
+    See _flatten_stop's own docstring for why indices are ATYPES
+    index/indices rather than raw strings, and why a "BP"/"LP" entry
+    expands into two (index, value) pairs.
+    """
+    indices = []
+    values = []
+    for entry in sp or ():
+        code, count_text = _capi.SP_ENTRY_PATTERN.match(entry).groups()
+        count = _capi.SP_NO_COUNT if count_text is None else int(count_text)
+        for nty_index in _capi.STOP_TYPE_INDICES[code]:
+            indices.append(nty_index)
+            values.append(count)
+
+    count = len(indices)
+    c_indices = (ctypes.c_int * max(count, 1))(*indices)
+    c_values = (ctypes.c_int * max(count, 1))(*values)
+    return count, c_indices, c_values
+
+
 def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
         ifixed=None, ipsi=None, irev=None, use_dat=False, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-        thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None):
+        thl=None, thu=None, uzstop=None, stop=None, sp=None, parnames=None, unames=None):
     """Runs one Auto-07p continuation in the current process and
     current working directory, using Auto-07p's normal output files
     (fort.7, fort.8, fort.9). Must only be called inside a subprocess
@@ -1057,6 +1089,28 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     whatever nmx/rl0/rl1/a0/a1 already provide, matching Auto-07p's own
     STOP=[] default.
 
+    sp is Auto-07p's own SP AUTO-constant (see the manual's
+    "Computation Constants" chapter, "SP" section) - a list of
+    strings, each a fixed type code, optionally followed by a whole
+    number, e.g. sp=["LP0", "HB3"]: turn off detection of folds, and
+    turn on detection of Hopf bifurcations while stopping at the 3rd
+    one found. Unlike stop above, a bare type code with no trailing
+    number (e.g. sp=["LP"]) is meaningful on its own - it turns
+    detection of that type on, with no stop condition attached (the
+    manual's own wording: "if this number is missing then the
+    detection is turned on"); an explicit trailing 0 (e.g. "LP0")
+    turns detection off instead, overriding whatever ilp/isp would
+    otherwise select for that type. SP predates STOP in Auto-07p's own
+    history and is kept only for backwards compatibility (see
+    auto/src/support.f90's own INITSTOPCNTS, whose comment says so
+    directly) - STOP is the preferred way to add a pure stop condition
+    that leaves detection itself alone. Already validated by
+    bifpy.auto._process._check_sp_entries by the time it reaches this
+    function - see its own docstring for the checks applied and
+    bifpy.auto._capi.STOP_TYPE_INDICES for the valid type codes. None
+    (the default) means no SP entries at all, matching Auto-07p's own
+    SP=[] default (detection then follows ilp/isp alone).
+
     use_dat is only meaningful for IPS_GENERAL_BVP or IPS_HOMCONT (the
     only two problem types whose own cold-start routine reads Auto-07p's
     "dat" AUTO-constant - see bifpy_run's own comment in
@@ -1147,6 +1201,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
     thl_count, c_thl_indices_text, c_thl_values = _flatten_index_value_dict(thl)
     thu_count, c_thu_indices_text, c_thu_values = _flatten_index_value_dict(thu)
     stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
+    sp_count, c_sp_indices, c_sp_values = _flatten_sp(sp)
     status = ctypes.c_int()
 
     lib.bifpy_run(
@@ -1158,6 +1213,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
         ctypes.c_int(thl_count), c_thl_indices_text, c_thl_values,
         ctypes.c_int(thu_count), c_thu_indices_text, c_thu_values,
         ctypes.c_int(stop_count), c_stop_indices, c_stop_values,
+        ctypes.c_int(sp_count), c_sp_indices, c_sp_values,
         ctypes.c_int(parnames_count), c_parnames_indices, c_parnames_text,
         ctypes.c_int(unames_count), c_unames_indices, c_unames_text,
         ctypes.byref(status),
@@ -1174,7 +1230,7 @@ def run(func, stpnt, settings, icu, pvls=None, bcnd=None, icnd=None, fopt=None, 
 
 def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None,
             uzr=None, ifixed=None, ipsi=None, irev=None, jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None,
-            thl=None, thu=None, uzstop=None, stop=None, parnames=None, unames=None, ty=None):
+            thl=None, thu=None, uzstop=None, stop=None, sp=None, parnames=None, unames=None, ty=None):
     """Restarts one Auto-07p continuation in the current process and
     current working directory from a point a previous run already
     found (Auto-07p's own "IRS" restart mechanism), rather than
@@ -1229,7 +1285,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
 
     thl/thu follow the same convention as run()'s own.
 
-    stop follows the same convention as run()'s own.
+    stop/sp follow the same conventions as run()'s own.
 
     ty, when given, is Auto-07p's own real "TY" AUTO-constant string
     (e.g. "HB5") - see bifpy.auto._process.restart's own docstring for
@@ -1293,6 +1349,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
     thl_count, c_thl_indices_text, c_thl_values = _flatten_index_value_dict(thl)
     thu_count, c_thu_indices_text, c_thu_values = _flatten_index_value_dict(thu)
     stop_count, c_stop_indices, c_stop_values = _flatten_stop(stop)
+    sp_count, c_sp_indices, c_sp_values = _flatten_sp(sp)
     status = ctypes.c_int()
 
     lib.bifpy_restart(
@@ -1306,6 +1363,7 @@ def restart(func, settings, icu, irs, isw, stpnt=None, pvls=None, bcnd=None, icn
         ctypes.c_int(thl_count), c_thl_indices_text, c_thl_values,
         ctypes.c_int(thu_count), c_thu_indices_text, c_thu_values,
         ctypes.c_int(stop_count), c_stop_indices, c_stop_values,
+        ctypes.c_int(sp_count), c_sp_indices, c_sp_values,
         ctypes.c_int(parnames_count), c_parnames_indices, c_parnames_text,
         ctypes.c_int(unames_count), c_unames_indices, c_unames_text,
         ctypes.byref(status),

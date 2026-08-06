@@ -403,6 +403,57 @@ def _check_stop_entries(stop):
             )
 
 
+def _check_sp_entries(sp):
+    """Raises ValueError if sp (Auto-07p's own SP AUTO-constant - see
+    the manual's "Computation Constants" chapter, "SP" section)
+    contains anything Auto-07p's own fixed CHARACTER(13) SP array
+    (auto/src/auto_constants.f90), or its own ATYPES-matching parsers
+    (CHECKSP/INITSTOPCNTS, auto/src/support.f90), cannot represent - or
+    would silently accept without ever having any effect. See
+    _check_stop_entries's own docstring immediately above for why
+    bifpy validates this explicitly even though real Auto-07p itself
+    does not.
+
+    Does nothing if sp is None or empty - matching every other
+    AUTO-constant argument's own "not given" convention. The one
+    genuine difference from _check_stop_entries's own checks: an sp
+    entry's own trailing count is optional (a bare type code, e.g.
+    "LP", is meaningful on its own - see run's own docstring), and,
+    when given, may legitimately be 0 (turn detection off), not only a
+    positive occurrence count.
+    """
+    for entry in sp or ():
+        if len(entry) > 13:
+            raise ValueError(
+                f"sp entry {entry!r} is longer than 13 characters - Auto-07p's own "
+                f"SP array (auto/src/auto_constants.f90) stores each entry in a "
+                f"fixed CHARACTER(13) slot; a longer value would be silently truncated "
+                f"by Fortran rather than rejected."
+            )
+        match = _capi.SP_ENTRY_PATTERN.match(entry)
+        if match is None:
+            raise ValueError(
+                f"sp entry {entry!r} does not match Auto-07p's own SP format (a type "
+                f"code, optionally followed by a whole number, e.g. 'LP' or 'HB3') - "
+                f"see the manual's \"SP\" section."
+            )
+        code, count_text = match.groups()
+        if code not in _capi.STOP_TYPE_INDICES:
+            raise ValueError(
+                f"sp entry {entry!r} has an unrecognized type code {code!r} - must be "
+                f"one of {', '.join(sorted(_capi.STOP_TYPE_INDICES))} (case-sensitive, "
+                f"matching Auto-07p's own ATYPES exactly - see the manual's \"SP\" "
+                f"section)."
+            )
+        if count_text is not None and int(count_text) < 0:
+            raise ValueError(
+                f"sp entry {entry!r} must use a non-negative count - Auto-07p's own "
+                f"manual gives no meaning to a negative one (0 turns detection off, a "
+                f"positive n stops at the nth occurrence, and omitting it entirely "
+                f"turns detection on - see the manual's \"SP\" section)."
+            )
+
+
 def _named(values, registered_names, prefix, indices=None):
     """Thin wrapper around results.NamedValues.from_registered_names -
     see that method's own docstring."""
@@ -524,7 +575,7 @@ def _apply_names(result, icu, parnames, unames):
 def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=None,
         uzr=None, ifixed=None, ipsi=None, irev=None, dat=None, keep_output=False,
         jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-        uzstop=None, stop=None, parnames=None, unames=None):
+        uzstop=None, stop=None, sp=None, parnames=None, unames=None):
     """Runs one Auto-07p continuation in a dedicated subprocess and
     returns a bifpy.results.ContinuationResult holding its parsed
     results.
@@ -671,6 +722,26 @@ def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=N
     longer than Auto-07p's own fixed 13-character limit per entry
     allows.
 
+    sp is Auto-07p's own SP AUTO-constant (manual, "Computation
+    Constants" chapter, "SP" section): a list of strings, each a fixed
+    type code, optionally followed by a whole number, e.g.
+    sp=["LP0", "HB3"] - turn off detection of folds, and turn on
+    detection of Hopf bifurcations while stopping at the 3rd one found
+    (matching the manual's own example and a real c.* file's own SP
+    syntax verbatim). Unlike stop above, a bare type code with no
+    trailing number (e.g. sp=["LP"]) is meaningful on its own - it
+    turns detection of that type on, with no stop condition attached;
+    an explicit trailing 0 turns detection off instead, overriding
+    whatever settings["ilp"]/settings["isp"] would otherwise select
+    for that type. SP predates STOP in Auto-07p's own history and is
+    kept only for backwards compatibility - STOP is the preferred way
+    to add a pure stop condition that leaves detection itself alone
+    (see the manual's "SP" section, and stop above). Validated the
+    same way stop is: bifpy raises ValueError immediately, before any
+    subprocess starts, if an entry is malformed, uses an unrecognized
+    type code, uses a negative count, or is longer than Auto-07p's own
+    fixed 13-character limit per entry allows.
+
     Auto-07p's own raw output files are written to a fresh temporary
     directory for the duration of the run. If the run succeeds, that
     directory is deleted once its results have been read into the
@@ -693,13 +764,13 @@ def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=N
     settings["ips"] is not a problem type bifpy currently implements,
     if settings["jac"] is 1 or -1 while jac/bcnd_jac/icnd_jac/fopt_jac
     are missing wherever Auto-07p would actually need them (see above),
-    if stop contains an entry Auto-07p's own STOP format cannot
-    represent (see above), if icu/uzr/uzstop/thl/thu/parnames/unames
-    contains a str entry that cannot possibly be a valid Auto-07p name
-    (see bifpy.auto._worker's own module docstring section on the
-    parnames/unames feature), or if settings contains "nicu" (see
-    _check_no_nicu's own docstring - always derived from len(icu)
-    instead, matching Auto-07p's own real behavior).
+    if stop or sp contains an entry Auto-07p's own STOP/SP format
+    cannot represent (see above), if icu/uzr/uzstop/thl/thu/parnames/
+    unames contains a str entry that cannot possibly be a valid
+    Auto-07p name (see bifpy.auto._worker's own module docstring
+    section on the parnames/unames feature), or if settings contains
+    "nicu" (see _check_no_nicu's own docstring - always derived from
+    len(icu) instead, matching Auto-07p's own real behavior).
     Raises AutoError if the run does not complete successfully.
     """
     # Applied before anything else in this function reads settings[...] -
@@ -728,6 +799,7 @@ def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=N
         icnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP,
     )
     _check_stop_entries(stop)
+    _check_sp_entries(sp)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
     _check_no_nicu(settings)
 
@@ -743,7 +815,7 @@ def run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=N
         args=(
             func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi, irev,
             dat is not None, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, sp, parnames, unames,
         ),
     )
     _run_process(process, output_dir)
@@ -915,7 +987,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
             stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
             ifixed=None, ipsi=None, irev=None, source_ips=None, keep_output=False,
             jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-            uzstop=None, stop=None, parnames=None, unames=None, ty=None):
+            uzstop=None, stop=None, sp=None, parnames=None, unames=None, ty=None):
     """Restarts an Auto-07p continuation from a point a previous
     run (or restart) call already found,
     rather than starting cold from a stpnt callback - Auto-07p's own
@@ -1115,7 +1187,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
 
     thl/thu follow the same convention as run's own.
 
-    stop follows the same convention as run's own - see its docstring.
+    stop/sp follow the same conventions as run's own - see its docstring.
 
     ty, when given, is Auto-07p's own real "TY" AUTO-constant (manual,
     section "TY": "This constant modifies the type from the restart
@@ -1155,9 +1227,9 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
     data this needs (see bifpy.auto._parsing.write_restart_record and
     write_periodic_orbit_restart_record), if settings["jac"] is 1 or
     -1 while jac/bcnd_jac/icnd_jac/fopt_jac are missing wherever
-    Auto-07p would actually need them (see above), if stop contains
-    an entry Auto-07p's own STOP format cannot represent (see run's
-    own docstring), if icu/uzr/uzstop/thl/thu/parnames/unames
+    Auto-07p would actually need them (see above), if stop or sp
+    contains an entry Auto-07p's own STOP/SP format cannot represent
+    (see run's own docstring), if icu/uzr/uzstop/thl/thu/parnames/unames
     contains a str entry that cannot possibly be a valid Auto-07p name
     (see run's own docstring), or if settings contains "nicu" (see
     run's own docstring).
@@ -1191,6 +1263,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
         icnd_required=settings["ips"] == _capi.IPS_GENERAL_BVP or bvp_like_locus_restart,
     )
     _check_stop_entries(stop)
+    _check_sp_entries(sp)
     _check_name_entries(icu=icu, uzr=uzr, uzstop=uzstop, thl=thl, thu=thu, parnames=parnames, unames=unames)
     _check_no_nicu(settings)
     if source_ips is None:
@@ -1226,7 +1299,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
         args=(
             func, settings, icu, restart_point.label, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
             ifixed, ipsi, irev, output_dir, str(stdout_path),
-            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, parnames, unames, ty,
+            jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu, uzstop, stop, sp, parnames, unames, ty,
         ),
     )
     _run_process(process, output_dir)
@@ -1323,7 +1396,7 @@ def restart(func, settings, restart_point, icu=(1,), isw=_capi.ISW_SPECIAL_POINT
 
 def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, ifixed, ipsi, irev,
                         use_dat, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac, thl, thu,
-                        uzstop, stop, parnames, unames):
+                        uzstop, stop, sp, parnames, unames):
     # Runs inside the child process only. Auto-07p writes its
     # diagnostic and progress text directly to Fortran unit 6 (the
     # process's real standard output, file descriptor 1) - not
@@ -1340,13 +1413,13 @@ def _run_in_subprocess(func, stpnt, settings, icu, pvls, bcnd, icnd, fopt, uzr, 
             func, stpnt, settings, icu, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt, uzr=uzr,
             ifixed=ifixed, ipsi=ipsi, irev=irev, use_dat=use_dat,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
-            thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames,
+            thl=thl, thu=thu, uzstop=uzstop, stop=stop, sp=sp, parnames=parnames, unames=unames,
         )
 
 
 def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd, icnd, fopt, uzr,
                                 ifixed, ipsi, irev, output_dir, stdout_path, jac, bcnd_jac, icnd_jac, fopt_jac,
-                                thl, thu, uzstop, stop, parnames, unames, ty):
+                                thl, thu, uzstop, stop, sp, parnames, unames, ty):
     # See _run_in_subprocess above - identical reasoning, just driving
     # bifpy.auto._worker.restart instead of bifpy.auto._worker.run.
     sys.stdout.flush()
@@ -1359,5 +1432,5 @@ def _run_restart_in_subprocess(func, settings, icu, irs, isw, stpnt, pvls, bcnd,
             func, settings, icu, irs, isw, stpnt=stpnt, pvls=pvls, bcnd=bcnd, icnd=icnd, fopt=fopt,
             uzr=uzr, ifixed=ifixed, ipsi=ipsi, irev=irev,
             jac=jac, bcnd_jac=bcnd_jac, icnd_jac=icnd_jac, fopt_jac=fopt_jac,
-            thl=thl, thu=thu, uzstop=uzstop, stop=stop, parnames=parnames, unames=unames, ty=ty,
+            thl=thl, thu=thu, uzstop=uzstop, stop=stop, sp=sp, parnames=parnames, unames=unames, ty=ty,
         )

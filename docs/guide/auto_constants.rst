@@ -224,6 +224,15 @@ for :data:`~bifpy.auto.ISW_SPECIAL_POINT_LOCUS`/
 :data:`~bifpy.auto.ISW_HOPF_TO_PERIODIC_ORBIT` and the further values
 Auto-07p's manual documents.
 
+``sp`` (a keyword argument) overrides ``ilp``/``isp``'s own detection
+choice on a per-type basis - a list of type codes, each optionally
+followed by a whole number: a bare code (e.g. ``"LP"``) forces
+detection of that type on; a trailing ``0`` (e.g. ``"LP0"``) forces it
+off; a trailing positive count (e.g. ``"HB3"``) forces it on and adds
+the same stopping behavior ``stop`` provides. Predates ``stop`` in
+Auto-07p's own history and is kept mainly for the on/off override
+``stop`` alone cannot express - see :doc:`running_continuations`.
+
 Output control
 ------------------
 
@@ -269,6 +278,24 @@ Output control
        independent of any bifurcation - ``0`` (or ``npr >= nmx``)
        writes none this way (special points are always written
        regardless).
+   * - ``ibr``
+     - ``0``
+     - Initial branch number ``BR`` - ``0`` lets Auto-07p pick it
+       automatically (starting at ``1`` for a fresh run); any other
+       value fixes it, reported unchanged on every point as
+       :attr:`SolutionBranch.branch_number
+       <bifpy.results.SolutionBranch.branch_number>`. On ``restart``,
+       an explicit nonzero value always wins; ``0`` instead inherits
+       the restart point's own branch number unchanged.
+   * - ``lab``
+     - ``0``
+     - Initial label number ``LAB`` - ``0`` lets Auto-07p pick it
+       automatically (one past the highest label already in use, or
+       ``1`` for a fresh run); any other value fixes the *first*
+       labeled point's own :attr:`SolutionPoint.label
+       <bifpy.results.SolutionPoint.label>`, with every later labeled
+       point in the same run numbered from there. A nonzero value
+       avoids the need to relabel after a non-appended continuation.
 
 ``parnames``/``unames`` (keyword arguments) register names for
 ``PAR(*)``/``U(*)`` positions - see :doc:`running_continuations`.
@@ -281,17 +308,6 @@ HomCont constants
 arguments, all meaningful only for
 :data:`~bifpy.auto.IPS_HOMCONT` - see :doc:`homcont` for the complete
 reference.
-
-.. note::
-
-   A handful of AUTO-constants from Auto-07p's own manual have no
-   bifpy equivalent yet: ``SP`` (a finer, per-bifurcation-type
-   detection/stop control than ``isp``'s own on/off toggle) and
-   ``IBR``/``LAB`` (setting the initial branch/label number, rather
-   than always letting Auto-07p choose automatically, bifpy's only
-   behavior today). See ``docs/TODO.md`` for the current status of
-   each. Every other AUTO-constant in Auto-07p's own manual's "Quick
-   reference" table has a bifpy equivalent, named above.
 
 Continue to :doc:`results_and_output` for how a finished continuation's
 own data - including the ``iid``-controlled eigenvalue/Floquet data

@@ -16,7 +16,7 @@ documents every argument in full.
    run(func, stpnt, settings, icu=(1,), pvls=None, bcnd=None, icnd=None, fopt=None,
        uzr=None, ifixed=None, ipsi=None, irev=None, dat=None, keep_output=False,
        jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-       uzstop=None, stop=None, parnames=None, unames=None)
+       uzstop=None, stop=None, sp=None, parnames=None, unames=None)
 
 Continues a family of solutions starting from a user-supplied initial
 guess, and returns a :class:`~bifpy.results.ContinuationResult`
@@ -70,6 +70,17 @@ real ``c.xxx`` file's own ``STOP`` syntax verbatim (see
 Unlike real Auto-07p itself, which silently ignores an entry it
 cannot parse, bifpy validates every entry immediately and raises
 ``ValueError`` before any computation starts if one is malformed.
+
+``sp`` is Auto-07p's own ``SP`` AUTO-constant: a list of strings, each
+a fixed type code, *optionally* followed by a whole number - unlike
+``stop`` above, the number may be left out entirely. A bare code
+(``sp=["LP"]``) turns detection of that type on regardless of
+``ilp``/``isp``; a trailing ``0`` (``"LP0"``) turns it off; a trailing
+positive count (``"HB3"``) turns it on and stops at the ``n``\ th
+occurrence, the same behavior ``stop`` provides. ``sp`` predates
+``stop`` in Auto-07p's own history and exists mainly for the on/off
+override ``stop`` alone cannot express (see :doc:`auto_constants`).
+Validated the same way ``stop`` is.
 
 ``ifixed``/``ipsi``/``irev`` are only meaningful for HomCont
 (``settings["ips"]`` equal to :data:`~bifpy.auto.IPS_HOMCONT`) - see
@@ -133,7 +144,7 @@ included in the exception's own message, regardless of
            stpnt=None, pvls=None, bcnd=None, icnd=None, fopt=None, uzr=None,
            ifixed=None, ipsi=None, irev=None, source_ips=None, keep_output=False,
            jac=None, bcnd_jac=None, icnd_jac=None, fopt_jac=None, thl=None, thu=None,
-           uzstop=None, stop=None, parnames=None, unames=None, ty=None)
+           uzstop=None, stop=None, sp=None, parnames=None, unames=None, ty=None)
 
 Resumes from a point a previous :func:`~bifpy.auto.run` or
 :func:`~bifpy.auto.restart` call already found (Auto-07p's own

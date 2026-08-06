@@ -118,6 +118,22 @@ module bifpy_capi
   integer, parameter :: IPS_PARABOLIC_TIME_EVOLUTION = 16
   integer, parameter :: IPS_PARABOLIC_STATIONARY_STATE = 17
 
+  ! bifpy's own copy of support.f90's own private ATYPES(-9:14)
+  ! PARAMETER array - not importable directly (support.f90 keeps it
+  ! out of its own PUBLIC list), so duplicated here the same way this
+  ! whole module already duplicates every other Auto-07p-internal
+  ! constant it needs but cannot import (e.g. the IPS_* parameters
+  ! above). Declared once, at module scope, and shared by
+  ! populate_ac_stop and populate_ac_sp below (both build a STOP/SP-
+  ! format string from the exact same (type index, count) shape) -
+  ! not two separate local copies - so there is only ever one place to
+  ! keep in sync with upstream if support.f90's own array is ever
+  ! reordered or extended.
+  character(len=3), parameter :: atypes_mirror(-9:14) = &
+       (/ 'MX ','R4 ','R3 ','R2 ','R1 ','UZ ','ZH ','CP ','BT ','   ', &
+          'BP ','LP ','HB ','   ','LP ','BP ','PD ','TR ','EP ', &
+          'GH ','LPD','LTR','PTR','TTR' /)
+
   type, bind(c) :: bifpy_settings
      integer(c_int) :: ips       ! which kind of problem this is - one of the IPS_* parameters above
      integer(c_int) :: ndim      ! number of state variables
@@ -157,6 +173,8 @@ module bifpy_capi
      real(c_double) :: epsu      ! convergence criterion for solution components
      real(c_double) :: epss      ! convergence criterion for special points
      integer(c_int) :: iis       ! controls whether a saved point's own restart record includes its own branch-direction data (support.f90's own DIRECTION function): 0 never, 1 only for certain point types, 2 every point except REGULAR, anything else (3, Auto-07p's own default) always - no known real demo needs a non-default value, but Auto-07p itself exposes it as an ordinary AUTO-constant, so bifpy does too
+     integer(c_int) :: ibr       ! initial branch number BR - 0 (the default) means Auto-07p determines it automatically: auto/src/io.f90's own NEWLAB sets it to one past the highest branch number already in use ("AP%IBR=MBR+1", 1 for a fresh run since MBR starts at 0) unless this is already nonzero, in which case NEWLAB leaves it alone and, for a restart, FINDLB does too ("IF(AP%IBR==0)AP%IBR=IBR" only copies the restart record's own BR when this was still 0)
+     integer(c_int) :: lab       ! initial label number LAB - 0 (the default) means Auto-07p determines it automatically (auto/src/io.f90's own INIT2: "IF(AP%LAB.EQ.0)AP%LAB=MLAB+1", one past the highest label already seen); a nonzero value avoids the need to relabel after a non-appended continuation (manual, "Description of AUTO-Constants" chapter, "LAB" section)
   end type bifpy_settings
 
 contains
@@ -221,7 +239,7 @@ contains
   subroutine bifpy_run(settings, icu_text, uzr_count, uzr_indices_text, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, irev_count, irev_values, &
        thl_count, thl_indices_text, thl_values, thu_count, thu_indices_text, thu_values, &
-       stop_count, stop_indices, stop_values, &
+       stop_count, stop_indices, stop_values, sp_count, sp_indices, sp_values, &
        parnames_count, parnames_indices, parnames_text, &
        unames_count, unames_indices, unames_text, status) &
        bind(c, name="bifpy_run")
@@ -245,6 +263,9 @@ contains
     integer(c_int), intent(in), value :: stop_count
     integer(c_int), intent(in) :: stop_indices(stop_count)
     integer(c_int), intent(in) :: stop_values(stop_count)
+    integer(c_int), intent(in), value :: sp_count
+    integer(c_int), intent(in) :: sp_indices(sp_count)
+    integer(c_int), intent(in) :: sp_values(sp_count)
     integer(c_int), intent(in), value :: parnames_count
     integer(c_int), intent(in) :: parnames_indices(parnames_count)
     character(c_char), intent(in) :: parnames_text(13, parnames_count)
@@ -273,6 +294,7 @@ contains
     call populate_ac_thl(thl_count, thl_indices_text, thl_values)
     call populate_ac_thu(thu_count, thu_indices_text, thu_values)
     call populate_ac_stop(stop_count, stop_indices, stop_values)
+    call populate_ac_sp(sp_count, sp_indices, sp_values)
     ap = build_autoparameters(settings, icu, irs=0, isw=1)
     ap%nuzr = uzr_count
     call init1(ap)
@@ -381,7 +403,7 @@ contains
   subroutine bifpy_restart(settings, icu_text, irs, isw, has_ty, ty_text, uzr_count, uzr_indices_text, uzr_values, &
        ifixed_count, ifixed_values, ipsi_count, ipsi_values, irev_count, irev_values, &
        thl_count, thl_indices_text, thl_values, thu_count, thu_indices_text, thu_values, &
-       stop_count, stop_indices, stop_values, &
+       stop_count, stop_indices, stop_values, sp_count, sp_indices, sp_values, &
        parnames_count, parnames_indices, parnames_text, &
        unames_count, unames_indices, unames_text, status) &
        bind(c, name="bifpy_restart")
@@ -409,6 +431,9 @@ contains
     integer(c_int), intent(in), value :: stop_count
     integer(c_int), intent(in) :: stop_indices(stop_count)
     integer(c_int), intent(in) :: stop_values(stop_count)
+    integer(c_int), intent(in), value :: sp_count
+    integer(c_int), intent(in) :: sp_indices(sp_count)
+    integer(c_int), intent(in) :: sp_values(sp_count)
     integer(c_int), intent(in), value :: parnames_count
     integer(c_int), intent(in) :: parnames_indices(parnames_count)
     character(c_char), intent(in) :: parnames_text(13, parnames_count)
@@ -435,6 +460,7 @@ contains
     call populate_ac_thl(thl_count, thl_indices_text, thl_values)
     call populate_ac_thu(thu_count, thu_indices_text, thu_values)
     call populate_ac_stop(stop_count, stop_indices, stop_values)
+    call populate_ac_sp(sp_count, sp_indices, sp_values)
     ap = build_autoparameters(settings, icu, irs=irs, isw=isw)
     ap%nuzr = uzr_count
     call init1(ap)
@@ -795,8 +821,8 @@ contains
        ap%npar = max(ap%npar, 14 + settings%ndim)
     end if
     ap%nrev = 0
-    ap%ibr = 0
-    ap%lab = 0
+    ap%ibr = settings%ibr
+    ap%lab = settings%lab
     ap%nicp = settings%nicu
     ap%ntest = 2
 
@@ -1067,34 +1093,74 @@ contains
   ! bifpy.auto._worker._flatten_stop for how a "BP"/"LP" entry becomes
   ! two pairs, one per index.
   !
-  ! atypes here is bifpy's own copy of support.f90's own private
-  ! ATYPES(-9:14) PARAMETER array - not importable directly
-  ! (support.f90 keeps it out of its own PUBLIC list), so duplicated
-  ! here the same way this whole module already duplicates every other
-  ! Auto-07p-internal constant it needs but cannot import (e.g. the
-  ! IPS_* parameters above). Writing the trimmed type code immediately
-  ! followed by the count, with no separator, into a fixed
-  ! CHARACTER(13) slot reproduces exactly what a real Auto-07p c.* file
-  ! itself writes into fort.2/c.* and what INITSTOPCNTS's own
-  ! SCAN-then-list-directed-READ (support.f90) expects back - Fortran's
-  ! own WRITE to a fixed-length CHARACTER variable left-justifies and
-  ! blank-pads the remainder automatically, exactly matching that.
+  ! atypes_mirror (module scope, above) is bifpy's own copy of
+  ! support.f90's own private ATYPES(-9:14) PARAMETER array - not
+  ! importable directly (support.f90 keeps it out of its own PUBLIC
+  ! list), so duplicated here the same way this whole module already
+  ! duplicates every other Auto-07p-internal constant it needs but
+  ! cannot import (e.g. the IPS_* parameters above). Writing the
+  ! trimmed type code immediately followed by the count, with no
+  ! separator, into a fixed CHARACTER(13) slot reproduces exactly what
+  ! a real Auto-07p c.* file itself writes into fort.2/c.* and what
+  ! INITSTOPCNTS's own SCAN-then-list-directed-READ (support.f90)
+  ! expects back - Fortran's own WRITE to a fixed-length CHARACTER
+  ! variable left-justifies and blank-pads the remainder automatically,
+  ! exactly matching that.
   subroutine populate_ac_stop(stop_count, stop_indices, stop_values)
     integer(c_int), intent(in) :: stop_count
     integer(c_int), intent(in) :: stop_indices(stop_count)
     integer(c_int), intent(in) :: stop_values(stop_count)
-    character(len=3), parameter :: atypes(-9:14) = &
-         (/ 'MX ','R4 ','R3 ','R2 ','R1 ','UZ ','ZH ','CP ','BT ','   ', &
-            'BP ','LP ','HB ','   ','LP ','BP ','PD ','TR ','EP ', &
-            'GH ','LPD','LTR','PTR','TTR' /)
     integer :: i
 
     if (allocated(stops)) deallocate(stops)
     allocate(stops(stop_count))
     do i = 1, stop_count
-       write(stops(i), '(A,I0)') trim(atypes(stop_indices(i))), stop_values(i)
+       write(stops(i), '(A,I0)') trim(atypes_mirror(stop_indices(i))), stop_values(i)
     end do
   end subroutine populate_ac_stop
+
+  ! Populates AUTO_CONSTANTS::SP - the manual's own SP AUTO-constant
+  ! (see the manual's "Computation Constants" chapter, "SP" section): a
+  ! list of type-code entries that, unlike STOP above, controls
+  ! whether Auto-07p detects a given special-point type at all, not
+  ! just when to stop once it does - support.f90's own CHECKSP checks
+  ! this same SP array directly (INITSTOPCNTS also reads it, alongside
+  ! STOPS, for the count-to-stop-at part SP and STOP share - see the
+  ! manual's own "SP is for backwards compatibility but STOP is
+  ! preferred" comment there for entries that only need the stopping
+  ! behavior, not the detection override). Each entry is one of three
+  ! forms, distinguished here by sp_values(i):
+  !
+  !   - a bare type code (e.g. "LP", forces detection on regardless of
+  !     ILP/ISP's own default) - sp_values(i) is negative, a sentinel
+  !     bifpy.auto._worker._flatten_sp uses for "no trailing count was
+  !     given" (Auto-07p's own manual: "if [the number] is missing then
+  !     the detection is turned on"), since a real trailing count is
+  !     never negative.
+  !   - a type code followed by 0 (e.g. "LP0", forces detection off).
+  !   - a type code followed by a positive count (e.g. "HB3", forces
+  !     detection on and stops at the Nth occurrence).
+  !
+  ! See populate_ac_stop's own docstring immediately above for why
+  ! sp_indices holds ATYPES(-9:14) indices rather than raw strings, why
+  ! a "BP"/"LP" entry expands into two (index, value) pairs, and why a
+  ! fixed CHARACTER(13) slot can simply be WRITE-en into directly.
+  subroutine populate_ac_sp(sp_count, sp_indices, sp_values)
+    integer(c_int), intent(in) :: sp_count
+    integer(c_int), intent(in) :: sp_indices(sp_count)
+    integer(c_int), intent(in) :: sp_values(sp_count)
+    integer :: i
+
+    if (allocated(sp)) deallocate(sp)
+    allocate(sp(sp_count))
+    do i = 1, sp_count
+       if (sp_values(i) < 0) then
+          write(sp(i), '(A)') trim(atypes_mirror(sp_indices(i)))
+       else
+          write(sp(i), '(A,I0)') trim(atypes_mirror(sp_indices(i))), sp_values(i)
+       end if
+    end do
+  end subroutine populate_ac_sp
 
   ! Populates AUTO_CONSTANTS::TY - the manual's own "TY" AUTO-constant
   ! (doc/auto.tex, section TY): "modifies the type from the restart
