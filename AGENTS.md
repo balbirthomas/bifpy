@@ -183,8 +183,21 @@ Concretely:
   (`src/`, `include/`, `depends/` - never modify), plus `capi/`, the
   `bind(c)` shim written for this project (`bifpy_capi.f90`) that gives
   bifpy's ctypes layer a C-ABI-safe entry point into it. `auto/update`
-  refreshes the vendored code from an upstream auto-07p clone. A
-  Makefile builds the shared library (`make -C auto shared`).
+  refreshes the vendored code from an upstream auto-07p clone (see
+  `auto/README.md` for the full mechanism, and
+  `docs/reference/vendoring.rst` for the Sphinx-rendered version). A
+  Makefile builds the shared library (`make -C auto shared`). A few
+  private symbols a vendored file keeps out of its own module's
+  `PUBLIC` list (or exposes only through an internal `SELECT CASE`
+  rather than one named table) had to be hand-transcribed into bifpy's
+  own code instead of imported - `tests/test_vendor_code_consistency.py`
+  compares each such copy against the vendored file's own current
+  source text, so a future `auto/update` that changes one is caught
+  immediately rather than silently going stale.
+  `tests/test_vendor_update_mechanism.py` separately checks the
+  vendoring mechanism itself (every manifest entry exists, every
+  vendored directory's tracked files are all covered by the manifest,
+  every local patch is currently applied), entirely offline.
 - `tests/` - the regression suite. Generally one file per problem-type-
   and-feature combination, each with its own from-scratch closed-form
   model or a real-Auto-07p-cross-checked one, not a thin wrapper.
@@ -373,14 +386,18 @@ scientific Python ecosystem.
 
 - **Tests and examples must only use the public `bifpy`/`bifpy.auto`
   API** - never import `bifpy.auto._capi`, `bifpy.auto._process`,
-  `bifpy.auto._worker` or `bifpy.auto._parsing` directly. Exactly two
+  `bifpy.auto._worker` or `bifpy.auto._parsing` directly. Exactly three
   test files are an intentional, documented exception (see each file's
   own docstring for why): `tests/test_import.py` (a packaging/build
-  sanity check with no public-facing behaviour to speak of) and
+  sanity check with no public-facing behaviour to speak of),
   `tests/test_multiprocessing_context.py` (fork vs. spawn is genuinely
   unobservable through the public API alone, so forcing the untaken
   branch requires monkeypatching the private selection function
-  directly). Any new test needing a similar exception should be
+  directly), and `tests/test_vendor_code_consistency.py` (compares a
+  private module's hand-transcribed copy of a vendored Fortran table
+  against that table's own current source text - see "Repository
+  Layout" above and `docs/reference/vendoring.rst` for why such copies
+  exist at all). Any new test needing a similar exception should be
   documented in that file's own docstring, not silently added.
 - **No dedicated test file for a small, additive, low-risk change**
   (e.g. a new optional keyword argument guarding an already-tested code

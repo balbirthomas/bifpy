@@ -129,5 +129,7 @@ Two independent copies of real Auto-07p are useful while developing:
   Invoke it directly (``auto some_script.auto``) from a directory with
   the model's own ``<name>.f90`` and a ``c.<name>`` constants file.
 
-Continue to :doc:`worker_architecture` for how :mod:`bifpy.auto`'s own
-internal modules actually drive Auto-07p.
+Continue to :doc:`vendoring` for how the Auto-07p engine under
+``auto/`` gets there in the first place, or skip ahead to
+:doc:`worker_architecture` for how :mod:`bifpy.auto`'s own internal
+modules actually drive it.

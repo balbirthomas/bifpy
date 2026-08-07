@@ -7,9 +7,9 @@ What a test may touch
 Tests and examples must only use the public ``bifpy``/``bifpy.auto``
 API - never import :mod:`bifpy.auto._capi`, :mod:`bifpy.auto._process`,
 :mod:`bifpy.auto._worker`, or :mod:`bifpy.auto._parsing` directly (see
-:doc:`worker_architecture` for why these stay private). Two test files
-are an intentional, documented exception - each explains why in its
-own docstring:
+:doc:`worker_architecture` for why these stay private). Three test
+files are an intentional, documented exception - each explains why in
+its own docstring:
 
 - ``tests/test_import.py`` - a packaging/build sanity check with no
   public-facing behavior to speak of.
@@ -17,6 +17,11 @@ own docstring:
   (:doc:`worker_architecture`) is genuinely unobservable through the
   public API alone, so forcing the untaken branch requires
   monkeypatching the private selection function directly.
+- ``tests/test_vendor_code_consistency.py`` - compares a private
+  module's hand-transcribed copy of a small vendored Fortran table
+  against that table's own current source text, to catch it silently
+  going stale after a future :doc:`vendoring` sync; there is no
+  public-facing behavior these copies exist to guard except indirectly.
 
 Any new test needing a similar exception should be documented in that
 file's own docstring, not silently added.

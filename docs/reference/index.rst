@@ -14,6 +14,7 @@ confidently.
    :maxdepth: 2
 
    package_layout
+   vendoring
    worker_architecture
    native_execution_architecture
    testing_conventions

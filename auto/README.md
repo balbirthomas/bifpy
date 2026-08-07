@@ -132,6 +132,38 @@ anything when this happens - you need to reconcile it by hand:
 4. Regenerate the patch as in step 2 of "Making a local change to
    vendored code" above, overwriting the old patch file.
 
+## What the test suite checks automatically
+
+The "Rebuild and test" step above (`pytest tests/`) runs two files that
+check this vendoring mechanism itself, offline, on every ordinary test
+run - not just after a deliberate sync:
+
+- `tests/test_vendor_update_mechanism.py` - every `vendor-manifest.txt`
+  entry actually exists on disk; every git-tracked file under the
+  directories the manifest ever points into is actually listed in it
+  (catching a file added directly, bypassing this whole mechanism);
+  every patch in `patches/` is currently applied (catching a vendored
+  file hand-edited around a patch instead of through it - see "Making a
+  local change to vendored code" above); `UPSTREAM_COMMIT` holds a full
+  40-character commit SHA.
+- `tests/test_vendor_code_consistency.py` - a small number of vendored
+  Fortran tables are private to their own module (kept out of its
+  `PUBLIC` list, or scattered across an internal `SELECT CASE` rather
+  than collected into one importable array), so bifpy's own code has to
+  hand-transcribe them instead of importing them directly (see e.g.
+  `support.f90`'s own `ATYPES` array, mirrored in
+  `auto/capi/bifpy_capi.f90`). Since `update` never touches bifpy's own
+  code, a future upstream change to one of these could update the
+  vendored file automatically while leaving the hand-transcribed copy
+  silently stale - this file catches that by comparing the copy against
+  the vendored file's own current source text every time the test suite
+  runs. See `docs/reference/vendoring.rst` for the full picture.
+
+If either of these ever fails right after running `update`, that is
+the whole point: something about this sync needs a human to look at it
+before it is safe to rely on, not something to work around by skipping
+the check.
+
 ## Updating from a local clone instead of GitHub
 
 By default, `update` fetches from `https://github.com/auto-07p/auto-07p.git`
