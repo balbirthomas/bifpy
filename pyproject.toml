@@ -11,7 +11,27 @@ requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [
-    { name = "Balbir Thomas", email = "balbirthomas@hotmail.com" },
+    { name = "Balbir Thomas", email = "balbir.thomas@gmail.com" },
+]
+keywords = [
+    "auto-07p",
+    "bifurcation-analysis",
+    "numerical-continuation",
+    "dynamical-systems",
+    "boundary-value-problem",
+    "ordinary-differential-equations",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Mathematics",
 ]
 dependencies = [
     "numpy",
@@ -19,6 +39,11 @@ dependencies = [
     "matplotlib",
     "sympy",
 ]
+
+[project.urls]
+Homepage = "https://github.com/balbirthomas/bifpy"
+Repository = "https://github.com/balbirthomas/bifpy"
+"Bug Tracker" = "https://github.com/balbirthomas/bifpy/issues"
 
 [project.optional-dependencies]
 # bifpy.views (an interactive 3D viewer, built on PyVista/VTK) is kept

@@ -87,4 +87,36 @@ class BuildFortranLibrary(build_py):
         super().run()
 
 
-setuptools.setup(cmdclass={"build_py": BuildFortranLibrary})
+# bifpy has no setuptools.Extension (see this file's own module
+# docstring: it talks to the compiled Fortran engine through ctypes,
+# never through the CPython C API), so setuptools/wheel would
+# otherwise assume the package is pure Python and platform-
+# independent, and tag the wheel "py3-none-any" - wrong, since it
+# embeds a compiled, platform-specific libbifpy.so/.a/main.o
+# (BuildFortranLibrary above). This override forces the wheel to be
+# tagged for the current platform instead ("py3-none-<platform>"),
+# while still not tying it to a specific CPython ABI or version -
+# nothing here depends on either, only ctypes' own version-
+# independent dlopen() mechanism. Guarded by an ImportError: `wheel`
+# is only needed to build a wheel at all (bifpy's own release process
+# is sdist-only - see docs/TODO.md - but `pip install .`/`python -m
+# build --sdist` must keep working even where `wheel` is not
+# installed, and `pip install .` itself builds a wheel internally in
+# its own isolated build environment where wheel is always present).
+try:
+    from wheel.bdist_wheel import bdist_wheel as _bdist_wheel
+
+    class bdist_wheel(_bdist_wheel):
+        def finalize_options(self):
+            _bdist_wheel.finalize_options(self)
+            self.root_is_pure = False
+
+        def get_tag(self):
+            _python_tag, _abi_tag, platform_tag = super().get_tag()
+            return "py3", "none", platform_tag
+
+    _CMDCLASS = {"build_py": BuildFortranLibrary, "bdist_wheel": bdist_wheel}
+except ImportError:
+    _CMDCLASS = {"build_py": BuildFortranLibrary}
+
+setuptools.setup(cmdclass=_CMDCLASS)
