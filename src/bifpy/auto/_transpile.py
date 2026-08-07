@@ -893,7 +893,7 @@ def _auto_derive_jac(equations, ndim, icu):
         for j, derivative in enumerate(_differentiate(equation, u_symbols))
     ]
     icu_lines = [
-        _fortran_assignment(f"dfdp({i + 1},icp({k + 1}))", derivative)
+        _fortran_assignment(f"dfdp({i + 1},{icu[k]})", derivative)
         for i, equation in enumerate(equations)
         for k, derivative in enumerate(_differentiate(equation, icu_symbols))
     ]
@@ -904,14 +904,26 @@ def _trace_jac_body(func_equations, ndim, icu, jac):
     """Returns a pair (state_derivative_lines, icu_derivative_lines) of
     Fortran assignment-statement lists for FUNC's own analytic
     derivative: the first for DFDU(i,j) = d F(i)/d U(j), i,j = 1..ndim;
-    the second for DFDP(i, ICP(k)) = d F(i)/d PAR(icu[k]), i = 1..ndim,
+    the second for DFDP(i, icu[k]) = d F(i)/d PAR(icu[k]), i = 1..ndim,
     k = 1..len(icu) - Auto-07p's own real column convention for a
-    parameter-derivative buffer (confirmed directly from
-    auto/src/interfaces.f90's own finite-difference fallback, which
-    writes exactly DFDP(1,ICP(I))): the column is the parameter's real,
-    resolved index (read from the ICP dummy argument at Fortran
-    runtime - genuinely not known until the generated subroutine
-    actually executes), not k itself. Kept as two separate lists,
+    parameter-derivative buffer (confirmed directly from real, hand-
+    written analytic-Jacobian demo source, e.g. auto/demos/abcb/
+    abcb.f90's own FUNC: DFDP(1,1)...DFDP(1,5), every column the
+    literal, real PAR(*) index, known at Fortran-generation time here
+    since icu is already fully resolved by this point - never a
+    runtime ICP(k) lookup. That distinction is invisible for an
+    ordinary continuation, where Auto-07p always calls FUNC with its
+    own ICP dummy argument equal to icu itself, in the same order, so
+    ICP(k) and icu[k] read the same value either way - but it is not
+    invisible for a special-point-locus restart (ISW=2/3): Auto-07p's
+    own extended-system wrapper (e.g. auto/src/periodic.f90's FNPLF/
+    FFPL, for a fold-of-cycles locus) folds a raw DFDP column straight
+    into the extended system's own residual, not just its Jacobian,
+    and a wrong column there degrades Newton's own iteration from
+    quadratic convergence to none at all, rather than raising any
+    error - this was found and fixed exactly that way, converting the
+    chemical_reaction_chain_limit_cycle_locus_continuation.py (abcb)
+    example to transpile=True). Kept as two separate lists,
     rather than one combined body, so generate_equation_file/
     _bcnd_subroutine/_icnd_subroutine/_fopt_subroutine can insert
     Auto-07p's own real IJAC guard between them (a state-derivative-
@@ -954,7 +966,7 @@ def _trace_jac_body(func_equations, ndim, icu, jac):
         for i in range(ndim) for j in range(ndim)
     ]
     icu_lines = [
-        _fortran_assignment(f"dfdp({i + 1},icp({k + 1}))", d_icu[i][k])
+        _fortran_assignment(f"dfdp({i + 1},{icu[k]})", d_icu[i][k])
         for i in range(ndim) for k in range(nicu)
     ]
     return state_lines, icu_lines
@@ -979,7 +991,7 @@ def _auto_derive_bcnd_jac(residuals, ndim, icu):
         for j, derivative in enumerate(_differentiate(residual, u1_symbols))
     ]
     icu_lines = [
-        _fortran_assignment(f"dbc({i + 1},{2 * ndim}+icp({k + 1}))", derivative)
+        _fortran_assignment(f"dbc({i + 1},{2 * ndim + icu[k]})", derivative)
         for i, residual in enumerate(residuals)
         for k, derivative in enumerate(_differentiate(residual, icu_symbols))
     ]
@@ -989,14 +1001,13 @@ def _auto_derive_bcnd_jac(residuals, ndim, icu):
 def _trace_bcnd_jac_body(bcnd_residuals, ndim, nbc, icu, bcnd_jac):
     """Returns a pair (state_derivative_lines, icu_derivative_lines) -
     see _trace_jac_body's own docstring for the general shape this
-    follows; the one genuine difference is BCND's own DBC has two
-    state-derivative blocks, not one (U0 and U1 are two independent
-    arguments, not a single state array), occupying columns [1:ndim]
-    and [ndim+1:2*ndim] respectively, with the icu-derivative columns
-    starting only after both (at 2*ndim+ICP(k)) - confirmed directly
-    from auto/src/interfaces.f90's own BCNI (its own finite-difference
-    fallback writes exactly DBC(1,2*NDIM+ICP(I)) for the parameter-
-    derivative half).
+    follows (including why the icu-derivative columns are the
+    literal, real PAR(*) index, never a runtime ICP(k) lookup); the
+    one genuine difference is BCND's own DBC has two state-derivative
+    blocks, not one (U0 and U1 are two independent arguments, not a
+    single state array), occupying columns [1:ndim] and [ndim+1:2*ndim]
+    respectively, with the icu-derivative columns starting only after
+    both (at 2*ndim+icu[k]).
 
     bcnd_jac is either AUTO_JACOBIAN (derive via _auto_derive_bcnd_jac,
     from bcnd_residuals - bcnd's own already-traced list of nbc raw
@@ -1027,7 +1038,7 @@ def _trace_bcnd_jac_body(bcnd_residuals, ndim, nbc, icu, bcnd_jac):
         for i in range(nbc) for j in range(ndim)
     ]
     icu_lines = [
-        _fortran_assignment(f"dbc({i + 1},{2 * ndim}+icp({k + 1}))", d_icu[i][k])
+        _fortran_assignment(f"dbc({i + 1},{2 * ndim + icu[k]})", d_icu[i][k])
         for i in range(nbc) for k in range(nicu)
     ]
     return state_lines, icu_lines
@@ -1050,7 +1061,7 @@ def _auto_derive_icnd_jac(integrands, ndim, icu):
         for j, derivative in enumerate(_differentiate(integrand, u_symbols))
     ]
     icu_lines = [
-        _fortran_assignment(f"dint({i + 1},{ndim}+icp({k + 1}))", derivative)
+        _fortran_assignment(f"dint({i + 1},{ndim + icu[k]})", derivative)
         for i, integrand in enumerate(integrands)
         for k, derivative in enumerate(_differentiate(integrand, icu_symbols))
     ]
@@ -1059,10 +1070,10 @@ def _auto_derive_icnd_jac(integrands, ndim, icu):
 
 def _trace_icnd_jac_body(icnd_integrands, ndim, nint, icu, icnd_jac):
     """Returns a pair (state_derivative_lines, icu_derivative_lines) -
-    DINT's own icu-derivative columns start at ndim+ICP(k), confirmed
-    directly from auto/src/interfaces.f90's own ICNI finite-difference
-    fallback (DINT(1,NDIM+ICP(I))) - see _trace_jac_body's own
-    docstring for the general shape/guard convention this follows.
+    DINT's own icu-derivative columns start at ndim+icu[k], the
+    literal, real PAR(*) index, never a runtime ICP(k) lookup - see
+    _trace_jac_body's own docstring for the general shape/guard
+    convention this follows and why.
 
     icnd_jac is either AUTO_JACOBIAN (derive via _auto_derive_icnd_jac,
     from icnd_integrands - icnd's own already-traced list of nint raw
@@ -1095,7 +1106,7 @@ def _trace_icnd_jac_body(icnd_integrands, ndim, nint, icu, icnd_jac):
         for i in range(nint) for j in range(ndim)
     ]
     icu_lines = [
-        _fortran_assignment(f"dint({i + 1},{ndim}+icp({k + 1}))", d_icu[i][k])
+        _fortran_assignment(f"dint({i + 1},{ndim + icu[k]})", d_icu[i][k])
         for i in range(nint) for k in range(nicu)
     ]
     return state_lines, icu_lines
@@ -1113,7 +1124,7 @@ def _auto_derive_fopt_jac(objective, ndim, icu):
         for j, derivative in enumerate(_differentiate(objective, u_symbols))
     ]
     icu_lines = [
-        _fortran_assignment(f"dfdp(icp({k + 1}))", derivative)
+        _fortran_assignment(f"dfdp({icu[k]})", derivative)
         for k, derivative in enumerate(_differentiate(objective, icu_symbols))
     ]
     return state_lines, icu_lines
@@ -1121,12 +1132,14 @@ def _auto_derive_fopt_jac(objective, ndim, icu):
 
 def _trace_fopt_jac_body(fopt_objective, ndim, icu, fopt_jac):
     """Returns a pair (state_derivative_lines, icu_derivative_lines)
-    for FOPT's own DFDU(j)/DFDP(ICP(k)) - both plain vectors, not
-    matrices, since fopt itself only ever returns one number (confirmed
-    directly from auto/src/optimization.f90's own FOPI, which declares
-    DFDU(NDIM)/DFDP(*) and writes DFDU(I)/DFDP(ICP(I)) in its own
-    finite-difference fallback, not a row-indexed DFDU(1,I)/DFDP(1,I)
-    the way FUNC's own two-dimensional DFDU/DFDP are). FOPI's own real
+    for FOPT's own DFDU(j)/DFDP(icu[k]) - both plain vectors, not
+    matrices, since fopt itself only ever returns one number; the
+    parameter-derivative column is the literal, real PAR(*) index
+    (never a runtime ICP(k) lookup - see _trace_jac_body's own
+    docstring for why), not a row-indexed DFDU(1,I)/DFDP(1,I) the way
+    FUNC's own two-dimensional DFDU/DFDP are (confirmed directly from
+    auto/src/optimization.f90's own FOPI, which declares DFDU(NDIM)/
+    DFDP(*)). FOPI's own real
     dispatch (read in full, not assumed) confirms FOPT follows exactly
     the same IJAC==0/1/2 guard convention FUNC/BCND/ICND already do:
     IJC is set to the real requested IJAC value whenever
@@ -1162,7 +1175,7 @@ def _trace_fopt_jac_body(fopt_objective, ndim, icu, fopt_jac):
         )
 
     state_lines = [_fortran_assignment(f"dfdu({j + 1})", d_state[j]) for j in range(ndim)]
-    icu_lines = [_fortran_assignment(f"dfdp(icp({k + 1}))", d_icu[k]) for k in range(nicu)]
+    icu_lines = [_fortran_assignment(f"dfdp({icu[k]})", d_icu[k]) for k in range(nicu)]
     return state_lines, icu_lines
 
 
@@ -1366,13 +1379,14 @@ def generate_equation_file(
     turned into its real integer index before reaching this function,
     since sympy differentiates against a real par_<i> Symbol, which no
     str name would ever match) - only meaningful, and only used, when
-    at least one of jac/bcnd_jac/icnd_jac/fopt_jac is given (either
-    AUTO_JACOBIAN, which differentiates against exactly these indices,
-    or a real callable, which only needs len(icu) - see
-    _trace_jac_body's own docstring for why the generated Fortran
-    needs to know icu's own count even in that case, despite never
-    needing its actual values itself, which are read from the ICP
-    dummy argument at Fortran runtime instead).
+    at least one of jac/bcnd_jac/icnd_jac/fopt_jac is given: each entry
+    both selects which parameter a callable's own icu-derivative half
+    is differentiated against (or, for a real callable, simply how
+    many columns to expect) and, unlike U/PAR themselves, is baked
+    directly into the generated Fortran as a literal column index
+    (never read back from the ICP dummy argument at Fortran runtime -
+    see _trace_jac_body's own docstring for why that distinction is a
+    real one, not a stylistic preference).
 
     stpnt_state_length overrides ndim for the length of the state
     array stpnt itself is traced with, when Auto-07p's own real
