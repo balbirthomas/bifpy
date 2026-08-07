@@ -68,6 +68,20 @@ documented elsewhere in this directory (see
 a_to_b_reaction_hopf_continuation.py's own docstring for another
 instance), consistent with restarting so close to an isola's own fold.
 
+Every call below runs via transpile=True (see
+docs/guide/native_execution.rst) - the third port in this directory to
+exercise transpile=True's special-point-locus support (after
+chemical_reaction_chain_limit_cycle_locus_continuation.py's own fold/
+branch-point loci and coupled_pendula_period_doubling_locus.py's own
+period-doubling locus), the first to combine it with both an
+equilibrium-point locus (Run 3, no "generating starting data" pass
+needed) and a periodic-orbit-fold locus (Run 4, which does need one)
+in the same file. rh and period match the interpreted path exactly
+throughout; state maxima match to 5-6 significant digits - the same
+floating-point sensitivity already documented above between bifpy and
+real Auto-07p, now also seen between bifpy's own two paths. Completes
+in around three seconds.
+
 Ends by plotting three bifpy.diagrams.bifurcation_diagram panels, one
 per file the real demo's own plp.auto saves (its own 'plp', 'loci' and
 'iso') - matching that file's own plaut04.rc directly (confirmed
@@ -206,7 +220,7 @@ def main():
     icu_ss = [4]
     result_ss = auto.run(
         enzyme_model, starting_point, settings_ss, icu=icu_ss, jac=make_jac(icu_ss),
-        uzstop={4: 6.0}, unames=UNAMES,
+        uzstop={4: 6.0}, unames=UNAMES, transpile=True,
     )
     print_points(result_ss.branches[0].points, [("rh", 0)])
     hopf_points = [p for p in result_ss.branches[0].points if p.point_type == auto.PointType.HOPF_BIFURCATION]
@@ -220,7 +234,7 @@ def main():
         result_ps = auto.restart(
             enzyme_model, settings_ps, icu=icu_ps, jac=make_jac(icu_ps),
             restart_point=hopf, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, thl=thl,
-            uzstop={4: 4.0}, unames=UNAMES,
+            uzstop={4: 4.0}, unames=UNAMES, transpile=True,
         )
         print_points(result_ps.branches[0].points, [("rh", 0), ("period", 1)])
         periodic_results.append(result_ps)
@@ -233,11 +247,13 @@ def main():
     forward_hb = auto.restart(
         enzyme_model, settings_hb, icu=icu_hb, jac=make_jac(icu_hb),
         restart_point=hopf_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={1: 109.0}, unames=UNAMES,
+        transpile=True,
     )
     settings_hb_bw = dict(settings_hb, ds=-settings_hb["ds"])
     backward_hb = auto.restart(
         enzyme_model, settings_hb_bw, icu=icu_hb, jac=make_jac(icu_hb),
         restart_point=hopf_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={1: 109.0}, unames=UNAMES,
+        transpile=True,
     )
     print_points(forward_hb.branches[0].points, [("rh", 0), ("s0", 1)])
     print_points(backward_hb.branches[0].points, [("rh", 0), ("s0", 1)])
@@ -254,20 +270,20 @@ def main():
     starting_data_plp = auto.restart(
         enzyme_model, settings_plp, icu=icu_plp, jac=make_jac(icu_plp),
         restart_point=lp_1, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=thl,
-        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES,
+        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES, transpile=True,
     )
     seed_plp = starting_data_plp.branches[0].points[-1]
 
     forward_plp = auto.restart(
         enzyme_model, settings_plp, icu=icu_plp, jac=make_jac(icu_plp),
         restart_point=seed_plp, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=thl,
-        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES,
+        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES, transpile=True,
     )
     settings_plp_bw = dict(settings_plp, ds=-settings_plp["ds"])
     backward_plp = auto.restart(
         enzyme_model, settings_plp_bw, icu=icu_plp, jac=make_jac(icu_plp),
         restart_point=seed_plp, isw=auto.ISW_SPECIAL_POINT_LOCUS, thl=thl,
-        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES,
+        uzr={1: 111.0}, uzstop={1: 109.0}, unames=UNAMES, transpile=True,
     )
     print_points(forward_plp.branches[0].points, [("rh", 0), ("s0", 1), ("period", 2)])
     print_points(backward_plp.branches[0].points, [("rh", 0), ("s0", 1), ("period", 2)])
@@ -280,13 +296,13 @@ def main():
     forward_iso = auto.restart(
         enzyme_model, settings_iso, icu=icu_iso, jac=make_jac(icu_iso),
         restart_point=isola_seed, isw=1,
-        uzr={4: 4.0}, stop=["LP1"], unames=UNAMES,
+        uzr={4: 4.0}, stop=["LP1"], unames=UNAMES, transpile=True,
     )
     settings_iso_bw = dict(settings_iso, ds=-settings_iso["ds"])
     backward_iso = auto.restart(
         enzyme_model, settings_iso_bw, icu=icu_iso, jac=make_jac(icu_iso),
         restart_point=isola_seed, isw=1,
-        uzr={4: 4.0}, stop=["LP1"], unames=UNAMES,
+        uzr={4: 4.0}, stop=["LP1"], unames=UNAMES, transpile=True,
     )
     print_points(forward_iso.branches[0].points, [("rh", 0), ("period", 1)])
     print_points(backward_iso.branches[0].points, [("rh", 0), ("period", 1)])
