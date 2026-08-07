@@ -107,6 +107,31 @@ FOLD immediately preceding its own EP) - the same near-degenerate,
 last-digit-sensitive territory already documented above, one step
 later in the same run rather than a new problem.
 
+Every call below runs through bifpy.auto's transpile=True native-
+execution fast path (see docs/guide/native_execution.rst). This is the
+first port in this directory to combine transpile=True with a
+special-point-locus restart (ISW=2/ISW=3, Runs 3 and 5's own "generating
+starting data" plus forward/backward pattern), and doing so surfaced a
+genuine transpile=True bug, not a demo-specific issue: FUNC's own
+generated parameter-derivative columns were indexed through a runtime
+ICP(k) lookup rather than the literal PAR(*) index itself - invisible
+for ordinary continuation (Auto-07p always calls FUNC with ICP equal to
+icu itself, in the same order, there), but Run 3's own fold-of-cycles
+locus continuation genuinely needs the literal-indexed column, since
+Auto-07p's own extended-system wrapper folds a raw DFDP entry directly
+into the extended residual, not just its Jacobian - Newton's own
+iteration degraded from quadratic convergence to none at all, silently
+freezing at the same point rather than raising any error. Fixed in
+bifpy.auto._transpile itself (see its own module history for the full
+explanation), confirmed against real Auto-07p's own hand-written
+analytic-Jacobian demo source. With that fixed, every value throughout
+all ten calls again matches the values already established above,
+including the same near-degenerate last-digit fold/end-point
+sensitivity right at Run 3's forward direction's own final point,
+just now between bifpy's own two paths rather than between bifpy and
+real Auto-07p - the whole five-run demo completes in around six
+seconds, roughly a sevenfold speedup over the interpreted path.
+
 Ends by plotting a 2x2 grid with bifpy.diagrams.bifurcation_diagram, one
 panel per this demo's own four genuinely distinct stages - abcb ships
 no plaut04.rc of its own, and its own real Auto-07p workflow saves
@@ -254,7 +279,7 @@ def main():
     settings_1 = dict(base, ips=auto.IPS_EQUILIBRIUM, ilp=1, ds=0.01, nmx=100, npr=20)
     result_1 = auto.run(
         reaction_chain, starting_point, settings_1, icu=[1], jac=make_jac([1]),
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     d_columns = [("d", 0)]
     print_points(result_1.branches[0].points, d_columns)
@@ -267,7 +292,7 @@ def main():
     result_2 = auto.restart(
         reaction_chain, settings_2, icu=icu_2, jac=make_jac(icu_2), thl=THL,
         restart_point=hb1, isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, source_ips=auto.IPS_EQUILIBRIUM,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     d_period_columns = [("d", 0), ("period", 1)]
     print_points(result_2.branches[0].points, d_period_columns)
@@ -280,7 +305,7 @@ def main():
     starting_data_3 = auto.restart(
         reaction_chain, settings_3sw, icu=icu_3sw, jac=make_jac(icu_3sw), thl=THL,
         restart_point=lp1_run2, isw=auto.ISW_SPECIAL_POINT_LOCUS,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     d_alpha_period_columns = [("d", 0), ("alpha", 1), ("period", 2)]
     print("  generating starting data:")
@@ -300,7 +325,7 @@ def main():
     forward_3 = auto.restart(
         reaction_chain, dict(settings_3, nmx=50), icu=icu_3, jac=make_jac(icu_3), thl=THL,
         restart_point=seed_3, isw=auto.ISW_SPECIAL_POINT_LOCUS,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     print("  forward:")
     print_points(forward_3.branches[0].points, alpha_d_period_columns)
@@ -309,7 +334,7 @@ def main():
     backward_3 = auto.restart(
         reaction_chain, settings_3bw, icu=icu_3, jac=make_jac(icu_3), thl=THL,
         restart_point=seed_3, isw=auto.ISW_SPECIAL_POINT_LOCUS,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     print("  backward:")
     print_points(backward_3.branches[0].points, alpha_d_period_columns)
@@ -328,7 +353,7 @@ def main():
     backward_4 = auto.restart(
         reaction_chain, settings_4bw, icu=icu_4, jac=make_jac(icu_4), thl=THL,
         restart_point=lp1_run3bw, isw=ISW_ORDINARY_CONTINUATION,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     print("  backward:")
     print_points(backward_4.branches[0].points, d_period_columns)
@@ -338,7 +363,7 @@ def main():
     forward_4 = auto.restart(
         reaction_chain, settings_4fw, icu=icu_4, jac=make_jac(icu_4), thl=THL,
         restart_point=ep1_run4bw, isw=ISW_ORDINARY_CONTINUATION,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     print("  forward:")
     print_points(forward_4.branches[0].points, d_period_columns)
@@ -351,7 +376,7 @@ def main():
     starting_data_5 = auto.restart(
         reaction_chain, settings_5sw, icu=icu_5, jac=make_jac(icu_5), thl=THL,
         restart_point=bp1_run4, isw=ISW_BRANCH_POINT_LOCUS_GENERIC,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     d_alpha_beta_period_columns = [("d", 0), ("alpha", 1), ("beta", 2), ("period", 3)]
     print("  generating starting data:")
@@ -361,7 +386,7 @@ def main():
     forward_5 = auto.restart(
         reaction_chain, settings_5sw, icu=icu_5, jac=make_jac(icu_5), thl=THL,
         restart_point=seed_5, isw=ISW_BRANCH_POINT_LOCUS_GENERIC,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     print("  forward:")
     print_points(forward_5.branches[0].points, d_alpha_beta_period_columns)
@@ -369,7 +394,7 @@ def main():
     backward_5 = auto.restart(
         reaction_chain, dict(settings_5sw, ds=-settings_5sw["ds"]), icu=icu_5, jac=make_jac(icu_5), thl=THL,
         restart_point=seed_5, isw=ISW_BRANCH_POINT_LOCUS_GENERIC,
-        uzstop={1: 1.0},
+        uzstop={1: 1.0}, transpile=True,
     )
     print("  backward:")
     print_points(backward_5.branches[0].points, d_alpha_beta_period_columns)
