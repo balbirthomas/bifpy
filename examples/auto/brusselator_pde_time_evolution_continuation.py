@@ -48,6 +48,18 @@ precision digit-for-digit agreement is not expected over a trajectory
 this long, the same ordinary floating-point accumulation any sufficiently
 long time-marching run eventually shows.
 
+Runs via transpile=True (see docs/guide/native_execution.rst) - the
+first port in this directory to combine it with bcnd (a real boundary
+condition, not just IPS_GENERAL_BVP's own usual meaning - see this
+module's own docstring above for why NBC=4 here) and
+IPS_PARABOLIC_TIME_EVOLUTION's own doubled STPNT state length together.
+Every value above still matches the same 5-6+ significant figures the
+interpreted path itself matches real Auto-07p to - the small residual
+differences between bifpy's own two paths are themselves consistent
+with that figure, the same ordinary floating-point accumulation
+already expected over a trajectory this long, not a transpile-specific
+defect. Completes in around three seconds.
+
 Ends by plotting the branch with bifpy.diagrams.bifurcation_diagram:
 time against the solution measure - the integral of x (IPLT=3 in
 c.bru, NDIM=2: the integral of the first state component - see
@@ -171,7 +183,7 @@ def main():
         brusselator_reaction, starting_point, settings, icu=[auto.TIME_INDEX],
         bcnd=boundary_conditions,
         uzr={auto.TIME_INDEX: [21.0, 21.5, 22.0, 22.5, 23.0, 23.5, 24.0]},
-        uzstop={auto.TIME_INDEX: 25.0},
+        uzstop={auto.TIME_INDEX: 25.0}, transpile=True,
     )
     print_points(result.branches[0].points)
 
