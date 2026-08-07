@@ -74,6 +74,17 @@ solution.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running wav.auto unmodified, digit for digit.
 
+All five calls run via transpile=True (see
+docs/guide/native_execution.rst) - the first port in this directory to
+combine it with IPS_PARABOLIC_WAVES/IPS_PARABOLIC_WAVE_TRAIN/
+IPS_PARABOLIC_TIME_EVOLUTION_PERIODIC together, and with a restart
+whose own target problem type needs stpnt to fill in extra state
+components (Runs 3 and 5). Every value across all five runs matches
+the interpreted path to the same precision the values above already
+match real Auto-07p to - one single last-digit difference in Run 2's
+own Hopf point (635.591159 vs. 635.591158) out of 53 labeled points
+total. Completes in around four seconds.
+
 Ends by plotting three panels with bifpy.diagrams.bifurcation_diagram.
 The left panel matches the real demo's own default PLAUT04 view for
 its own combined 'wav' file (Runs 2+3 - its own plaut04.rc: "Graph
@@ -200,14 +211,14 @@ def main():
         ilp=1, isp=2, isw=1, ds=0.5, dsmin=0.1, dsmax=5.0, nmx=500, npr=500,
     )
     result_1 = auto.run(
-        glycolytic_oscillator, starting_point, settings_1, icu=[3], thl=thl, uzstop={3: 800.0},
+        glycolytic_oscillator, starting_point, settings_1, icu=[3], thl=thl, uzstop={3: 800.0}, transpile=True,
     )
     print_points(result_1.branches[0].points, [("p3", 0)])
 
     print("\nRun 2: the same equilibrium as a parabolic PDE's own spatially-homogeneous state...")
     settings_2 = dict(settings_1, ips=auto.IPS_PARABOLIC_WAVES)
     result_2 = auto.run(
-        glycolytic_oscillator, starting_point, settings_2, icu=[3], thl=thl, uzstop={3: 800.0},
+        glycolytic_oscillator, starting_point, settings_2, icu=[3], thl=thl, uzstop={3: 800.0}, transpile=True,
     )
     print_points(result_2.branches[0].points, [("p3", 0)])
     hopf = next(point for point in result_2.branches[0].points if point.point_type == auto.PointType.HOPF_BIFURCATION)
@@ -222,7 +233,7 @@ def main():
         glycolytic_oscillator, settings_3, icu=icu_3, restart_point=hopf,
         isw=auto.ISW_HOPF_TO_PERIODIC_ORBIT, source_ips=auto.IPS_PARABOLIC_WAVES,
         stpnt=starting_point, thl=thl,
-        uzr={3: [610.0, 638.0], auto.WAVE_TRAIN_WAVELENGTH_INDEX: 500.0}, stop=["UZ4"],
+        uzr={3: [610.0, 638.0], auto.WAVE_TRAIN_WAVELENGTH_INDEX: 500.0}, stop=["UZ4"], transpile=True,
     )
     print_points(result_3.branches[0].points, [("p3", 0), ("wavelength", 1)])
     uz_points = [
@@ -235,7 +246,7 @@ def main():
     icu_4 = [3, auto.WAVE_SPEED_INDEX]
     settings_4 = dict(settings_3, rl1=1000.0, ds=0.5, dsmax=2.0, npr=50)
     result_4 = auto.restart(
-        glycolytic_oscillator, settings_4, icu=icu_4, restart_point=restart_source, isw=1, thl=thl,
+        glycolytic_oscillator, settings_4, icu=icu_4, restart_point=restart_source, isw=1, thl=thl, transpile=True,
     )
     print_points(result_4.branches[0].points, [("p3", 0), ("wave_speed", 1)])
 
@@ -247,7 +258,7 @@ def main():
     )
     result_5 = auto.restart(
         glycolytic_oscillator, settings_5, icu=icu_5, restart_point=restart_source, isw=1,
-        source_ips=auto.IPS_PARABOLIC_WAVE_TRAIN, stpnt=starting_point, thl=thl,
+        source_ips=auto.IPS_PARABOLIC_WAVE_TRAIN, stpnt=starting_point, thl=thl, transpile=True,
     )
     print_points(result_5.branches[0].points, [("time", 0)])
 
