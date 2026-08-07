@@ -37,6 +37,15 @@ already establishes) until PAR(5) reaches 1.1.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running man.auto unmodified, digit for digit.
 
+Both calls run via transpile=True (see docs/guide/native_execution.rst)
+- the first port in this directory to combine it with an integral
+constraint whose own icnd receives state_at_previous_step/tangent/
+tangent_at_previous_step (Auto-07p's own UOLD/UDOT/UPOLD) in addition
+to state and parameters, all four traced as their own independent
+symbols. Every one of Run 1's and Run 2's own 170 labeled points
+matches the interpreted path exactly, to the same six printed decimal
+digits print_points below shows.
+
 Ends by plotting Run 2's own every labeled orbit with
 bifpy.views.Viewer.solution_view (not bifpy.diagrams - see
 unstable_manifold_3d_continuation.py's own docstring for why: a
@@ -203,7 +212,7 @@ def main():
         lorenz_manifold, starting_point, settings_1, icu=icu_1,
         bcnd=boundary_conditions, icnd=integral_constraint,
         thl={6: 0.0, 7: 0.0, 8: 0.0, 9: 0.0, 11: 0.0, 12: 0.0},
-        uzr={12: [10.0, 25.0, 50.0, 100.0]}, uzstop={12: 150.0},
+        uzr={12: [10.0, 25.0, 50.0, 100.0]}, uzstop={12: 150.0}, transpile=True,
     )
     print_points(result_1.branches[0].points, ["PAR(12)"])
 
@@ -225,7 +234,7 @@ def main():
         lorenz_manifold, settings_2, icu=icu_2, restart_point=restart_point, isw=1,
         bcnd=boundary_conditions, icnd=integral_constraint,
         thl={6: 0.0, 7: 0.0, 8: 0.0, 9: 0.0, 10: 0.0, 11: 0.0},
-        uzstop={5: [1.1, -0.9]},
+        uzstop={5: [1.1, -0.9]}, transpile=True,
     )
     print_points(result_2.branches[0].points, ["PAR(5)", "PAR(11)"])
 
