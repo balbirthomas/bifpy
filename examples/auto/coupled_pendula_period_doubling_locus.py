@@ -64,6 +64,15 @@ already shows. This choice is fully deterministic and reproducible on
 both sides, not something that varies between separate invocations of
 either implementation.
 
+All six calls below run via transpile=True (see
+docs/guide/native_execution.rst), including Run 1's own dat=PEN_DAT_PATH
+numerical starting data and Runs 5-6's own period-doubling locus
+(ISW_SPECIAL_POINT_LOCUS - the second port in this directory, after
+chemical_reaction_chain_limit_cycle_locus_continuation.py's own fold/
+branch-point loci, to exercise transpile=True's special-point-locus
+support). Every value throughout all six runs matches the interpreted
+path exactly. Completes in around three seconds.
+
 This is not a wrong or missing solution - it is an unavoidable
 consequence of restarting a genuinely symmetric bifurcation through
 Auto-07p's own real restart-file format (WRTBV8's own
@@ -194,7 +203,7 @@ def main():
     settings_1 = dict(base, ntst=15, isp=2, nmx=200, dsmin=0.01, dsmax=0.1, ds=-0.1)
     result_1 = auto.run(
         coupled_pendula, starting_point, settings_1, icu=[3, auto.PERIOD_INDEX],
-        uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, dat=PEN_DAT_PATH,
+        uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, dat=PEN_DAT_PATH, transpile=True,
     )
     ri_period_columns = [("RI", 0), ("period", 1)]
     eps_ri_period_columns = [("EPS", 0), ("RI", 1), ("period", 2)]
@@ -207,7 +216,7 @@ def main():
     settings_2 = dict(base, ntst=30, isp=2, nmx=200, dsmin=0.01, dsmax=0.5, ds=-0.1)
     result_2 = auto.restart(
         coupled_pendula, settings_2, icu=[3, auto.PERIOD_INDEX], restart_point=pd_1,
-        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, transpile=True,
     )
     print_points(result_2.branches[0].points, ri_period_columns)
     branch_points = [p for p in result_2.branches[0].points if p.point_type == auto.PointType.BRANCH_POINT]
@@ -218,14 +227,14 @@ def main():
     print("Run 3: branch-switching (ISW=-1) onto a secondary branch from the first branch point...")
     result_3 = auto.restart(
         coupled_pendula, settings_34, icu=[3, auto.PERIOD_INDEX], restart_point=bp_1,
-        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, transpile=True,
     )
     print_points(result_3.branches[0].points, ri_period_columns)
 
     print("\nRun 4: branch-switching (ISW=-1) onto a secondary branch from the second branch point...")
     result_4 = auto.restart(
         coupled_pendula, settings_34, icu=[3, auto.PERIOD_INDEX], restart_point=bp_2,
-        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+        isw=-1, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, transpile=True,
     )
     print_points(result_4.branches[0].points, ri_period_columns)
 
@@ -233,7 +242,7 @@ def main():
     settings_56 = dict(base, ntst=15, isp=1, nmx=50, dsmin=0.01, dsmax=0.5, ds=0.1)
     result_5 = auto.restart(
         coupled_pendula, settings_56, icu=[2, 3, auto.PERIOD_INDEX], restart_point=pd_1,
-        isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+        isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, transpile=True,
     )
     print_points(result_5.branches[0].points, eps_ri_period_columns)
     seed = result_5.branches[0].points[-1]
@@ -241,7 +250,7 @@ def main():
     print("\nRun 6: continuing that same locus further, restarting from run 5's own endpoint...")
     result_6 = auto.restart(
         coupled_pendula, settings_56, icu=[2, 3, auto.PERIOD_INDEX], restart_point=seed,
-        isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL,
+        isw=auto.ISW_SPECIAL_POINT_LOCUS, uzstop={auto.PERIOD_INDEX: 30.0}, thl=THL, transpile=True,
     )
     print_points(result_6.branches[0].points, eps_ri_period_columns)
 
