@@ -42,6 +42,15 @@ step-size limits, until gamma reaches Auto-07p's own UZSTOP=-2.2.
 Every value below matches the real installed Auto-07p (the auto-07p
 Debian package) running spb.auto unmodified.
 
+All four calls run via transpile=True (see
+docs/guide/native_execution.rst). gamma (the actual continued
+parameter throughout Runs 3-4) matches the interpreted path exactly at
+every point; u2 - the transition layer's own right-endpoint slope, a
+genuinely sensitive quantity by this problem's very nature as a
+singularly perturbed BVP - shows growing last-digit divergence as
+gamma approaches its own target and the layer sharpens further, not a
+transpile-specific defect. Completes in around eight seconds.
+
 Ends by plotting three bifpy.diagrams.bifurcation_diagram panels, one
 per file the real demo's own spb.auto saves (its own '0', '1' and
 '2') - matching that file's own plaut04.rc directly (confirmed against
@@ -131,7 +140,7 @@ def main():
                        epsl=1e-7, epsu=1e-7, epss=1e-6, ds=0.1, dsmin=0.001, dsmax=1000.0)
     result_0 = auto.run(
         singularly_perturbed_problem, starting_point, settings_0, icu=[3],
-        bcnd=boundary_conditions, uzstop={3: 1.0},
+        bcnd=boundary_conditions, uzstop={3: 1.0}, transpile=True,
     )
     print_points(result_0.branches[0].points, [("rl", 0)])
 
@@ -141,7 +150,7 @@ def main():
     result_1 = auto.restart(
         singularly_perturbed_problem, settings_1, icu=[2],
         restart_point=result_0.branches[0].points[-1], isw=1,
-        bcnd=boundary_conditions, uzr={2: [0.1, 0.01, 0.001, 0.0001]}, uzstop={2: 1e-5},
+        bcnd=boundary_conditions, uzr={2: [0.1, 0.01, 0.001, 0.0001]}, uzstop={2: 1e-5}, transpile=True,
     )
     print_points(result_1.branches[0].points, [("eps", 0)])
     uzr_points_1 = [p for p in result_1.branches[0].points if p.point_type == auto.PointType.USER_SPECIFIED_VALUE]
@@ -153,7 +162,7 @@ def main():
                        epsl=1e-5, epsu=1e-5, epss=1e-4, ds=-0.1, dsmin=0.1, dsmax=0.3)
     result_2 = auto.restart(
         singularly_perturbed_problem, settings_2, icu=[1], restart_point=restart_point_2,
-        isw=1, bcnd=boundary_conditions, uzstop={1: -2.2},
+        isw=1, bcnd=boundary_conditions, uzstop={1: -2.2}, transpile=True,
     )
     print_points(result_2.branches[0].points, [("gamma", 0)])
 
@@ -161,7 +170,7 @@ def main():
     settings_3 = dict(settings_2, nmx=2000, npr=50, epss=1e-3, dsmax=1000.0)
     result_3 = auto.restart(
         singularly_perturbed_problem, settings_3, icu=[1], restart_point=result_2.branches[0].points[-1],
-        isw=1, bcnd=boundary_conditions, uzstop={1: -2.2},
+        isw=1, bcnd=boundary_conditions, uzstop={1: -2.2}, transpile=True,
     )
     print_points(result_3.branches[0].points, [("gamma", 0)])
 
