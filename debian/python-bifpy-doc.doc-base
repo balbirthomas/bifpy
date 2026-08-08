@@ -1,0 +1,11 @@
+Document: bifpy
+Title: bifpy User Manual and API Reference
+Author: Balbir Thomas
+Abstract: A Python interface to the Auto-07p continuation and
+ bifurcation analysis software - user guide, tutorial and complete
+ API reference.
+Section: Science/Mathematics
+
+Format: HTML
+Index: /usr/share/doc/python-bifpy-doc/html/index.html
+Files: /usr/share/doc/python-bifpy-doc/html/*

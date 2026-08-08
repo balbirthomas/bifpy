@@ -3,7 +3,8 @@
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
-import importlib.metadata
+import pathlib
+import tomllib
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -12,11 +13,18 @@ project = "bifpy"
 copyright = "2026, Balbir Thomas"
 author = "Balbir Thomas"
 
-# Read from the installed package's own metadata (which pyproject.toml's
-# own [project] table is the single source of truth for) rather than
+# Read from pyproject.toml's own [project] table directly, rather than
 # repeating the version number a second place here, where it could
-# silently drift out of sync.
-release = importlib.metadata.version("bifpy")
+# silently drift out of sync. Deliberately not read via
+# importlib.metadata.version("bifpy") instead: that requires bifpy's
+# own dist-info/egg-info to be installed and importable, which isn't
+# the case for e.g. the Debian package's arch-indep doc build, where
+# this file is run against a pybuild build directory that was only
+# ever built, not installed.
+_pyproject = tomllib.loads(
+    (pathlib.Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+)
+release = _pyproject["project"]["version"]
 version = release
 
 # -- General configuration ---------------------------------------------------

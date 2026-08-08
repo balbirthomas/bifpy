@@ -25,3 +25,19 @@ build/
 dist/
 .venv/
 src/bifpy/auto/_lib/
+
+# Debian packaging build artifacts (debian/*.install etc. authored by
+# hand are tracked normally - this is only what dpkg-buildpackage
+# itself generates alongside them).
+.pybuild/
+debian/python3-bifpy/
+debian/python-bifpy-doc/
+debian/.debhelper/
+debian/*.debhelper.log
+debian/*.debhelper
+debian/*.substvars
+debian/files
+debian/debhelper-build-stamp
+/*.deb
+/*.buildinfo
+/*.changes

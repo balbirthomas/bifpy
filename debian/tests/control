@@ -1,0 +1,3 @@
+Test-Command: python3 -m pytest tests/
+Depends: @, python3-pytest, python3-pyvista, python3-imageio-ffmpeg
+Restrictions: allow-stderr

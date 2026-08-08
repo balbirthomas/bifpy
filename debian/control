@@ -1,0 +1,70 @@
+Source: bifpy
+Section: science
+Priority: optional
+Maintainer: B Thomas <balbir.thomas@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               dh-sequence-python3,
+               gfortran,
+               make,
+               python3-all,
+               python3-setuptools,
+               python3-wheel,
+               python3-numpy,
+               python3-scipy,
+               python3-matplotlib,
+               python3-sympy,
+               python3-pytest <!nocheck>,
+               python3-sphinx <!nodoc>,
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/balbirthomas/bifpy
+
+Package: python3-bifpy
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         ${python3:Depends},
+         python3-numpy,
+         python3-scipy,
+         python3-matplotlib,
+         python3-sympy,
+Recommends: python3-pyvista,
+            python3-imageio-ffmpeg,
+            gfortran,
+            make,
+Suggests: python-bifpy-doc,
+Description: Python interface to the Auto-07p continuation and bifurcation
+ analysis software
+ bifpy drives Auto-07p's numerical continuation and bifurcation
+ analysis engine from ordinary Python functions, without going through
+ Auto-07p's own file-based, subprocess-driven front end. Models are
+ plain Scipy-compatible Python callables; results come back as
+ in-memory solution branches ready for further analysis or plotting.
+ .
+ The package vendors and embeds its own build of Auto-07p's Fortran
+ engine (a post-0.9.3 upstream commit, needed for the callback
+ interface bifpy talks to it through), so it does not depend on or
+ interact with the separate auto-07p package.
+ .
+ bifpy.diagrams provides Matplotlib-based static 2D/3D bifurcation
+ diagrams. bifpy.views, an interactive PyVista/VTK-based 3D viewer, is
+ an optional Recommends rather than a hard dependency, since it pulls
+ in VTK.
+
+Package: python-bifpy-doc
+Architecture: all
+Section: doc
+Depends: ${sphinxdoc:Depends},
+         ${misc:Depends},
+         libjs-mathjax,
+Built-Using: ${sphinxdoc:Built-Using},
+Suggests: python3-bifpy,
+Description: Python interface to the Auto-07p continuation and bifurcation
+ analysis software (documentation)
+ bifpy drives Auto-07p's numerical continuation and bifurcation
+ analysis engine from ordinary Python functions, without going through
+ Auto-07p's own file-based, subprocess-driven front end.
+ .
+ This package contains the Sphinx-built HTML user manual and API
+ reference, and the standalone example scripts under examples/auto/.

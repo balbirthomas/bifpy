@@ -1,0 +1,65 @@
+#!/usr/bin/make -f
+
+# A leftover LD_LIBRARY_PATH from an interactive development shell
+# (unrelated to bifpy - e.g. one set up for other local Auto-07p
+# work) would otherwise make dpkg-shlibdeps emit a spurious
+# "deprecated use of LD_LIBRARY_PATH" warning below, even though
+# override_dh_shlibdeps already points it at libbifpy.so's own
+# private directory via -l. A real buildd never has this set; this
+# just keeps a local build's output clean too.
+unexport LD_LIBRARY_PATH
+
+# The Sphinx build's own autodoc extension imports bifpy to pull
+# docstrings, so the arch-indep (docs) build below only ever runs
+# after the arch-any (compiled libbifpy.so) build - see the
+# execute_after_dh_auto_build-indep override.
+export PYBUILD_NAME=bifpy
+
+# Restricts the build-time test run to tests/test_import.py -
+# bifpy's own dedicated "does the compiled Fortran engine load
+# through the installed package" smoke check (see its own docstring),
+# not the full numerical regression suite - see debian/tests/control
+# for that instead, via autopkgtest.
+export PYBUILD_TEST_ARGS=tests/test_import.py
+
+%:
+	dh $@ --buildsystem=pybuild --with sphinxdoc
+
+override_dh_auto_test:
+	dh_auto_test -- --test-pytest
+
+# libbifpy.so lives under bifpy's own package data (_lib/), not a
+# standard multiarch library path - pointing dh_shlibdeps at it via -l
+# avoids it falling back to LD_LIBRARY_PATH, which dpkg-shlibdeps
+# warns interferes with cross-building.
+override_dh_shlibdeps:
+	dh_shlibdeps -l$$(find debian/python3-bifpy -type d -path '*/bifpy/auto/_lib')
+
+# dh_python3 otherwise treats every .so under dist-packages as a
+# compiled Python C extension module and appends a Python-ABI/
+# multiarch tag to its filename (e.g. libbifpy.so becomes
+# libbifpy.cpython-313-x86_64-linux-gnu.so) - correct for a real
+# extension module reached via `import`, but libbifpy.so is never
+# imported: bifpy.auto._capi.load_library() dlopen()s it via ctypes
+# under its own fixed, hardcoded name (see _capi.py's own
+# _library_path()), which a renamed file would silently break at
+# runtime.
+override_dh_python3:
+	dh_python3 --no-ext-rename
+
+# mathjax_path is overridden here, rather than in docs/conf.py itself,
+# so a plain `pip install bifpy[docs]; sphinx-build docs docs/_build`
+# still loads MathJax from its own CDN as conf.py's own default -
+# only this packaged build points it at the local libjs-mathjax
+# package instead (via debian/python-bifpy-doc.links, which symlinks
+# the whole mathjax/ directory - not just MathJax.js - into the built
+# docs' own _static/, since MathJax.js resolves its own config/ and
+# extensions/ files relative to wherever it itself was loaded from).
+execute_after_dh_auto_build-indep:
+	PYTHONPATH=$$(pybuild --print build_dir --interpreter python3) \
+		sphinx-build -b html \
+		-D mathjax_path="mathjax/MathJax.js?config=TeX-AMS-MML_HTMLorMML" \
+		docs docs/_build/html
+
+execute_after_dh_auto_clean:
+	rm -rf docs/_build
