@@ -104,12 +104,12 @@ touching this module:
   an arbitrary ``IEEE-754`` double exactly - ``_FortranArrayPrinter``
   overrides both.
 
-The ``IJAC`` guard and ``stpnt``'s own array length
+Correctness details easy to get subtly wrong
 -----------------------------------------------------------
 
-Two correctness details that are easy to get subtly wrong if extending
-this module - both already caused real problems once, so both are
-called out explicitly here:
+Three correctness details that are easy to get subtly wrong if
+extending this module - all three already caused real problems once,
+so all three are called out explicitly here:
 
 - **The IJAC==0/1/2 guard.** A generated subroutine's own
   derivative section (``DFDU``/``DFDP``, ``DBC``, ``DINT``) is wrapped
@@ -148,6 +148,36 @@ called out explicitly here:
   stays latent until a specific model happens to touch the extra
   slot(s), so watch for it when adding a new problem type's own
   coverage.
+- **A parameter-derivative column is indexed by the literal ``PAR``
+  index, never by a runtime ``ICP(k)`` lookup.** ``DFDP``/``DBC``/
+  ``DINT``'s own parameter-derivative columns (``_auto_derive_jac``
+  and its ``bcnd``/``icnd``/``fopt`` counterparts) write to
+  ``icu[k]`` - the literal, real ``PAR`` index, already known in
+  Python at Fortran-generation time, since ``icu`` is fully resolved
+  before tracing ever starts - not ``ICP(k)``, an index read back from
+  Auto-07p's own array at runtime. The two coincide for ordinary
+  continuation and Hopf-to-periodic-orbit branch-switching (Auto-07p
+  always calls a generated subroutine with its own ``ICP`` dummy
+  argument equal to ``icu`` itself, in the same order), which is why
+  this is easy to get wrong without it showing up immediately - it
+  only diverges during a special-point-locus restart (``ISW=2``/``3``),
+  where a driver like ``FNPLF``/``FFPL`` (``auto/src/periodic.f90``)
+  folds a raw ``DFDP`` column straight into the *extended system's own
+  residual*, not just its Jacobian, so a wrong column there degrades
+  Newton's own iteration from quadratic convergence to none at all -
+  silently, freezing at the same point every step rather than raising
+  any error. ``ICP(k)`` is Auto-07p's own internal, self-consistent
+  scratch-buffer convention for its *finite-difference* fallback
+  (``auto/src/interfaces.f90``'s ``FUNI``, reached only when
+  ``jac=0``) - never what a real, hand-written analytic (``jac=1``)
+  ``FUNC``/``BCND``/``ICND``/``FOPT`` is supposed to do, confirmed
+  directly against real demo Fortran source (e.g.
+  ``demos/abcb/abcb.f90``'s own ``FUNC``, which writes every
+  parameter's own literal ``DFDP`` index, not just the currently-free
+  ones, and never through ``ICP``). Bake in the literal index for any
+  new derivative column this module generates, and verify against a
+  special-point-locus restart specifically, not just an ordinary run -
+  the ordinary case cannot distinguish the two conventions at all.
 
 Orchestration: ``_run_native``
 ------------------------------------
@@ -200,5 +230,7 @@ on ``static``, so one invocation covers both new artifacts) alongside
 the existing ``make shared``, and copies all three into ``_lib/``;
 ``pyproject.toml``'s own package-data table lists the matching globs.
 
-Continue to :doc:`testing_conventions` for how both this architecture
-and the interpreted one are verified.
+Continue to :doc:`visualization_architecture` for how bifpy's own
+plotting packages consume the results either execution path produces,
+or skip ahead to :doc:`testing_conventions` for how both this
+architecture and the interpreted one are verified.

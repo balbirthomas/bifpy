@@ -51,8 +51,25 @@ possible - not just "does it run." See
 :doc:`package_layout`'s own "Cross-checking against real Auto-07p"
 section for how to invoke a real installation directly.
 
-Debugging crashes
-----------------------
+Debugging crashes and surprising results
+-------------------------------------------------
+
+Before writing any fix - to vendored Fortran especially, but to
+bifpy's own wrapping layer too - for a crash or a result that looks
+wrong, incomplete, or surprising compared to real Auto-07p: see
+``AGENTS.md``'s own "Design Principle: Fidelity to Real Auto-07p" at
+the repository root first. Its central point bears repeating here
+because it is easy to reach for a Fortran-side patch before checking
+it: a "missing" feature very often already exists in real Auto-07p,
+reached through a different top-level dispatch path than bifpy
+currently calls into, and *that* real ``main.f90`` dispatch (or the
+equivalent driver-selection logic for the problem type in question)
+should be traced directly before assuming a vendored file needs new
+code - a documented, previously-confirmed case cost real, avoidable
+work by skipping straight to writing new Fortran instead. Cross-check
+against a real, separately installed Auto-07p (:doc:`package_layout`'s
+own "Cross-checking against real Auto-07p") whenever a result is
+surprising enough to be worth this level of care.
 
 Auto-07p's own compiled code, and the ctypes callback trampolines
 bifpy builds to call into it, are the two places a genuine crash
@@ -70,7 +87,13 @@ bifpy builds to call into it, are the two places a genuine crash
   reproduction spanning several subprocess stages, isolate the
   specific stage under suspicion first before running it under
   valgrind, since instrumentation overhead makes a multi-subprocess
-  reproduction impractically slow otherwise.
+  reproduction impractically slow otherwise. A debug rebuild of the
+  vendored engine (``gfortran -fcheck=all -fbacktrace -g``, in place of
+  ``auto/Makefile``'s own ordinary flags) makes ``gdb``'s own backtrace
+  substantially more precise for a crash inside Auto-07p's own code -
+  worth reaching for directly on a crash through a Fortran call site,
+  rather than only after a first plain-build attempt proves
+  inconclusive.
 
 - :mod:`bifpy.auto._worker`'s own ``run()``/``restart()`` disable the
   Python garbage collector for the whole lifetime of the subprocess -

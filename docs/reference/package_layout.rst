@@ -129,6 +129,24 @@ Two independent copies of real Auto-07p are useful while developing:
   Invoke it directly (``auto some_script.auto``) from a directory with
   the model's own ``<name>.f90`` and a ``c.<name>`` constants file.
 
+.. warning::
+
+   When porting a value out of a real demo's own Fortran source into a
+   Python model (:doc:`../guide/demos`, ``examples/auto/``), an
+   unsuffixed decimal literal (``PAR(3) = 1.55``, no ``D0`` suffix) is
+   evaluated by ``gfortran`` as 32-bit ``REAL`` *before* ever being
+   stored in a ``DOUBLE PRECISION`` array - regardless of how many
+   digits are written, silently rounding any value not exactly
+   representable in binary (``1.55``, ``0.04``, ...) to single-
+   precision accuracy first. A plain Python float literal at the same
+   value is genuine double precision, and the resulting port will
+   quietly diverge from the real demo starting around the 7th-8th
+   significant digit - large enough to fail a close cross-check, small
+   enough to look like ordinary numerical noise rather than a wrong
+   transcription. Reproduce the real literal's own rounding explicitly
+   with ``float(numpy.float32(x))`` at every such value, not a bare
+   Python literal.
+
 Continue to :doc:`vendoring` for how the Auto-07p engine under
 ``auto/`` gets there in the first place, or skip ahead to
 :doc:`worker_architecture` for how :mod:`bifpy.auto`'s own internal

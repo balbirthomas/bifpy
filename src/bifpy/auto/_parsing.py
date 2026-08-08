@@ -2013,11 +2013,12 @@ def _parse_fort9_blocks(path, line_pattern):
     overwrites the closed value.
 
     Returns {} if path does not exist (Auto-07p does not write fort.9
-    at all when settings["iid"] is left at its default, 0) or contains
-    no matching lines (settings["iid"] set, but this run's problem
-    type does not produce this particular kind of diagnostic block -
-    for example, fort.9 never contains "Multiplier" lines for an
-    algebraic or equilibrium continuation).
+    at all when settings["iid"] is explicitly set to 0 - bifpy's own
+    default, matching the manual's own recommended value, is 2) or
+    contains no matching lines (settings["iid"] >= 1, but this run's
+    problem type does not produce this particular kind of diagnostic
+    block - for example, fort.9 never contains "Multiplier" lines for
+    an algebraic or equilibrium continuation).
     """
     if not os.path.exists(path):
         return {}
